@@ -86,17 +86,39 @@ func runVerification() {
 
     window.contentView = scrollView
     window.layoutIfNeeded()
+    scrollView.layoutSubtreeIfNeeded()
     lm.ensureLayout(for: tc)
-    tv.minSize = scrollView.contentSize
+    let insets = scrollView.contentView.contentInsets
+    let visibleViewport = NSSize(
+        width: max(0, scrollView.contentSize.width - insets.left - insets.right),
+        height: max(0, scrollView.contentSize.height - insets.top - insets.bottom)
+    )
+    tv.minSize = visibleViewport
     tv.sizeToFit()
+    tv.frame.origin = .zero
+    if tv.frame.width < visibleViewport.width {
+        tv.frame.size.width = visibleViewport.width
+    }
+    let homeOrigin = NSPoint(x: -insets.left, y: -insets.top)
+    let constrainedHome = scrollView.contentView.constrainBoundsRect(
+        NSRect(origin: homeOrigin, size: scrollView.contentView.bounds.size)
+    )
+    scrollView.contentView.scroll(to: constrainedHome.origin)
+    scrollView.reflectScrolledClipView(scrollView.contentView)
     scrollView.displayIfNeeded()
+
+    let textLeftInScroll = scrollView.convert(NSPoint.zero, from: tv).x
+    guard abs(textLeftInScroll - ruler.ruleThickness) < 1.0 else {
+        fputs("FAIL: Expected textView left edge at x=\(ruler.ruleThickness) beside ruler, got x=\(textLeftInScroll) (bounds=\(scrollView.contentView.bounds), insets=\(insets))\n", stderr)
+        exit(1)
+    }
 
     let origin = tv.textContainerOrigin
     guard origin.x.isFinite && origin.x >= 0 && origin.x <= 20 else {
         fputs("FAIL: Unexpected textContainerOrigin: \(origin)\n", stderr)
         exit(1)
     }
-    guard tv.frame.width.isFinite && tv.frame.width >= scrollView.contentSize.width && tv.frame.width <= maxDim else {
+    guard tv.frame.width.isFinite && tv.frame.width >= visibleViewport.width && tv.frame.width <= maxDim else {
         fputs("FAIL: Invalid textView.frame: \(tv.frame)\n", stderr)
         exit(1)
     }

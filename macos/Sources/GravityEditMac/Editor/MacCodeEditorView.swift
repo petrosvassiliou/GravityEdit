@@ -679,9 +679,11 @@ public final class GravityEditorContainerView: NSView {
     public let textView: GravityCodeTextView
     public let rulerView: GravityLineNumberRulerView
     public var softWrap: Bool = false
+    fileprivate var needsInitialWindowScrollSync: Bool = true
     fileprivate var slotCoordinator: MacCodeEditorRepresentable.SlotCoordinator?
 
     public init(
+        frame: NSRect,
         scrollView: NSScrollView,
         textView: GravityCodeTextView,
         rulerView: GravityLineNumberRulerView,
@@ -691,7 +693,7 @@ public final class GravityEditorContainerView: NSView {
         self.textView = textView
         self.rulerView = rulerView
         self.softWrap = softWrap
-        super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+        super.init(frame: frame)
         self.wantsLayer = true
         self.clipsToBounds = true
         scrollView.frame = self.bounds
@@ -703,16 +705,97 @@ public final class GravityEditorContainerView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    /// True unobscured viewport size inside `NSClipView` after subtracting `contentInsets`
+    /// (macOS 26 Tahoe applies `contentInsets.left = ruleThickness` when `verticalRulerView` is visible).
+    public var visibleViewportSize: NSSize {
+        let raw = scrollView.contentSize
+        let insets = scrollView.contentView.contentInsets
+        return NSSize(
+            width: max(0, raw.width - insets.left - insets.right),
+            height: max(0, raw.height - insets.top - insets.bottom)
+        )
+    }
+
+    /// Unscrolled top-left origin (`(-contentInsets.left, -contentInsets.top)`) so column 0 of `NSTextView`
+    /// sits flush to the right of `GravityLineNumberRulerView` rather than underneath it.
+    public var homeScrollOrigin: NSPoint {
+        let insets = scrollView.contentView.contentInsets
+        return NSPoint(x: -insets.left, y: -insets.top)
+    }
+
+    public func scrollToHomeOrigin() {
+        let clipView = scrollView.contentView
+        let desired = NSRect(origin: homeScrollOrigin, size: clipView.bounds.size)
+        let constrained = clipView.constrainBoundsRect(desired)
+        if abs(clipView.bounds.origin.x - constrained.origin.x) > 0.5 ||
+           abs(clipView.bounds.origin.y - constrained.origin.y) > 0.5 {
+            clipView.scroll(to: constrained.origin)
+            scrollView.reflectScrolledClipView(clipView)
+        }
+    }
+
+    public func clampHorizontalScrollIfRangeFitsViewport(_ range: NSRange) {
+        let clipView = scrollView.contentView
+        let viewportW = visibleViewportSize.width
+        guard viewportW > 80 else { return }
+
+        var rangeRightX: CGFloat = 0
+        if let lm = textView.layoutManager, let _ = textView.textContainer {
+            let nsLen = (textView.string as NSString).length
+            if nsLen > 0, lm.numberOfGlyphs > 0 {
+                let probeChar = min(
+                    max(0, range.length > 0 ? NSMaxRange(range) - 1 : range.location),
+                    nsLen - 1
+                )
+                let glyphIdx = min(lm.glyphIndexForCharacter(at: probeChar), lm.numberOfGlyphs - 1)
+                let frag = lm.lineFragmentRect(forGlyphAt: glyphIdx, effectiveRange: nil)
+                let loc = lm.location(forGlyphAt: glyphIdx)
+                rangeRightX = frag.minX + loc.x + textView.textContainerOrigin.x + 24
+            }
+        }
+
+        if rangeRightX <= viewportW {
+            let desired = NSRect(
+                origin: NSPoint(x: homeScrollOrigin.x, y: clipView.bounds.origin.y),
+                size: clipView.bounds.size
+            )
+            let constrained = clipView.constrainBoundsRect(desired)
+            if abs(clipView.bounds.origin.x - constrained.origin.x) > 0.5 {
+                clipView.scroll(to: constrained.origin)
+                scrollView.reflectScrolledClipView(clipView)
+            }
+        }
+    }
+
+    public override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil {
+            needsLayout = true
+        }
+    }
+
     public override func layout() {
         super.layout()
         if scrollView.frame != bounds {
             scrollView.frame = bounds
         }
+        scrollView.layoutSubtreeIfNeeded()
         syncTextViewGeometry()
+
+        if needsInitialWindowScrollSync, window != nil, bounds.width > 360 {
+            needsInitialWindowScrollSync = false
+            let sel = textView.selectedRange()
+            if sel.location == 0 && sel.length == 0 {
+                scrollToHomeOrigin()
+            } else {
+                textView.scrollRangeToVisible(sel)
+                clampHorizontalScrollIfRangeFitsViewport(sel)
+            }
+        }
     }
 
     public func syncTextViewGeometry() {
-        let cs = scrollView.contentSize
+        let cs = visibleViewportSize
         guard cs.width > 10, cs.height > 10 else { return }
 
         if textView.minSize != cs {
@@ -732,6 +815,10 @@ public final class GravityEditorContainerView: NSView {
 
         var targetFrame = textView.frame
         var changed = false
+        if targetFrame.origin != .zero {
+            targetFrame.origin = .zero
+            changed = true
+        }
         if softWrap {
             if abs(targetFrame.size.width - cs.width) > 0.5 {
                 targetFrame.size.width = cs.width
@@ -851,10 +938,14 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
                 slot.frame = deck.bounds
             }
             slot.isHidden = false
+            slot.needsLayout = true
             deck.activeDocumentId = document.id
 
             slot.slotCoordinator?.parent = self
             slot.slotCoordinator?.applyFullUpdate(from: self, forceRestyle: isNewSlot)
+            if isNewSlot {
+                slot.layoutSubtreeIfNeeded()
+            }
 
             if shouldTransferFocus {
                 deck.window?.makeFirstResponder(slot.textView)
@@ -973,6 +1064,7 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
         )
 
         let container = GravityEditorContainerView(
+            frame: initRect,
             scrollView: scrollView,
             textView: textView,
             rulerView: ruler,
@@ -1080,21 +1172,40 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
 
             // Soft wrap toggle
             if let tc = tv.textContainer, tc.widthTracksTextView != state.softWrap {
+                let effectiveWidth = containerView?.visibleViewportSize.width ?? scroll.contentSize.width
                 tc.widthTracksTextView = state.softWrap
                 tc.containerSize = NSSize(
-                    width: state.softWrap ? max(120, scroll.contentSize.width - tv.textContainerInset.width * 2) : maxDim,
+                    width: state.softWrap ? max(120, effectiveWidth - tv.textContainerInset.width * 2) : maxDim,
                     height: maxDim
                 )
                 tv.isHorizontallyResizable = !state.softWrap
                 tv.autoresizingMask = state.softWrap ? [.width] : [.width, .height]
                 scroll.hasHorizontalScroller = !state.softWrap
                 containerView?.syncTextViewGeometry()
+                if state.softWrap {
+                    containerView?.clampHorizontalScrollIfRangeFitsViewport(tv.selectedRange())
+                }
             }
 
             // Ruler metadata
             if scroll.rulersVisible != state.showLineNumbers {
+                let oldLeftInset = scroll.contentView.contentInsets.left
+                let wasAtLeftEdge = scroll.contentView.bounds.origin.x <= (-oldLeftInset + 1.0)
                 scroll.rulersVisible = state.showLineNumbers
+                scroll.tile()
+                scroll.layoutSubtreeIfNeeded()
                 containerView?.syncTextViewGeometry()
+                if wasAtLeftEdge {
+                    let clipView = scroll.contentView
+                    let newHomeX = -clipView.contentInsets.left
+                    let desired = NSRect(
+                        origin: NSPoint(x: newHomeX, y: clipView.bounds.origin.y),
+                        size: clipView.bounds.size
+                    )
+                    let constrained = clipView.constrainBoundsRect(desired)
+                    clipView.scroll(to: constrained.origin)
+                    scroll.reflectScrolledClipView(clipView)
+                }
             }
             ruler.syntaxColors = state.syntaxColors
             ruler.editorFontSize = state.fontSize
@@ -1160,10 +1271,11 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
                     containerView?.syncTextViewGeometry()
                 }
                 if isFirstLoad {
-                    if targetSel.location == 0 {
-                        tv.scroll(.zero)
+                    if targetSel.location == 0 && targetSel.length == 0 {
+                        containerView?.scrollToHomeOrigin()
                     } else {
                         tv.scrollRangeToVisible(targetSel)
+                        containerView?.clampHorizontalScrollIfRangeFitsViewport(targetSel)
                     }
                 }
                 hasPopulatedInitialContent = true
@@ -1202,6 +1314,7 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
                 isProgrammaticUpdate = true
                 tv.setSelectedRange(clampedRange)
                 tv.scrollRangeToVisible(clampedRange)
+                containerView?.clampHorizontalScrollIfRangeFitsViewport(clampedRange)
                 tv.showFindIndicator(for: clampedRange)
                 tv.window?.makeFirstResponder(tv)
                 isProgrammaticUpdate = false

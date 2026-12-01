@@ -529,7 +529,7 @@ fun GravityEditScaffold(
 }
 
 private fun cleanVersionLabel(rawVersionName: String): String {
-    return rawVersionName.removeSuffix("-debug").ifBlank { "1.6.1" }
+    return rawVersionName.removeSuffix("-debug").ifBlank { "1.6.2" }
 }
 
 private fun handleGlobalHardwareShortcuts(
