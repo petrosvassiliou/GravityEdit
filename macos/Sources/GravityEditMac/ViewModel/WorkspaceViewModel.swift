@@ -2253,6 +2253,37 @@ public final class WorkspaceViewModel: ObservableObject {
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.55, execute: work)
     }
 
+    public func flushSessionSaveSynchronously() {
+        sessionSaveWorkItem?.cancel()
+        sessionSaveWorkItem = nil
+        let docsSnapshot: [EditorDocument] = documents.map { doc in
+            if !doc.isDirty, doc.fileURL != nil, doc.content.utf8.count > 262_144 {
+                var light = doc
+                light.content = ""
+                light.savedContent = ""
+                return light
+            }
+            return doc
+        }
+        let bookmark = try? mountedFolderURL?.bookmarkData(
+            options: [.withSecurityScope],
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        )
+        let session = PersistedWorkspaceSession(
+            openDocuments: docsSnapshot,
+            activeDocumentId: activeDocumentId,
+            secondaryDocumentId: secondaryDocumentId,
+            splitMode: splitMode,
+            mountedFolderPath: mountedFolderURL?.path,
+            mountedFolderBookmarkData: bookmark,
+            recentFilePaths: recentFilePaths
+        )
+        if let encoded = try? JSONEncoder().encode(session) {
+            try? encoded.write(to: sessionFileURL, options: .atomic)
+        }
+    }
+
     private func loadPersistedWorkspaceSession(scratchpad: EditorDocument) -> PersistedWorkspaceSession? {
         guard let data = try? Data(contentsOf: sessionFileURL),
               var decoded = try? JSONDecoder().decode(PersistedWorkspaceSession.self, from: data),

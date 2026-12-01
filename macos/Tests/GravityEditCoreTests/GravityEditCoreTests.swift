@@ -859,6 +859,73 @@ final class GravityEditCoreTests: XCTestCase {
         }
         XCTAssertGreaterThanOrEqual(checkedFiles, 6)
     }
+
+    func testInstallDestinationResolutionAndAtomicSwapExecution() throws {
+        let fm = FileManager.default
+
+        // 1. Mounted DMG and Gatekeeper App Translocation paths redirect to Applications
+        let dmgURL = URL(fileURLWithPath: "/Volumes/GravityEdit/GravityEdit.app")
+        let resolvedDMG = MacAutoUpdateEngine.resolveInstallDestinationURL(currentBundleURL: dmgURL, fileManager: fm)
+        XCTAssertTrue(resolvedDMG.path.hasSuffix("/Applications/GravityEdit.app"))
+        XCTAssertFalse(resolvedDMG.path.hasPrefix("/Volumes/"))
+
+        let translocatedURL = URL(fileURLWithPath: "/private/var/folders/zz/abc/T/AppTranslocation/1234-5678/d/GravityEdit.app")
+        let resolvedTranslocated = MacAutoUpdateEngine.resolveInstallDestinationURL(currentBundleURL: translocatedURL, fileManager: fm)
+        XCTAssertTrue(resolvedTranslocated.path.hasSuffix("/Applications/GravityEdit.app"))
+        XCTAssertFalse(resolvedTranslocated.path.contains("/AppTranslocation/"))
+
+        // 2. Writable custom install folder updates in-place
+        let sandboxRoot = fm.temporaryDirectory.appendingPathComponent("GravityEditSwapTest-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: sandboxRoot, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: sandboxRoot) }
+
+        let installedApp = sandboxRoot.appendingPathComponent("Installed/GravityEdit.app", isDirectory: true)
+        let stagedApp = sandboxRoot.appendingPathComponent("Staged/GravityEdit.app", isDirectory: true)
+        try fm.createDirectory(at: installedApp.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: stagedApp.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        try "1.5.0".write(to: installedApp.appendingPathComponent("Contents/version.txt"), atomically: true, encoding: .utf8)
+        try "1.6.1".write(to: stagedApp.appendingPathComponent("Contents/version.txt"), atomically: true, encoding: .utf8)
+
+        let resolvedInPlace = MacAutoUpdateEngine.resolveInstallDestinationURL(currentBundleURL: installedApp, fileManager: fm)
+        XCTAssertEqual(resolvedInPlace.path, installedApp.resolvingSymlinksInPath().path)
+
+        // 3. Production script includes /usr/bin/open -n and ditto cross-volume fallback
+        let prodScript = MacAutoUpdateEngine.buildAtomicBundleSwapScript(
+            processIdentifier: 99999,
+            stagedAppBundleURL: stagedApp,
+            destinationAppBundleURL: installedApp,
+            relaunchAfterSwap: true
+        )
+        XCTAssertTrue(prodScript.contains("/usr/bin/open -n \"$DEST_APP\""))
+        XCTAssertTrue(prodScript.contains("/usr/bin/ditto \"$STAGED_APP\" \"$DEST_APP\""))
+
+        // 4. Live execution waits for target PID exit and swaps the .app bundle atomically
+        let dummyApp = Process()
+        dummyApp.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        dummyApp.arguments = ["0.25"]
+        try dummyApp.run()
+
+        let execScript = MacAutoUpdateEngine.buildAtomicBundleSwapScript(
+            processIdentifier: dummyApp.processIdentifier,
+            stagedAppBundleURL: stagedApp,
+            destinationAppBundleURL: installedApp,
+            relaunchAfterSwap: false
+        )
+        let scriptURL = sandboxRoot.appendingPathComponent("swap.sh")
+        try execScript.write(to: scriptURL, atomically: true, encoding: .utf8)
+
+        let runner = Process()
+        runner.executableURL = URL(fileURLWithPath: "/bin/sh")
+        runner.arguments = [scriptURL.path]
+        try runner.run()
+        runner.waitUntilExit()
+        dummyApp.waitUntilExit()
+
+        XCTAssertEqual(runner.terminationStatus, 0)
+        let updatedVersion = try String(contentsOf: installedApp.appendingPathComponent("Contents/version.txt"), encoding: .utf8)
+        XCTAssertEqual(updatedVersion, "1.6.1")
+        XCTAssertFalse(fm.fileExists(atPath: stagedApp.path))
+    }
 }
 
 

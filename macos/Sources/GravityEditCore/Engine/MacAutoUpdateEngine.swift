@@ -57,7 +57,7 @@ public enum MacAutoUpdateEngine {
            !ver.isEmpty {
             return ver
         }
-        return "1.6.0"
+        return "1.6.1"
     }
 
     public static var currentBuildNumber: String {
@@ -65,7 +65,7 @@ public enum MacAutoUpdateEngine {
            !bld.isEmpty {
             return bld
         }
-        return "17"
+        return "18"
     }
     public static let bundleIdentifier = "com.gravityedit.mac"
     public static let githubRepoSlug = "petrosvassiliou/GravityEdit"
@@ -211,15 +211,50 @@ public enum MacAutoUpdateEngine {
         return nil
     }
 
-    // MARK: - Atomic In-App .app Bundle Swap & Relaunch Script
+    // MARK: - Writable Install Destination Resolution & Atomic Swap Script
+
+    /// Resolves a writable `.app` destination path for in-app updates.
+    /// If the running app was launched from a read-only mounted DMG (`/Volumes/...`),
+    /// Gatekeeper App Translocation (`/AppTranslocation/`), or a non-writable directory,
+    /// automatically redirects installation to `/Applications/<AppName>.app` (or `~/Applications/<AppName>.app`).
+    public static func resolveInstallDestinationURL(
+        currentBundleURL: URL,
+        fileManager: FileManager = .default
+    ) -> URL {
+        let resolvedCurrent = currentBundleURL.resolvingSymlinksInPath()
+        let path = resolvedCurrent.path
+        let appBundleName = resolvedCurrent.lastPathComponent.hasSuffix(".app")
+            ? resolvedCurrent.lastPathComponent
+            : "GravityEdit.app"
+        let parentDir = resolvedCurrent.deletingLastPathComponent().path
+
+        let isTranslocated = path.contains("/AppTranslocation/")
+        let isMountedVolume = path.hasPrefix("/Volumes/")
+        let isParentWritable = fileManager.isWritableFile(atPath: parentDir)
+
+        if !isTranslocated && !isMountedVolume && isParentWritable {
+            return resolvedCurrent
+        }
+
+        let systemApplications = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        if fileManager.isWritableFile(atPath: systemApplications.path) {
+            return systemApplications.appendingPathComponent(appBundleName, isDirectory: true)
+        }
+
+        let userApplications = fileManager.homeDirectoryForCurrentUser
+            .appendingPathComponent("Applications", isDirectory: true)
+        try? fileManager.createDirectory(at: userApplications, withIntermediateDirectories: true)
+        return userApplications.appendingPathComponent(appBundleName, isDirectory: true)
+    }
 
     /// Generates the POSIX shell script that waits for the running PID to terminate,
-    /// atomically replaces the target `.app` bundle with the verified staged `.app` bundle,
-    /// clears transient quarantine attributes on the updated bundle, and relaunches GravityEdit.
+    /// atomically replaces the target `.app` bundle with the verified staged `.app` bundle
+    /// (with cross-volume `/usr/bin/ditto` fallback), clears quarantine attributes, and relaunches GravityEdit.
     public static func buildAtomicBundleSwapScript(
         processIdentifier: Int32,
         stagedAppBundleURL: URL,
-        destinationAppBundleURL: URL
+        destinationAppBundleURL: URL,
+        relaunchAfterSwap: Bool = true
     ) -> String {
         func shellQuote(_ path: String) -> String {
             "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
@@ -228,39 +263,61 @@ public enum MacAutoUpdateEngine {
         let staged = shellQuote(stagedAppBundleURL.path)
         let dest = shellQuote(destinationAppBundleURL.path)
         let backup = shellQuote(destinationAppBundleURL.path + ".backup.\(processIdentifier)")
+        let relaunchBlock: String
+        if relaunchAfterSwap {
+            relaunchBlock = """
+                sleep 0.2
+                if ! /usr/bin/open -n "$DEST_APP"; then
+                    nohup "$DEST_APP/Contents/MacOS/GravityEdit" >/dev/null 2>&1 &
+                fi
+            """
+        } else {
+            relaunchBlock = "    :"
+        }
 
         return """
         #!/bin/sh
-        set -e
         TARGET_PID=\(processIdentifier)
         STAGED_APP=\(staged)
         DEST_APP=\(dest)
         BACKUP_APP=\(backup)
+        LOG_FILE="/tmp/gravityedit-updater.log"
+
+        exec >>"$LOG_FILE" 2>&1
+        echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Starting update swap for PID $TARGET_PID -> $DEST_APP"
 
         # Wait up to 30 seconds for current GravityEdit instance to exit cleanly
         ATTEMPTS=0
-        while kill -0 "$TARGET_PID" 2>/dev/null && [ "$ATTEMPTS" -lt 120 ]; do
-            sleep 0.25
+        while kill -0 "$TARGET_PID" 2>/dev/null && [ "$ATTEMPTS" -lt 150 ]; do
+            sleep 0.2
             ATTEMPTS=$((ATTEMPTS + 1))
         done
 
-        # If user canceled the unsaved-changes quit prompt and the app is still running, abort swap safely!
         if kill -0 "$TARGET_PID" 2>/dev/null; then
+            echo "Target PID $TARGET_PID still running after timeout; aborting swap safely."
             exit 0
         fi
 
+        xattr -dr com.apple.quarantine "$STAGED_APP" 2>/dev/null || true
+        mkdir -p "$(dirname "$DEST_APP")" 2>/dev/null || true
+
         if [ -d "$DEST_APP" ]; then
-            rm -rf "$BACKUP_APP"
-            mv "$DEST_APP" "$BACKUP_APP"
+            rm -rf "$BACKUP_APP" 2>/dev/null || true
+            if ! mv "$DEST_APP" "$BACKUP_APP" 2>/dev/null; then
+                rm -rf "$DEST_APP" 2>/dev/null || true
+            fi
         fi
 
-        if mv "$STAGED_APP" "$DEST_APP"; then
-            rm -rf "$BACKUP_APP"
+        if mv "$STAGED_APP" "$DEST_APP" 2>/dev/null || /usr/bin/ditto "$STAGED_APP" "$DEST_APP"; then
+            rm -rf "$BACKUP_APP" "$STAGED_APP" 2>/dev/null || true
             xattr -dr com.apple.quarantine "$DEST_APP" 2>/dev/null || true
-            open -n "$DEST_APP"
+        \(relaunchBlock)
+            echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] Successfully installed and relaunched $DEST_APP"
+            exit 0
         else
-            if [ -d "$BACKUP_APP" ]; then
-                mv "$BACKUP_APP" "$DEST_APP"
+            echo "[$(date -u +%Y-%m-%dT%H:%M:%SZ)] ERROR: Failed to place updated bundle at $DEST_APP"
+            if [ -d "$BACKUP_APP" ] && [ ! -d "$DEST_APP" ]; then
+                mv "$BACKUP_APP" "$DEST_APP" 2>/dev/null || true
             fi
             exit 1
         fi

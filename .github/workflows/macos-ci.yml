@@ -63,7 +63,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             REL_VER="${GITHUB_REF#refs/tags/v}"
           else
-            REL_VER="1.6.0"
+            REL_VER="1.6.1"
           fi
           ./macos/scripts/package_app.sh "${REL_VER}"
 
@@ -138,11 +138,11 @@ jobs:
           ZIP_SHA=$(awk '{print $1}' "${ZIP_FILE}.sha256")
 
           cat <<EOF > macos-release-notes.md
-          ### GravityEdit ${TAG_NAME} — Native Platform UI Controls (macOS SwiftUI/AppKit & Android Material 3)
-          - **Native macOS SwiftUI & AppKit Controls (\`com.gravityedit.mac\`):** Native titlebar document proxy icon (\`.navigationDocument\`), segmented window toolbar & sidebar \`Picker\`s (\`NSSegmentedControl\`), native sidebar \`List(selection:)\`, \`ContentUnavailableView\` empty states, flush Safari/Xcode/BBEdit-style document tab bar, native \`.accessoryBar\` status bar, and native \`.formStyle(.grouped)\` \`Form\`s, \`GroupBox\`es, and \`.bordered\` / \`.borderedProminent\` controls across all modal & workbench sheets.
+          ### GravityEdit ${TAG_NAME} — Reliable macOS In-App Self-Updater & Native Platform UI Controls
+          - **Fixed macOS In-App Update & Relaunch (\`com.gravityedit.mac\`):** Dismisses attached AppKit/SwiftUI modal sheets before terminating so \`Install & Relaunch\` never stalls, flushes open workspace sessions synchronously without double-prompting, automatically redirects read-only mounted DMG (\`/Volumes/...\`) and Gatekeeper App Translocation installs to \`/Applications/GravityEdit.app\`, and supports cross-volume \`/usr/bin/ditto\` bundle swaps with \`/usr/bin/open -n\` relaunch.
+          - **Native macOS SwiftUI & AppKit Controls (\`com.gravityedit.mac\`):** Native titlebar document proxy icon (\`.navigationDocument\`), segmented window toolbar & sidebar \`Picker\`s (\`NSSegmentedControl\`), native sidebar \`List(selection:)\`, \`ContentUnavailableView\` empty states, flush Safari/Xcode/BBEdit-style document tab bar, native \`.accessoryBar\` status bar, and native \`.formStyle(.grouped)\` \`Form\`s and \`GroupBox\`es.
           - **Native Android Jetpack Compose Material 3 Controls (\`com.gravityedit.app\`):** Official \`androidx.compose.material3\` \`TopAppBar\`, \`SecondaryScrollableTabRow\` + \`Tab\`, \`NavigationDrawerItem\`, \`SingleChoiceSegmentedButtonRow\` + \`SegmentedButton\`, \`ExposedDropdownMenuBox\` + \`ExposedDropdownMenu\`, \`ListItem\`, \`Switch\`, \`Checkbox\`, \`InputChip\`, \`AlertDialog\`, \`ModalBottomSheet\`, and \`SnackbarHost\`.
           - **Complete 6-Language Localization (\`EN\`, \`DE\`, \`ES\`, \`IT\`, \`FR\`, \`GR\` / \`el\`):** 100% localized UI across both macOS and Android / Googlebook OS with instant runtime switching.
-          - **PowerShell Workbench, Git Gutter Diff, CSV/JSON Data Grid & Remote SFTP:** \`Show-Command\` builder, \`F1\` Quick Help, Pester test runner, two-way Data Grid, live Markdown/HTML preview, and SFTP open/save.
 
           ### macOS Cryptographic Digests
           - **DMG Installer:** \`GravityEdit-macOS-${TAG_NAME}.dmg\` (\`${DMG_SHA}\`)

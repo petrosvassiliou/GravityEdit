@@ -31,6 +31,7 @@ public final class SparkleUpdateManager: NSObject, ObservableObject {
     @Published public var isUpdateSheetPresented: Bool = false
     @Published public var latestReleaseInfo: MacReleaseUpdateInfo? = nil
     @Published public var verifiedSHA256Digest: String? = nil
+    @Published public var isInstallingUpdate: Bool = false
 
     @AppStorage("gravityedit.updates.autoCheck") public var automaticallyChecksForUpdates: Bool = true {
         didSet { syncSparklePreferences() }
@@ -224,11 +225,21 @@ public final class SparkleUpdateManager: NSObject, ObservableObject {
     }
 
     public var confirmBeforeQuitHandler: (() -> Bool)? = nil
+    public var prepareForImmediateUpdateExitHandler: (() -> Void)? = nil
 
     public func performAtomicSwapAndRelaunch(stagedBundleURL: URL) {
+        guard !isInstallingUpdate else { return }
+
+        // If macOS cleaned the temporary staging directory while idle, re-download & install immediately
+        if !FileManager.default.fileExists(atPath: stagedBundleURL.path) {
+            Task { await downloadAndInstallInApp() }
+            return
+        }
+
         if let confirm = confirmBeforeQuitHandler, !confirm() {
             return
         }
+
         let currentAppURL = Bundle.main.bundleURL
         guard currentAppURL.pathExtension.lowercased() == "app" else {
             // Running via `swift run` during local development: open the staged .app directly
@@ -236,11 +247,17 @@ public final class SparkleUpdateManager: NSObject, ObservableObject {
             return
         }
 
+        isInstallingUpdate = true
+        prepareForImmediateUpdateExitHandler?()
+
+        let destinationAppURL = MacAutoUpdateEngine.resolveInstallDestinationURL(
+            currentBundleURL: currentAppURL
+        )
         let pid = ProcessInfo.processInfo.processIdentifier
         let scriptContent = MacAutoUpdateEngine.buildAtomicBundleSwapScript(
             processIdentifier: pid,
             stagedAppBundleURL: stagedBundleURL,
-            destinationAppBundleURL: currentAppURL
+            destinationAppBundleURL: destinationAppURL
         )
 
         let scriptURL = FileManager.default.temporaryDirectory
@@ -249,15 +266,32 @@ public final class SparkleUpdateManager: NSObject, ObservableObject {
             try scriptContent.write(to: scriptURL, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: scriptURL.path)
 
+            // Detach helper via /usr/bin/nohup so parent termination never sends SIGHUP
             let launcher = Process()
-            launcher.executableURL = URL(fileURLWithPath: "/bin/sh")
-            launcher.arguments = [scriptURL.path]
+            launcher.executableURL = URL(fileURLWithPath: "/usr/bin/nohup")
+            launcher.arguments = ["/bin/sh", scriptURL.path]
+            launcher.standardInput = FileHandle.nullDevice
             launcher.standardOutput = FileHandle.nullDevice
             launcher.standardError = FileHandle.nullDevice
             try launcher.run()
 
-            NSApplication.shared.terminate(nil)
+            // Dismiss modal sheets BEFORE terminating so AppKit never blocks termination on an attached sheet
+            isUpdateSheetPresented = false
+            for window in NSApplication.shared.windows {
+                for sheet in window.sheets {
+                    window.endSheet(sheet)
+                }
+            }
+
+            DispatchQueue.main.async {
+                NSApplication.shared.terminate(nil)
+            }
+            // Hard fallback: if AppKit window/sheet teardown defers `terminate(nil)`, exit cleanly after 350 ms
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                Darwin.exit(0)
+            }
         } catch {
+            isInstallingUpdate = false
             state = .failed(message: "Unable to launch atomic updater: \(error.localizedDescription)")
         }
     }

@@ -5,6 +5,7 @@ import SwiftUI
 @MainActor
 public final class GravityEditAppDelegate: NSObject, NSApplicationDelegate {
     weak var workspaceViewModel: WorkspaceViewModel?
+    public var isInstallingUpdateAndQuitting: Bool = false
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
@@ -23,10 +24,13 @@ public final class GravityEditAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if isInstallingUpdateAndQuitting {
+            return .terminateNow
+        }
         guard let vm = workspaceViewModel else { return .terminateNow }
         let allow = vm.confirmQuitWithUnsavedDocuments()
         if allow {
-            vm.scheduleSessionSave()
+            vm.flushSessionSaveSynchronously()
         }
         return allow ? .terminateNow : .terminateCancel
     }
@@ -50,9 +54,15 @@ public struct GravityEditMacApp: App {
                 .environment(\.locale, workspaceVM.appLanguage.locale)
                 .frame(minWidth: 920, minHeight: 580)
                 .onAppear {
-                    appDelegate.workspaceViewModel = workspaceVM
-                    updateManager.confirmBeforeQuitHandler = { [weak workspaceVM] in
-                        workspaceVM?.confirmQuitWithUnsavedDocuments() ?? true
+                    let vm = workspaceVM
+                    let delegate = appDelegate
+                    delegate.workspaceViewModel = vm
+                    updateManager.confirmBeforeQuitHandler = { [weak vm] in
+                        vm?.confirmQuitWithUnsavedDocuments() ?? true
+                    }
+                    updateManager.prepareForImmediateUpdateExitHandler = { [weak vm, weak delegate] in
+                        vm?.flushSessionSaveSynchronously()
+                        delegate?.isInstallingUpdateAndQuitting = true
                     }
                 }
         }

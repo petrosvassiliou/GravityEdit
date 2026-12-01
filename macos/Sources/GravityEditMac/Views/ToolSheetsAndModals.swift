@@ -1190,6 +1190,7 @@ public struct SoftwareUpdateSheetView: View {
     @Environment(\.dismiss) private var dismiss
 
     private var isBusy: Bool {
+        if updateManager.isInstallingUpdate { return true }
         if case .checking = updateManager.state { return true }
         if case .downloading = updateManager.state { return true }
         return false
@@ -1270,10 +1271,18 @@ public struct SoftwareUpdateSheetView: View {
                                 .font(.system(size: 10.5, design: .monospaced))
                                 .foregroundStyle(.secondary)
                         }
-                        Button(vm.tr(.installAndRelaunch)) {
-                            updateManager.performAtomicSwapAndRelaunch(stagedBundleURL: stagedURL)
+                        if updateManager.isInstallingUpdate {
+                            HStack(spacing: 8) {
+                                ProgressView().controlSize(.small)
+                                Text(vm.tr(.installAndRelaunch))
+                                    .font(.callout)
+                            }
+                        } else {
+                            Button(vm.tr(.installAndRelaunch)) {
+                                updateManager.performAtomicSwapAndRelaunch(stagedBundleURL: stagedURL)
+                            }
+                            .buttonStyle(.borderedProminent)
                         }
-                        .buttonStyle(.borderedProminent)
                     }
 
                 case .failed(let message):
@@ -1313,9 +1322,23 @@ public struct SoftwareUpdateSheetView: View {
                 .buttonStyle(.bordered)
 
                 if case .updateAvailable = updateManager.state {
+                    Button(vm.tr(.close)) { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                        .buttonStyle(.bordered)
                     Button(vm.tr(.installAndRelaunch)) {
                         Task { await updateManager.downloadAndInstallInApp() }
                     }
+                    .disabled(isBusy)
+                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                } else if case .readyToRelaunch(let stagedURL, _) = updateManager.state {
+                    Button(vm.tr(.close)) { dismiss() }
+                        .keyboardShortcut(.cancelAction)
+                        .buttonStyle(.bordered)
+                    Button(vm.tr(.installAndRelaunch)) {
+                        updateManager.performAtomicSwapAndRelaunch(stagedBundleURL: stagedURL)
+                    }
+                    .disabled(isBusy)
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
                 } else {

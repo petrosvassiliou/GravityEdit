@@ -80,11 +80,11 @@ jobs:
           APK_SHA256=$(sha256sum "$APK_FILE" | awk '{print $1}')
           echo "$APK_SHA256  $APK_FILE" > "${APK_FILE}.sha256"
           cat <<EOF > release-notes.md
-          ### GravityEdit ${TAG_NAME} — Native Platform UI Controls (macOS SwiftUI/AppKit & Android Material 3)
+          ### GravityEdit ${TAG_NAME} — Reliable macOS In-App Self-Updater & Native Platform UI Controls
+          - **Fixed macOS In-App Update & Relaunch (\`com.gravityedit.mac\`):** Dismisses attached AppKit/SwiftUI modal sheets before terminating so \`Install & Relaunch\` never stalls, flushes open workspace sessions synchronously without double-prompting, automatically redirects read-only mounted DMG (\`/Volumes/...\`) and Gatekeeper App Translocation installs to \`/Applications/GravityEdit.app\`, and supports cross-volume \`/usr/bin/ditto\` bundle swaps with \`/usr/bin/open -n\` relaunch.
           - **Native Android Jetpack Compose Material 3 Controls (\`com.gravityedit.app\`):** Official \`androidx.compose.material3\` \`TopAppBar\`, \`SecondaryScrollableTabRow\` + \`Tab\`, \`NavigationDrawerItem\`, \`SingleChoiceSegmentedButtonRow\` + \`SegmentedButton\`, \`ExposedDropdownMenuBox\` + \`ExposedDropdownMenu\`, \`ListItem\`, \`Switch\`, \`Checkbox\`, \`InputChip\`, \`AlertDialog\`, \`ModalBottomSheet\`, and \`SnackbarHost\`.
           - **Native macOS SwiftUI & AppKit Controls (\`com.gravityedit.mac\`):** Native titlebar document proxy icon (\`.navigationDocument\`), segmented window toolbar & sidebar \`Picker\`s, native sidebar \`List(selection:)\`, \`ContentUnavailableView\`, flush Safari/Xcode/BBEdit-style tab bar, native \`.accessoryBar\` status bar, and native \`.formStyle(.grouped)\` \`Form\`s and \`GroupBox\`es.
           - **Complete 6-Language Localization (\`EN\`, \`DE\`, \`ES\`, \`IT\`, \`FR\`, \`GR\` / \`el\`):** 100% localized UI across both Android / Googlebook OS and macOS with automatic system locale detection and instant runtime switching.
-          - **PowerShell Workbench, Git Gutter Diff, CSV/JSON Data Grid & Remote SFTP:** \`Show-Command\` builder, \`F1\` Quick Help, Pester unit test runner, two-way Data Grid, live Markdown/HTML preview, and pure-JVM JSch SFTP with **0 sensitive permissions** (Google Play Protect 100% clean).
 
           ### Android APK Integrity
           - **Package ID:** \`com.gravityedit.app\`
