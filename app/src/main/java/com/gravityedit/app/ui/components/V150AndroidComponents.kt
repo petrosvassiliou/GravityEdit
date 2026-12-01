@@ -63,6 +63,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.gravityedit.app.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -147,18 +149,18 @@ fun ParameterFormModal(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "PowerShell Show-Command Builder",
+                            text = stringResource(R.string.v150_show_cmd_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Inspect param() attributes and build an invocation command",
+                            text = stringResource(R.string.v150_show_cmd_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                     }
                 }
 
@@ -174,7 +176,7 @@ fun ParameterFormModal(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No PowerShell param(...) blocks or functions were found in the active document.",
+                            text = stringResource(R.string.v150_show_cmd_empty),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -220,7 +222,7 @@ fun ParameterFormModal(
                     ) {
                         if (activeSpec.parameters.isEmpty()) {
                             Text(
-                                text = "'${activeSpec.commandName}' declares no parameters.",
+                                text = stringResource(R.string.v150_no_params_declared, activeSpec.commandName),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -249,7 +251,7 @@ fun ParameterFormModal(
                                             if (param.isMandatory) {
                                                 Spacer(modifier = Modifier.width(8.dp))
                                                 Text(
-                                                    text = "Mandatory",
+                                                    text = stringResource(R.string.v150_mandatory),
                                                     fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.tertiary
@@ -275,7 +277,7 @@ fun ParameterFormModal(
                                                         }
                                                     )
                                                     Spacer(modifier = Modifier.width(8.dp))
-                                                    Text("Include -${param.name}", style = MaterialTheme.typography.bodySmall)
+                                                    Text(stringResource(R.string.v150_include_switch, param.name), style = MaterialTheme.typography.bodySmall)
                                                 }
                                             }
                                             param.validateSetOptions.isNotEmpty() -> {
@@ -338,20 +340,20 @@ fun ParameterFormModal(
                         ) {
                             Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("Copy")
+                            Text(stringResource(R.string.action_copy))
                         }
                         Spacer(modifier = Modifier.weight(1f))
                         OutlinedButton(
                             onClick = { onApplyCommand(generatedCommand, false) }
                         ) {
-                            Text("Insert")
+                            Text(stringResource(R.string.action_insert))
                         }
                         Button(
                             onClick = { onApplyCommand(generatedCommand, true) }
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Run Now")
+                            Text(stringResource(R.string.v150_run_now))
                         }
                     }
                 }
@@ -389,13 +391,13 @@ fun QuickHelpModal(
             Column(modifier = Modifier.padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "PowerShell Quick Help Reference (F1)",
+                        text = stringResource(R.string.v150_quick_help_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                     }
                 }
 
@@ -406,7 +408,7 @@ fun QuickHelpModal(
                         onSearchQuery(it)
                     },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    placeholder = { Text("Search cmdlet or alias (e.g. Invoke-RestMethod, gci)…") },
+                    placeholder = { Text(stringResource(R.string.v150_quick_help_search_hint)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSearchQuery(queryInput) }),
@@ -461,7 +463,7 @@ fun QuickHelpModal(
                     }
 
                     Text(
-                        text = "Module: ${activeTopic.moduleName}",
+                        text = stringResource(R.string.v150_module_prefix, activeTopic.moduleName),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -472,7 +474,7 @@ fun QuickHelpModal(
                     )
 
                     if (activeTopic.syntax.isNotEmpty()) {
-                        Text("SYNTAX", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.v150_syntax_header), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         activeTopic.syntax.forEach { syn ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -490,7 +492,7 @@ fun QuickHelpModal(
                     }
 
                     if (activeTopic.examples.isNotEmpty()) {
-                        Text("EXAMPLES", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.v150_examples_header), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         activeTopic.examples.forEach { ex ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -539,13 +541,19 @@ fun PesterRunnerModal(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Pester Unit Test Runner",
+                            text = stringResource(R.string.v150_pester_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         if (suiteResult != null) {
                             Text(
-                                text = "${suiteResult.engineDescription} • ${suiteResult.passedCount} passed, ${suiteResult.failedCount} failed • ${suiteResult.totalDurationMs} ms",
+                                text = stringResource(
+                                    R.string.v150_pester_summary,
+                                    suiteResult.engineDescription,
+                                    suiteResult.passedCount,
+                                    suiteResult.failedCount,
+                                    suiteResult.totalDurationMs
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (suiteResult.failedCount == 0) {
                                     MaterialTheme.colorScheme.primary
@@ -558,10 +566,10 @@ fun PesterRunnerModal(
                     Button(onClick = onReRun, enabled = !isRunning) {
                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Run")
+                        Text(stringResource(R.string.action_run))
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                     }
                 }
 
@@ -710,18 +718,18 @@ fun SftpBrowserModal(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Open Remote via SFTP / SSH",
+                            text = stringResource(R.string.v150_sftp_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Pure-JVM SSH2 transport — open remote scripts and save directly with Ctrl+S",
+                            text = stringResource(R.string.v150_sftp_subtitle),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                     }
                 }
 
@@ -744,7 +752,7 @@ fun SftpBrowserModal(
                                 trailingIcon = {
                                     Icon(
                                         Icons.Default.Close,
-                                        contentDescription = "Delete",
+                                        contentDescription = stringResource(R.string.action_delete),
                                         modifier = Modifier
                                             .size(14.dp)
                                             .clickable { onDeleteProfile(prof.id) }
@@ -760,14 +768,14 @@ fun SftpBrowserModal(
                     OutlinedTextField(
                         value = host,
                         onValueChange = { host = it },
-                        label = { Text("Host") },
+                        label = { Text(stringResource(R.string.v150_host)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = portText,
                         onValueChange = { portText = it },
-                        label = { Text("Port") },
+                        label = { Text(stringResource(R.string.v150_port)) },
                         singleLine = true,
                         modifier = Modifier.width(84.dp)
                     )
@@ -778,14 +786,14 @@ fun SftpBrowserModal(
                     OutlinedTextField(
                         value = username,
                         onValueChange = { username = it },
-                        label = { Text("User") },
+                        label = { Text(stringResource(R.string.v150_user)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = sessionPassword,
                         onValueChange = { sessionPassword = it },
-                        label = { Text("Session Password") },
+                        label = { Text(stringResource(R.string.v150_session_password)) },
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -805,7 +813,7 @@ fun SftpBrowserModal(
                         },
                         enabled = !isBusy
                     ) {
-                        Text("↑ Up")
+                        Text(stringResource(R.string.v150_up_dir))
                     }
                     OutlinedTextField(
                         value = pathInput,
@@ -820,7 +828,7 @@ fun SftpBrowserModal(
                             }
                         }
                     ) {
-                        Text("Bookmark")
+                        Text(stringResource(R.string.v150_bookmark))
                     }
                     Button(
                         onClick = {
@@ -828,7 +836,7 @@ fun SftpBrowserModal(
                         },
                         enabled = host.isNotBlank() && username.isNotBlank() && !isBusy
                     ) {
-                        Text(if (isBusy) "…" else "Browse")
+                        Text(if (isBusy) "…" else stringResource(R.string.v150_browse))
                     }
                 }
 
@@ -856,7 +864,7 @@ fun SftpBrowserModal(
                     }
                 } else if (entries.isEmpty()) {
                     Text(
-                        text = "Enter host & credentials above and tap Browse to list remote files.",
+                        text = stringResource(R.string.v150_sftp_empty_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 18.dp)
@@ -963,7 +971,7 @@ fun StructuredDataGridCanvas(
                 OutlinedTextField(
                     value = filterQuery,
                     onValueChange = { filterQuery = it },
-                    placeholder = { Text("Filter rows…", fontSize = 11.sp) },
+                    placeholder = { Text(stringResource(R.string.v150_grid_filter_hint), fontSize = 11.sp) },
                     singleLine = true,
                     modifier = Modifier
                         .width(180.dp)
@@ -978,10 +986,10 @@ fun StructuredDataGridCanvas(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Row", fontSize = 11.5.sp)
+                    Text(stringResource(R.string.v150_grid_add_row), fontSize = 11.5.sp)
                 }
                 Button(onClick = onExitGrid) {
-                    Text("Code View", fontSize = 11.5.sp)
+                    Text(stringResource(R.string.v150_grid_code_view), fontSize = 11.5.sp)
                 }
             }
         }
@@ -1092,7 +1100,7 @@ fun StructuredDataGridCanvas(
                             },
                             modifier = Modifier.size(30.dp)
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete Row", modifier = Modifier.size(14.dp))
+                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.cd_delete_row), modifier = Modifier.size(14.dp))
                         }
                     }
                 }

@@ -130,7 +130,7 @@ public struct GravityEditMainWindow: View {
             SFTPBrowserSheetView(vm: vm)
         }
         .sheet(isPresented: $updateManager.isUpdateSheetPresented) {
-            SoftwareUpdateSheetView(updateManager: updateManager)
+            SoftwareUpdateSheetView(vm: vm, updateManager: updateManager)
         }
     }
 
@@ -252,7 +252,7 @@ public struct GravityEditMainWindow: View {
                                     .frame(width: 16, height: 16)
                             }
                             .buttonStyle(.plain)
-                            .help("Close Document")
+                            .help(vm.tr(.closeDocument))
                         }
                     }
                     .padding(.vertical, 2)
@@ -264,7 +264,7 @@ public struct GravityEditMainWindow: View {
                 }
             }
 
-            Section("Quick Actions") {
+            Section(vm.tr(.quickActions)) {
                 Button {
                     vm.showNewDocumentSheet = true
                 } label: {
@@ -306,7 +306,7 @@ public struct GravityEditMainWindow: View {
                             .font(.caption)
                     }
                     .buttonStyle(.plain)
-                    .help("Refresh Directory Tree")
+                    .help(vm.tr(.refresh))
                 }
                 Button {
                     vm.mountProjectFolderWithPanel()
@@ -326,13 +326,13 @@ public struct GravityEditMainWindow: View {
                         .foregroundStyle(.secondary)
                     Text(
                         vm.mountedFolderURL == nil
-                            ? "Mount a project folder to browse scripts and run multi-file regex searches."
-                            : "This folder contains no visible files."
+                            ? vm.tr(.mountFolderEmptyHint)
+                            : vm.tr(.emptyFolderNoFiles)
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    Button(vm.mountedFolderURL == nil ? "Mount Folder…" : "Choose Another Folder…") {
+                    Button(vm.mountedFolderURL == nil ? vm.tr(.mountFolder) : vm.tr(.chooseAnotherFolder)) {
                         vm.mountProjectFolderWithPanel()
                     }
                     .liquidGlassButton(prominent: true)
@@ -377,7 +377,7 @@ public struct GravityEditMainWindow: View {
                 Image(systemName: "magnifyingglass")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                TextField("Filter functions & landmarks…", text: $outlineFilterQuery)
+                TextField(vm.tr(.filterFunctionsPlaceholder), text: $outlineFilterQuery)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                 if !outlineFilterQuery.isEmpty {
@@ -447,7 +447,7 @@ public struct GravityEditMainWindow: View {
                 Button {
                     vm.showClippingsSheet = true
                 } label: {
-                    Label("Manage & Create Clippings…", systemImage: "slider.horizontal.3")
+                    Label(vm.tr(.manageAndCreateClippings), systemImage: "slider.horizontal.3")
                         .font(.caption.weight(.semibold))
                 }
                 .buttonStyle(.plain)
@@ -505,7 +505,7 @@ public struct GravityEditMainWindow: View {
                         .foregroundStyle(.green)
                     Text(vm.tr(.cleanScript))
                         .font(.caption.weight(.semibold))
-                    Text("PSScriptAnalyzer found zero warnings or unbalanced delimiters.")
+                    Text(vm.tr(.cleanScriptDetail))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -570,7 +570,7 @@ public struct GravityEditMainWindow: View {
                     }
                 }
                 Divider()
-                Button("Show in Sidebar Outline") {
+                Button(vm.tr(.showInSidebarOutline)) {
                     vm.revealSidebar(section: .functionOutline)
                 }
             }
@@ -596,7 +596,7 @@ public struct GravityEditMainWindow: View {
                     .fontWeight(isSelected ? .semibold : .regular)
                     .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
             }
-            .help(mode.label)
+            .help(mode.localizedLabel(in: vm.appLanguage))
         }
     }
 
@@ -612,7 +612,7 @@ public struct GravityEditMainWindow: View {
             Image(systemName: vm.isScriptRunning ? "stop.fill" : "play.fill")
                 .foregroundStyle(vm.isScriptRunning ? Color.red : Color.green)
         }
-        .help(vm.isScriptRunning ? "Stop Running Script" : "Run PowerShell / Active Script (⌘R)")
+        .help(vm.isScriptRunning ? vm.tr(.stopRunningScript) : "\(vm.tr(.runPowerShellScript)) (⌘R)")
 
         Button {
             vm.findSheetInitialTab = .document
@@ -749,7 +749,7 @@ public struct GravityEditMainWindow: View {
                         .frame(width: 14, height: 14)
                 }
                 .buttonStyle(.plain)
-                .help("Close Tab (⌘W)")
+                .help("\(vm.tr(.closeActiveTab)) (⌘W)")
             }
         }
         .padding(.horizontal, 11)
@@ -774,18 +774,18 @@ public struct GravityEditMainWindow: View {
             }
         }
         .contextMenu {
-            Button("Save") { _ = vm.saveDocument(id: doc.id) }
-            Button("Save As…") { _ = vm.saveDocumentAs(id: doc.id) }
+            Button(vm.tr(.save)) { _ = vm.saveDocument(id: doc.id) }
+            Button(vm.tr(.saveAs)) { _ = vm.saveDocumentAs(id: doc.id) }
             if !doc.isScratchpad {
-                Button("Rename Tab…") { vm.beginRenamingDocument(id: doc.id) }
+                Button(vm.tr(.renameTab)) { vm.beginRenamingDocument(id: doc.id) }
                 Divider()
-                Button("Open in Secondary Split Pane") {
+                Button(vm.tr(.openInSecondarySplit)) {
                     vm.secondaryDocumentId = doc.id
                     if vm.splitMode == .none { vm.splitMode = .vertical }
                     vm.refreshActiveAnalysisImmediate()
                 }
                 Divider()
-                Button("Close Tab", role: .destructive) { vm.closeDocument(id: doc.id) }
+                Button(vm.tr(.closeActiveTab), role: .destructive) { vm.closeDocument(id: doc.id) }
             }
         }
     }
@@ -841,6 +841,7 @@ public struct GravityEditMainWindow: View {
             if isGridActive {
                 StructuredDataGridView(
                     document: doc,
+                    language: vm.appLanguage,
                     onUpdateContent: { updatedText in
                         vm.updateDocumentContent(
                             id: doc.id,
@@ -934,7 +935,7 @@ public struct GravityEditMainWindow: View {
                 Button {
                     vm.toggleDataGridMode()
                 } label: {
-                    Label(isGridActive ? "Switch to Code (⌃⇧G)" : "Open Data Grid (⌃⇧G)", systemImage: isGridActive ? "chevron.left.forwardslash.chevron.right" : "tablecells")
+                    Label(isGridActive ? vm.tr(.switchToCodeBtn) : vm.tr(.openDataGridBtn), systemImage: isGridActive ? "chevron.left.forwardslash.chevron.right" : "tablecells")
                         .font(.caption.weight(.semibold))
                 }
                 .controlSize(.small)
@@ -944,7 +945,7 @@ public struct GravityEditMainWindow: View {
                 Button {
                     vm.toggleLiveMarkdownPreview()
                 } label: {
-                    Label(vm.showLiveMarkdownPreview ? "Hide Preview (⌃⌘P)" : "Live Preview (⌃⌘P)", systemImage: "doc.richtext")
+                    Label(vm.showLiveMarkdownPreview ? vm.tr(.hidePreviewBtn) : vm.tr(.livePreviewBtn), systemImage: "doc.richtext")
                         .font(.caption.weight(.semibold))
                 }
                 .controlSize(.small)
@@ -1017,7 +1018,7 @@ public struct GravityEditMainWindow: View {
 
             Spacer()
             let (ln, col) = doc.cursorLineAndColumn()
-            Text("Ln \(ln), Col \(col)")
+            Text(vm.trf(.cursorLnColFormat, ln, col))
                 .font(.caption2.monospacedDigit())
                 .foregroundStyle(.secondary)
         }
@@ -1050,7 +1051,7 @@ public struct GravityEditMainWindow: View {
                     Text("v\(MacAutoUpdateEngine.currentAppVersion)")
                         .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     if hasUpdate {
-                        Text("Update")
+                        Text(vm.tr(.updateBadge))
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(.green)
                     }
@@ -1060,23 +1061,23 @@ public struct GravityEditMainWindow: View {
                 .liquidGlassCapsule(tint: hasUpdate ? .green : nil)
             }
             .buttonStyle(.plain)
-            .help("GravityEdit v\(MacAutoUpdateEngine.currentAppVersion) — Click to open Software Update")
+            .help(vm.tr(.checkForUpdates))
 
             // v1.5.0 Git Repository Branch & Quick Workbench Pill
             if let git = vm.gitStatusSummary {
                 Menu {
-                    Button("Compare Active File with Git HEAD") {
+                    Button(vm.tr(.gitCompareWithHead)) {
                         vm.compareFocusedFileWithGitHead()
                     }
-                    Button("Stage Active File (git add)") {
+                    Button(vm.tr(.gitStageActiveFile)) {
                         vm.stageFocusedFileInGit()
                     }
                     Divider()
-                    Button("Revert Active File to HEAD…", role: .destructive) {
+                    Button(vm.tr(.gitRevertActiveFile), role: .destructive) {
                         vm.revertFocusedFileToBaseline()
                     }
                     Divider()
-                    Button("Refresh Git Status") {
+                    Button(vm.tr(.gitRefreshStatus)) {
                         vm.refreshGitContextIfNeeded(force: true)
                     }
                 } label: {
@@ -1098,7 +1099,7 @@ public struct GravityEditMainWindow: View {
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                .help("Git Repository: \(git.branchName) (\(git.modifiedFileCount) modified)")
+                .help("\(vm.tr(.gitWorkbenchMenu)): \(git.branchName)")
             }
 
             // Cursor Ln:Col & Go to Line Popover
@@ -1106,7 +1107,7 @@ public struct GravityEditMainWindow: View {
                 goToLineInput = "\(ln)"
                 vm.showGoToLinePopover.toggle()
             } label: {
-                Text("Ln \(ln), Col \(col)")
+                Text(vm.trf(.cursorLnColFormat, ln, col))
                     .font(.system(size: 11, weight: .medium, design: .monospaced))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
@@ -1133,7 +1134,7 @@ public struct GravityEditMainWindow: View {
                             }
                             vm.showGoToLinePopover = false
                         }
-                    Button("Go") {
+                    Button(vm.tr(.go)) {
                         if let target = Int(goToLineInput.trimmingCharacters(in: .whitespaces)) {
                             vm.jumpToLine(target)
                         }
@@ -1147,11 +1148,11 @@ public struct GravityEditMainWindow: View {
 
             // Selection / Document Counts
             if sel.hasSelection {
-                Text("Sel: \(sel.charCount) chars (\(sel.lineCount) ln)")
+                Text(vm.trf(.selectionStatsFormat, sel.charCount, sel.lineCount))
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(Color.accentColor)
             } else if let doc {
-                Text("\(doc.lineCount) lines • \(doc.wordCount) words • \(doc.charCount) chars")
+                Text(vm.trf(.documentStatsFormat, doc.lineCount, doc.wordCount, doc.charCount))
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -1175,7 +1176,7 @@ public struct GravityEditMainWindow: View {
                     .liquidGlassCapsule()
                 }
                 .buttonStyle(.plain)
-                .help("Cycle Bookmarks (F2 / ⇧F2)")
+                .help("\(vm.tr(.nextBookmark)) (F2)")
             }
 
             // Huge-File Fast Viewport Badge
@@ -1184,13 +1185,12 @@ public struct GravityEditMainWindow: View {
                     Image(systemName: "bolt.fill")
                         .font(.system(size: 10))
                         .foregroundStyle(.yellow)
-                    Text("Fast Viewport")
+                    Text(vm.tr(.fastViewport))
                         .font(.system(size: 10.5, weight: .semibold))
                 }
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
                 .liquidGlassCapsule()
-                .help("Huge-file viewport-windowed syntax highlighting active (> 256 KB)")
             }
 
             // Live Log Tail Toggle Pill
@@ -1202,7 +1202,7 @@ public struct GravityEditMainWindow: View {
                         Image(systemName: "dot.radiowaves.left.and.right")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(doc?.isLiveTailing == true ? Color.green : Color.secondary)
-                        Text(doc?.isLiveTailing == true ? "Live Tail" : "Tail")
+                        Text(doc?.isLiveTailing == true ? vm.tr(.liveTailActive) : vm.tr(.liveTailIdle))
                             .font(.system(size: 10.5, weight: .medium))
                     }
                     .padding(.horizontal, 8)
@@ -1210,7 +1210,7 @@ public struct GravityEditMainWindow: View {
                     .liquidGlassCapsule(tint: doc?.isLiveTailing == true ? .green.opacity(0.22) : nil)
                 }
                 .buttonStyle(.plain)
-                .help("Follow external file appends in real time (⌃⌘L)")
+                .help("\(vm.tr(.toggleLiveTailMenu)) (⌃⌘L)")
             }
 
             // PowerShell Output Drawer Toggle Pill
@@ -1223,7 +1223,7 @@ public struct GravityEditMainWindow: View {
                     Image(systemName: "terminal")
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(vm.showRunnerDrawer ? Color.accentColor : Color.secondary)
-                    Text("Output")
+                    Text(vm.tr(.outputPill))
                         .font(.system(size: 11, weight: .medium))
                 }
                 .padding(.horizontal, 8)
@@ -1231,7 +1231,7 @@ public struct GravityEditMainWindow: View {
                 .liquidGlassCapsule(tint: vm.showRunnerDrawer ? Color.accentColor.opacity(0.2) : nil)
             }
             .buttonStyle(.plain)
-            .help("Toggle PowerShell & Worksheet Output Drawer (⌃⌘Y)")
+            .help("\(vm.tr(.showOutputDrawer)) (⌃⌘Y)")
 
             // PSScriptAnalyzer Quick Pill
             if doc?.language == .powershell {
@@ -1244,8 +1244,8 @@ public struct GravityEditMainWindow: View {
                             .frame(width: 6, height: 6)
                         Text(
                             !vm.liveScriptAnalyzer
-                                ? "Linter Off"
-                                : (vm.focusedDiagnostics.isEmpty ? vm.tr(.cleanScript) : "\(vm.focusedDiagnostics.count) Issues")
+                                ? vm.tr(.linterOff)
+                                : (vm.focusedDiagnostics.isEmpty ? vm.tr(.cleanScript) : vm.trf(.issuesCountFormat, vm.focusedDiagnostics.count))
                         )
                         .font(.system(size: 11, weight: .medium))
                     }
@@ -1255,6 +1255,33 @@ public struct GravityEditMainWindow: View {
                 }
                 .buttonStyle(.plain)
             }
+
+            // Instant 6-Language Switcher Pill (EN / DE / ES / IT / FR / GR)
+            Menu {
+                ForEach(AppLanguage.allCases) { lang in
+                    Button {
+                        vm.appLanguage = lang
+                    } label: {
+                        HStack {
+                            Text(lang.localizedDisplayName(in: vm.appLanguage))
+                            if lang == vm.appLanguage { Image(systemName: "checkmark") }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "globe")
+                        .font(.system(size: 10))
+                    Text(AppLanguage.fromCode(vm.appLanguage.resolvedCode).shortBadge)
+                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .liquidGlassCapsule()
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help(vm.tr(.interfaceLanguage))
 
             // Syntax Language Picker (updates both syntax highlighting and filename extension)
             if let doc {
@@ -1367,15 +1394,15 @@ public struct GravityEditMainWindow: View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90")
                 .foregroundStyle(.orange)
-            Text("“\(doc.title)” was modified on disk outside GravityEdit while you have unsaved edits.")
+            Text(vm.trf(.externalDiskModifiedFormat, doc.title))
                 .font(.caption.weight(.medium))
             Spacer()
-            Button("Reload from Disk") {
+            Button(vm.tr(.reloadFromDisk)) {
                 vm.reloadFocusedDocumentFromDisk()
             }
             .liquidGlassButton(prominent: true)
             .controlSize(.small)
-            Button("Keep My Edits") {
+            Button(vm.tr(.keepMyEdits)) {
                 vm.dismissExternalModificationWarning(id: doc.id)
             }
             .liquidGlassButton()
@@ -1396,7 +1423,7 @@ public struct GravityEditMainWindow: View {
             HStack(spacing: 8) {
                 Image(systemName: vm.isScriptRunning ? "rays" : "terminal.fill")
                     .foregroundStyle(vm.isScriptRunning ? .orange : Color.accentColor)
-                Text("PowerShell & Worksheet Output")
+                Text(vm.tr(.runnerDrawerTitle))
                     .font(.system(size: 12, weight: .semibold))
                 if let res = vm.lastExecutionResult {
                     Text("• \(res.engineDescription) • \(res.durationMs) ms • exit \(res.exitCode)")
@@ -1407,36 +1434,36 @@ public struct GravityEditMainWindow: View {
                 Spacer()
 
                 Picker("", selection: $vm.runnerStreamFilter) {
-                    Text("All").tag(ScriptOutputStreamKind?.none)
-                    Text("Out").tag(ScriptOutputStreamKind?.some(.stdout))
-                    Text("Warn").tag(ScriptOutputStreamKind?.some(.warning))
-                    Text("Errors").tag(ScriptOutputStreamKind?.some(.stderr))
+                    Text(vm.tr(.streamAll)).tag(ScriptOutputStreamKind?.none)
+                    Text(vm.tr(.streamOut)).tag(ScriptOutputStreamKind?.some(.stdout))
+                    Text(vm.tr(.streamWarn)).tag(ScriptOutputStreamKind?.some(.warning))
+                    Text(vm.tr(.streamErrors)).tag(ScriptOutputStreamKind?.some(.stderr))
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
                 .controlSize(.mini)
-                .frame(width: 210)
+                .frame(width: 225)
 
                 if vm.isScriptRunning {
-                    Button("Stop") {
+                    Button(vm.tr(.stopRunningScript)) {
                         vm.cancelRunningScript()
                     }
                     .controlSize(.small)
                     .liquidGlassButton()
                 } else {
-                    Button("Run Script (⌘R)") {
+                    Button("\(vm.tr(.runNow)) (⌘R)") {
                         vm.runActiveScript()
                     }
                     .controlSize(.small)
                     .liquidGlassButton(prominent: true)
 
-                    Button("Run Selection (F8)") {
+                    Button("F8") {
                         vm.runSelectionOrCurrentLine()
                     }
                     .controlSize(.small)
                     .liquidGlassButton()
 
-                    Button("Worksheet (⌃↩)") {
+                    Button("⌃↩") {
                         vm.evaluateWorksheetInline()
                     }
                     .controlSize(.small)
@@ -1450,7 +1477,7 @@ public struct GravityEditMainWindow: View {
                         .font(.caption)
                 }
                 .buttonStyle(.plain)
-                .help("Clear Output")
+                .help(vm.tr(.clear))
 
                 Button {
                     vm.showRunnerDrawer = false
@@ -1459,7 +1486,7 @@ public struct GravityEditMainWindow: View {
                         .font(.caption.weight(.bold))
                 }
                 .buttonStyle(.plain)
-                .help("Hide Output Drawer")
+                .help(vm.tr(.hideOutputDrawer))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
@@ -1472,13 +1499,13 @@ public struct GravityEditMainWindow: View {
                     if vm.isScriptRunning {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text("Executing script…")
+                            Text(vm.tr(.executingScript))
                                 .font(.system(size: 11.5, design: .monospaced))
                                 .foregroundStyle(.secondary)
                         }
                         .padding(8)
                     } else if filteredLines.isEmpty {
-                        Text("Press ⌘R to run the active script, F8 to run the current selection/line, or ⌃Return to evaluate inline as a BBEdit Worksheet.")
+                        Text(vm.tr(.runnerEmptyHint))
                             .font(.system(size: 11.5, design: .monospaced))
                             .foregroundStyle(.secondary)
                             .padding(10)

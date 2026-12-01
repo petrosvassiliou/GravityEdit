@@ -357,12 +357,12 @@ private fun FindReplaceModalBody(
                 FilterChip(
                     selected = searchOptions.multiLine,
                     onClick = { onUpdateOptions(searchOptions.copy(multiLine = !searchOptions.multiLine)) },
-                    label = { Text("Multi-Line (^\$)") }
+                    label = { Text(stringResource(R.string.opt_multiline)) }
                 )
                 FilterChip(
                     selected = searchOptions.dotMatchesAll,
                     onClick = { onUpdateOptions(searchOptions.copy(dotMatchesAll = !searchOptions.dotMatchesAll)) },
-                    label = { Text("Dot Matches All (?s)") }
+                    label = { Text(stringResource(R.string.opt_dot_matches_all)) }
                 )
             }
         }
@@ -485,7 +485,7 @@ private fun FindReplaceModalBody(
                     }
                     if (onPreviewMultiFileReplace != null) {
                         OutlinedButton(onClick = onPreviewMultiFileReplace) {
-                            Text("Preview Replace")
+                            Text(stringResource(R.string.btn_preview_replace))
                         }
                     }
                     if (showMultiFileReplacePreview && onCommitPreviewedMultiFileReplace != null) {
@@ -493,7 +493,7 @@ private fun FindReplaceModalBody(
                             onClick = onCommitPreviewedMultiFileReplace,
                             enabled = multiFileReplacePreviews.any { it.isSelected }
                         ) {
-                            Text("Apply Selected (${multiFileReplacePreviews.count { it.isSelected }})")
+                            Text(stringResource(R.string.btn_apply_selected, multiFileReplacePreviews.count { it.isSelected }))
                         }
                     } else {
                         OutlinedButton(onClick = onRunMultiFileReplace) {
@@ -511,7 +511,11 @@ private fun FindReplaceModalBody(
 
                 if (showMultiFileReplacePreview) {
                     Text(
-                        text = "Dry-Run Replace Preview: ${multiFileReplacePreviews.sumOf { it.replacementCount }} change(s) across ${multiFileReplacePreviews.size} file(s)",
+                        text = stringResource(
+                            R.string.dry_run_preview_summary,
+                            multiFileReplacePreviews.sumOf { it.replacementCount },
+                            multiFileReplacePreviews.size
+                        ),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -841,7 +845,7 @@ private fun TextFactoryModalBody(
             }
             Box {
                 OutlinedButton(onClick = { presetsMenuExpanded = true }) {
-                    Text("Presets (${presets.size})", fontSize = 12.sp)
+                    Text(stringResource(R.string.tf_presets_count, presets.size), fontSize = 12.sp)
                 }
                 DropdownMenu(
                     expanded = presetsMenuExpanded,
@@ -849,7 +853,7 @@ private fun TextFactoryModalBody(
                 ) {
                     presets.forEach { preset ->
                         DropdownMenuItem(
-                            text = { Text("${preset.name} (${preset.steps.size} steps)") },
+                            text = { Text("${preset.name} (${preset.steps.size})") },
                             onClick = {
                                 presetsMenuExpanded = false
                                 onLoadPreset?.invoke(preset)
@@ -858,7 +862,7 @@ private fun TextFactoryModalBody(
                     }
                     HorizontalDivider()
                     DropdownMenuItem(
-                        text = { Text("Save Current Pipeline as Preset…", fontWeight = FontWeight.SemiBold) },
+                        text = { Text(stringResource(R.string.tf_save_preset_menu), fontWeight = FontWeight.SemiBold) },
                         onClick = {
                             presetsMenuExpanded = false
                             showSavePresetRow = true
@@ -878,7 +882,7 @@ private fun TextFactoryModalBody(
                 OutlinedTextField(
                     value = presetNameDraft,
                     onValueChange = { presetNameDraft = it },
-                    label = { Text("Preset Name") },
+                    label = { Text(stringResource(R.string.tf_preset_name)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -890,10 +894,10 @@ private fun TextFactoryModalBody(
                     },
                     enabled = presetNameDraft.isNotBlank()
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.action_save))
                 }
                 TextButton(onClick = { showSavePresetRow = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.action_cancel))
                 }
             }
         }
@@ -1056,24 +1060,24 @@ private fun TextFactoryStepCard(
                             FilterChip(
                                 selected = step.zapControlChars,
                                 onClick = { onUpdateStep(step.copy(zapControlChars = !step.zapControlChars)) },
-                                label = { Text("Control Chars") }
+                                label = { Text(stringResource(R.string.tf_control_chars)) }
                             )
                             FilterChip(
                                 selected = step.zapNullBytes,
                                 onClick = { onUpdateStep(step.copy(zapNullBytes = !step.zapNullBytes)) },
-                                label = { Text("Null Bytes") }
+                                label = { Text(stringResource(R.string.tf_null_bytes)) }
                             )
                             FilterChip(
                                 selected = step.zapNonAscii,
                                 onClick = { onUpdateStep(step.copy(zapNonAscii = !step.zapNonAscii)) },
-                                label = { Text("Non-ASCII") }
+                                label = { Text(stringResource(R.string.tf_non_ascii)) }
                             )
                         }
                         if (step.zapAction == ZapGremlinsAction.REPLACE_WITH_CHAR) {
                             OutlinedTextField(
                                 value = step.zapReplacementChar,
                                 onValueChange = { onUpdateStep(step.copy(zapReplacementChar = it.take(4))) },
-                                label = { Text("Replacement Character") },
+                                label = { Text(stringResource(R.string.tf_replacement_char)) },
                                 singleLine = true,
                                 modifier = Modifier.width(200.dp)
                             )
@@ -1102,7 +1106,7 @@ private fun TextFactoryStepCard(
                                     step.copy(duplicateIgnoreLeadingWhitespace = !step.duplicateIgnoreLeadingWhitespace)
                                 )
                             },
-                            label = { Text("Ignore Leading Space") }
+                            label = { Text(stringResource(R.string.tf_ignore_leading_ws)) }
                         )
                     }
                 }
@@ -1125,13 +1129,13 @@ private fun TextFactoryStepCard(
                             FilterChip(
                                 selected = step.sortNumeric,
                                 onClick = { onUpdateStep(step.copy(sortNumeric = !step.sortNumeric)) },
-                                label = { Text("Numeric Sort") }
+                                label = { Text(stringResource(R.string.tf_numeric_sort)) }
                             )
                         }
                         OutlinedTextField(
                             value = step.sortRegexPattern,
                             onValueChange = { onUpdateStep(step.copy(sortRegexPattern = it)) },
-                            label = { Text("Optional Sort Key Regex (Group 1)") },
+                            label = { Text(stringResource(R.string.tf_sort_key_regex)) },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -1151,21 +1155,21 @@ private fun TextFactoryStepCard(
                             FilterChip(
                                 selected = step.skipBlankLines,
                                 onClick = { onUpdateStep(step.copy(skipBlankLines = !step.skipBlankLines)) },
-                                label = { Text("Skip Blank Lines") }
+                                label = { Text(stringResource(R.string.tf_skip_blank_lines)) }
                             )
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(
                                 value = step.linePrefix,
                                 onValueChange = { onUpdateStep(step.copy(linePrefix = it)) },
-                                label = { Text("Prefix") },
+                                label = { Text(stringResource(R.string.tf_prefix_label)) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
                                 value = step.lineSuffix,
                                 onValueChange = { onUpdateStep(step.copy(lineSuffix = it)) },
-                                label = { Text("Suffix") },
+                                label = { Text(stringResource(R.string.tf_suffix_label)) },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
@@ -1191,7 +1195,7 @@ private fun TextFactoryStepCard(
                         onClick = {
                             onUpdateStep(step.copy(stripWhitespacePreserveBlankLines = !step.stripWhitespacePreserveBlankLines))
                         },
-                        label = { Text("Preserve Blank Lines") }
+                        label = { Text(stringResource(R.string.tf_preserve_blank_lines)) }
                     )
                 }
 
@@ -1237,7 +1241,7 @@ private fun TextFactoryStepCard(
                                 onClick = {
                                     onUpdateStep(step.copy(wrapPreserveParagraphs = !step.wrapPreserveParagraphs))
                                 },
-                                label = { Text("Preserve Paragraphs") }
+                                label = { Text(stringResource(R.string.tf_preserve_paragraphs)) }
                             )
                         }
                     }
@@ -1254,7 +1258,7 @@ private fun TextFactoryStepCard(
                                 )
                             }
                             if (step.lineNumberAction == LineNumberAction.ADD_NUMBERS) {
-                                listOf(0 to "No Pad", 2 to "Pad 2", 3 to "Pad 3", 4 to "Pad 4").forEach { (pad, lbl) ->
+                                listOf(0 to "0", 2 to "00", 3 to "000", 4 to "0000").forEach { (pad, lbl) ->
                                     FilterChip(
                                         selected = step.lineNumberZeroPadWidth == pad,
                                         onClick = { onUpdateStep(step.copy(lineNumberZeroPadWidth = pad)) },
@@ -1271,7 +1275,7 @@ private fun TextFactoryStepCard(
                                         val parsed = v.filter { it.isDigit() }.toIntOrNull() ?: 1
                                         onUpdateStep(step.copy(lineNumberStart = parsed.coerceAtLeast(0)))
                                     },
-                                    label = { Text("Start #") },
+                                    label = { Text(stringResource(R.string.tf_start_number)) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1281,14 +1285,14 @@ private fun TextFactoryStepCard(
                                         val parsed = v.filter { it.isDigit() }.toIntOrNull() ?: 1
                                         onUpdateStep(step.copy(lineNumberIncrement = parsed.coerceAtLeast(1)))
                                     },
-                                    label = { Text("Step") },
+                                    label = { Text(stringResource(R.string.tf_step_number)) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
                                 OutlinedTextField(
                                     value = step.lineNumberSeparator,
                                     onValueChange = { onUpdateStep(step.copy(lineNumberSeparator = it)) },
-                                    label = { Text("Separator") },
+                                    label = { Text(stringResource(R.string.tf_separator)) },
                                     singleLine = true,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1330,7 +1334,7 @@ private fun TextFactoryStepCard(
                         OutlinedTextField(
                             value = step.canonizeTableRaw,
                             onValueChange = { onUpdateStep(step.copy(canonizeTableRaw = it)) },
-                            label = { Text("Key=Value Replacement Table") },
+                            label = { Text(stringResource(R.string.tf_canonize_kv_label)) },
                             textStyle = MaterialTheme.typography.labelMedium,
                             minLines = 3,
                             maxLines = 5,
@@ -1830,7 +1834,7 @@ fun ClippingsModal(
                             OutlinedTextField(
                                 value = newTrigger,
                                 onValueChange = { newTrigger = it },
-                                label = { Text("Trigger") },
+                                label = { Text(stringResource(R.string.clippings_trigger_label)) },
                                 singleLine = true,
                                 modifier = Modifier.width(130.dp)
                             )
@@ -1916,7 +1920,7 @@ fun ClippingsModal(
                                         IconButton(onClick = { onDeleteCustomClipping(clipping.id) }) {
                                             Icon(
                                                 imageVector = Icons.Default.Delete,
-                                                contentDescription = "Delete Custom Clipping",
+                                                contentDescription = stringResource(R.string.cd_delete_clipping),
                                                 tint = MaterialTheme.colorScheme.error
                                             )
                                         }
@@ -2136,15 +2140,21 @@ fun SettingsModal(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 val locales = listOf(
+                    "system" to R.string.lang_system,
                     "en" to R.string.lang_en,
                     "de" to R.string.lang_de,
-                    "it" to R.string.lang_it,
                     "es" to R.string.lang_es,
+                    "it" to R.string.lang_it,
                     "fr" to R.string.lang_fr,
                     "el" to R.string.lang_el
                 )
                 locales.forEach { (tag, labelRes) ->
-                    val isSelected = appLocaleTag.startsWith(tag, ignoreCase = true)
+                    val isSelected = if (tag == "system") {
+                        appLocaleTag.equals("system", ignoreCase = true) || appLocaleTag.isBlank()
+                    } else {
+                        appLocaleTag.startsWith(tag, ignoreCase = true) ||
+                            (tag == "el" && appLocaleTag.startsWith("gr", ignoreCase = true))
+                    }
                     FilterChip(
                         selected = isSelected,
                         onClick = { onSelectLanguage(tag) },
@@ -2226,12 +2236,12 @@ fun SettingsModal(
 
             // 4. App Updates (Google Play Protect & Play Store Policy Compliant)
             Text(
-                text = "App Updates • Google Play Protect Verified (v$installedVersionName)",
+                text = stringResource(R.string.settings_updates_section, installedVersionName),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary
             )
             SettingSwitchRow(
-                label = "Check for Updates Automatically on Startup",
+                label = stringResource(R.string.settings_auto_check_updates),
                 checked = autoCheckUpdates,
                 onCheckedChange = onAutoCheckUpdatesChange
             )
@@ -2246,7 +2256,7 @@ fun SettingsModal(
                     },
                     shape = GravityEditThemeDefaults.pillShape
                 ) {
-                    Text("Check for Updates / Open Update Center…")
+                    Text(stringResource(R.string.settings_open_update_center))
                 }
             }
         }
@@ -2344,12 +2354,12 @@ fun PowerShellDiagnosticsModal(
             ) {
                 Column {
                     Text(
-                        text = "PSScriptAnalyzer • Live PowerShell Diagnostics",
+                        text = stringResource(R.string.diag_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "$errorCount Errors • $warnCount Warnings • $infoCount Hints",
+                        text = stringResource(R.string.diag_summary_counts, errorCount, warnCount, infoCount),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2359,7 +2369,7 @@ fun PowerShellDiagnosticsModal(
                         Button(onClick = onApplyAllQuickFixes) {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Fix All ($fixableCount)")
+                            Text(stringResource(R.string.diag_fix_all_count, fixableCount))
                         }
                     }
                     IconButton(onClick = onDismiss) {
@@ -2378,28 +2388,28 @@ fun PowerShellDiagnosticsModal(
                 FilterChip(
                     selected = selectedSeverityFilter == null,
                     onClick = { selectedSeverityFilter = null },
-                    label = { Text("All (${diagnostics.size})") }
+                    label = { Text(stringResource(R.string.diag_filter_all, diagnostics.size)) }
                 )
                 FilterChip(
                     selected = selectedSeverityFilter == DiagnosticSeverity.ERROR,
                     onClick = {
                         selectedSeverityFilter = if (selectedSeverityFilter == DiagnosticSeverity.ERROR) null else DiagnosticSeverity.ERROR
                     },
-                    label = { Text("Errors ($errorCount)") }
+                    label = { Text(stringResource(R.string.diag_filter_errors, errorCount)) }
                 )
                 FilterChip(
                     selected = selectedSeverityFilter == DiagnosticSeverity.WARNING,
                     onClick = {
                         selectedSeverityFilter = if (selectedSeverityFilter == DiagnosticSeverity.WARNING) null else DiagnosticSeverity.WARNING
                     },
-                    label = { Text("Warnings ($warnCount)") }
+                    label = { Text(stringResource(R.string.diag_filter_warnings, warnCount)) }
                 )
                 FilterChip(
                     selected = selectedSeverityFilter == DiagnosticSeverity.INFO,
                     onClick = {
                         selectedSeverityFilter = if (selectedSeverityFilter == DiagnosticSeverity.INFO) null else DiagnosticSeverity.INFO
                     },
-                    label = { Text("Alias / Info ($infoCount)") }
+                    label = { Text(stringResource(R.string.diag_filter_info, infoCount)) }
                 )
             }
 
@@ -2413,7 +2423,7 @@ fun PowerShellDiagnosticsModal(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "✓ Zero PowerShell issues detected by PSScriptAnalyzer.",
+                        text = stringResource(R.string.diag_zero_issues),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -2778,12 +2788,13 @@ fun CommandPaletteModal(
         }
 
         listOf(
+            "system" to "System Default",
             "en" to "English (EN)",
             "de" to "Deutsch (DE)",
-            "it" to "Italiano (IT)",
             "es" to "Español (ES)",
+            "it" to "Italiano (IT)",
             "fr" to "Français (FR)",
-            "el" to "Ελληνικά (EL)"
+            "el" to "Ελληνικά (GR)"
         ).forEach { (tag, label) ->
             list.add(
                 CommandPaletteEntry(
@@ -2827,7 +2838,7 @@ fun CommandPaletteModal(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Command Palette & Quick Switcher (Ctrl+P)",
+                    text = stringResource(R.string.palette_title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
@@ -2840,7 +2851,7 @@ fun CommandPaletteModal(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = {
-                    Text("Type a command, file name, AST function, BBEdit transform, clipping, or language...")
+                    Text(stringResource(R.string.palette_search_hint))
                 },
                 singleLine = true,
                 shape = GravityEditThemeDefaults.pillShape,
@@ -3062,7 +3073,7 @@ fun NewDocumentDialog(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Choose file type, extension, encoding, and line endings",
+                        text = stringResource(R.string.new_doc_subtitle),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -3083,7 +3094,7 @@ fun NewDocumentDialog(
                         selectedPreset = matchedPreset
                     }
                 },
-                label = { Text("File Name & Extension") },
+                label = { Text(stringResource(R.string.new_doc_filename_label)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submitCreate() }),
@@ -3186,12 +3197,12 @@ fun NewDocumentDialog(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Insert Starter Template for .${selectedPreset.extension}",
+                        text = stringResource(R.string.new_doc_starter_template, selectedPreset.extension),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        text = "Pre-populate new file with standard ${selectedPreset.language.displayName} boilerplate",
+                        text = stringResource(R.string.new_doc_starter_subtitle, selectedPreset.language.displayName),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -3288,12 +3299,12 @@ fun AppUpdateModal(
             ) {
                 Column {
                     Text(
-                        text = "GravityEdit Auto-Update Center",
+                        text = stringResource(R.string.update_center_title),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "100% Google Play Protect & Play Store Policy Compliant",
+                        text = stringResource(R.string.update_center_subtitle),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -3321,7 +3332,7 @@ fun AppUpdateModal(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Active Update Channel",
+                            text = stringResource(R.string.update_active_channel),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -3370,7 +3381,7 @@ fun AppUpdateModal(
                     ) {
                         Column {
                             Text(
-                                text = "Installed Version",
+                                text = stringResource(R.string.update_installed_version),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -3383,7 +3394,7 @@ fun AppUpdateModal(
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "Latest Release",
+                                text = stringResource(R.string.update_latest_release),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -3480,12 +3491,12 @@ fun AppUpdateModal(
 
             // 4. Auto-Update Preferences
             SettingSwitchRow(
-                label = "Automatically check for updates on app startup",
+                label = stringResource(R.string.settings_auto_check_updates),
                 checked = autoCheckOnStartup,
                 onCheckedChange = onAutoCheckChange
             )
             SettingSwitchRow(
-                label = "Include Pre-Release / Beta builds",
+                label = "Beta / Pre-Release",
                 checked = includePreReleases,
                 onCheckedChange = onIncludePreReleasesChange
             )
@@ -3497,7 +3508,7 @@ fun AppUpdateModal(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onOpenReleaseInBrowser) {
-                    Text("View on GitHub / Play Store")
+                    Text(stringResource(R.string.update_view_github))
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -3507,7 +3518,7 @@ fun AppUpdateModal(
                         enabled = updateStatus != AppUpdateCheckStatus.CHECKING &&
                             updateStatus != AppUpdateCheckStatus.DOWNLOADING
                     ) {
-                        Text("Check Now")
+                        Text(stringResource(R.string.update_check_now))
                     }
 
                     Button(
@@ -3605,9 +3616,9 @@ fun ColumnBlockEditModal(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Column / Rectangular Block Edit", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.col_edit_title), style = MaterialTheme.typography.titleLarge)
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close))
                 }
             }
 
@@ -3618,7 +3629,7 @@ fun ColumnBlockEditModal(
                         startLineStr = it
                         it.toIntOrNull()?.let { v -> onUpdateSpec(spec.copy(startLine = v.coerceIn(1, maxLineCount.coerceAtLeast(1)))) }
                     },
-                    label = { Text("Start Line") },
+                    label = { Text(stringResource(R.string.col_start_line)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -3628,7 +3639,7 @@ fun ColumnBlockEditModal(
                         endLineStr = it
                         it.toIntOrNull()?.let { v -> onUpdateSpec(spec.copy(endLine = v.coerceIn(1, maxLineCount.coerceAtLeast(1)))) }
                     },
-                    label = { Text("End Line") },
+                    label = { Text(stringResource(R.string.col_end_line)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -3641,7 +3652,7 @@ fun ColumnBlockEditModal(
                         startColStr = it
                         it.toIntOrNull()?.let { v -> onUpdateSpec(spec.copy(startColumn = v.coerceIn(1, 500))) }
                     },
-                    label = { Text("Start Column") },
+                    label = { Text(stringResource(R.string.col_start_col)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -3651,7 +3662,7 @@ fun ColumnBlockEditModal(
                         endColStr = it
                         it.toIntOrNull()?.let { v -> onUpdateSpec(spec.copy(endColumn = v.coerceIn(1, 500))) }
                     },
-                    label = { Text("End Column") },
+                    label = { Text(stringResource(R.string.col_end_col)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -3671,7 +3682,7 @@ fun ColumnBlockEditModal(
                 OutlinedTextField(
                     value = insertText,
                     onValueChange = { insertText = it },
-                    label = { Text("Text to insert across rectangular span") },
+                    label = { Text(stringResource(R.string.col_insert_text_label)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -3680,21 +3691,21 @@ fun ColumnBlockEditModal(
                     OutlinedTextField(
                         value = startNumText,
                         onValueChange = { startNumText = it },
-                        label = { Text("Start #") },
+                        label = { Text(stringResource(R.string.tf_start_number)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = stepNumText,
                         onValueChange = { stepNumText = it },
-                        label = { Text("Step") },
+                        label = { Text(stringResource(R.string.tf_step_number)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = padWidthText,
                         onValueChange = { padWidthText = it },
-                        label = { Text("Zero Pad") },
+                        label = { Text(stringResource(R.string.tf_zero_pad)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -3702,13 +3713,13 @@ fun ColumnBlockEditModal(
                 OutlinedTextField(
                     value = insertText,
                     onValueChange = { insertText = it },
-                    label = { Text("Separator Suffix (e.g. ': ')") },
+                    label = { Text(stringResource(R.string.tf_separator)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            Text("Rectangular Slice Preview:", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.col_slice_preview), style = MaterialTheme.typography.labelMedium)
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 shape = RoundedCornerShape(10.dp),
@@ -3717,7 +3728,7 @@ fun ColumnBlockEditModal(
                     .heightIn(min = 48.dp, max = 110.dp)
             ) {
                 Text(
-                    text = extractedPreview.ifEmpty { "(Empty column span)" },
+                    text = extractedPreview.ifEmpty { "—" },
                     fontFamily = JetBrainsMonoFontFamily,
                     fontSize = 11.5.sp,
                     modifier = Modifier.padding(10.dp)
@@ -3729,7 +3740,7 @@ fun ColumnBlockEditModal(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
                     onClick = {
@@ -3742,7 +3753,7 @@ fun ColumnBlockEditModal(
                         )
                     }
                 ) {
-                    Text("Apply Block Edit")
+                    Text(stringResource(R.string.col_apply_btn))
                 }
             }
         }

@@ -14,50 +14,50 @@ public struct SettingsSceneView: View {
         TabView {
             generalTab
                 .tabItem {
-                    Label("General", systemImage: "gearshape")
+                    Label(vm.tr(.tabGeneral), systemImage: "gearshape")
                 }
 
             editorTab
                 .tabItem {
-                    Label("Editor", systemImage: "chevron.left.forwardslash.chevron.right")
+                    Label(vm.tr(.tabEditor), systemImage: "chevron.left.forwardslash.chevron.right")
                 }
 
             appearanceTab
                 .tabItem {
-                    Label("Appearance", systemImage: "paintbrush")
+                    Label(vm.tr(.tabAppearance), systemImage: "paintbrush")
                 }
 
             updatesTab
                 .tabItem {
-                    Label("Updates", systemImage: "arrow.triangle.2.circlepath")
+                    Label(vm.tr(.tabUpdates), systemImage: "arrow.triangle.2.circlepath")
                 }
         }
-        .frame(width: 500, height: 340)
+        .frame(width: 520, height: 350)
         .padding(10)
     }
 
     private var generalTab: some View {
         Form {
-            Picker("Interface Language:", selection: Binding(
+            Picker("\(vm.tr(.interfaceLanguage)):", selection: Binding(
                 get: { vm.appLanguage },
                 set: { vm.appLanguage = $0 }
             )) {
                 ForEach(AppLanguage.allCases) { lang in
-                    Text(lang.displayName).tag(lang)
+                    Text(lang.localizedDisplayName(in: vm.appLanguage)).tag(lang)
                 }
             }
 
-            Toggle("Enable live PSScriptAnalyzer PowerShell linting", isOn: $vm.liveScriptAnalyzer)
-            Toggle("Restore open tabs, split layout & mounted folder on launch", isOn: $vm.restoreSessionOnLaunch)
-            Toggle("Auto-reload clean files when modified externally on disk", isOn: $vm.autoReloadCleanExternalFiles)
+            Toggle(vm.tr(.toggleLiveScriptAnalyzer), isOn: $vm.liveScriptAnalyzer)
+            Toggle(vm.tr(.toggleRestoreSession), isOn: $vm.restoreSessionOnLaunch)
+            Toggle(vm.tr(.toggleAutoReloadClean), isOn: $vm.autoReloadCleanExternalFiles)
 
-            Section("Command-Line Helper (`gravity`)") {
+            Section(vm.tr(.cliHelperSection)) {
                 HStack {
-                    Text("Open files (`gravity a.ps1:42`), diffs (`--diff`), & piped stdin (`pwsh | gravity`)")
-                        .font(.caption)
+                    Text("gravity file.ps1:42 • gravity --diff a b • pwsh | gravity")
+                        .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Copy Symlink Command") {
+                    Button(vm.tr(.copySymlinkCommand)) {
                         vm.copyGravityCLIInstallCommand()
                     }
                     .liquidGlassButton()
@@ -65,10 +65,9 @@ public struct SettingsSceneView: View {
                 }
             }
 
-            Section("About GravityEdit for macOS") {
-                LabeledContent("Version", value: "v\(MacAutoUpdateEngine.currentAppVersion) (Build \(MacAutoUpdateEngine.currentBuildNumber))")
-                LabeledContent("Bundle Identifier", value: MacAutoUpdateEngine.bundleIdentifier)
-                LabeledContent("Design Architecture", value: "Apple Liquid Glass (macOS 26 Tahoe + Sequoia Vibrancy)")
+            Section(vm.tr(.aboutSection)) {
+                LabeledContent(vm.tr(.versionLabel), value: "v\(MacAutoUpdateEngine.currentAppVersion) (Build \(MacAutoUpdateEngine.currentBuildNumber))")
+                LabeledContent(vm.tr(.bundleIdentifierLabel), value: MacAutoUpdateEngine.bundleIdentifier)
             }
         }
         .formStyle(.grouped)
@@ -77,39 +76,39 @@ public struct SettingsSceneView: View {
     private var editorTab: some View {
         Form {
             HStack {
-                Text("Font Size (\(String(format: "%.1f", vm.fontSize)) pt)")
+                Text(vm.trf(.fontSizeFormat, vm.fontSize))
                 Spacer()
                 Slider(value: $vm.fontSize, in: 9...32, step: 0.5)
                     .frame(width: 200)
             }
 
-            Picker("Tab Width (Spaces):", selection: $vm.tabWidth) {
-                Text("2 Spaces").tag(2)
-                Text("4 Spaces (PowerShell Standard)").tag(4)
-                Text("8 Spaces").tag(8)
+            Picker(vm.tr(.tabWidthLabel), selection: $vm.tabWidth) {
+                Text(vm.tr(.spaces2)).tag(2)
+                Text(vm.tr(.spaces4Standard)).tag(4)
+                Text(vm.tr(.spaces8)).tag(8)
             }
 
-            Toggle("Soft Wrap Lines to Window Width", isOn: $vm.softWrap)
-            Toggle("Show Line Numbers & Code-Folding Gutter", isOn: $vm.showLineNumbers)
-            Toggle("Show Invisible Characters (·, ⇥, ¬)", isOn: $vm.showInvisibles)
-            Toggle("Show 80 & 120 Column Page Guides", isOn: $vm.showPageGuides)
-            Toggle("Highlight Current Cursor Line", isOn: $vm.highlightCurrentLine)
+            Toggle(vm.tr(.softWrap), isOn: $vm.softWrap)
+            Toggle(vm.tr(.lineNumbers), isOn: $vm.showLineNumbers)
+            Toggle(vm.tr(.showInvisibles), isOn: $vm.showInvisibles)
+            Toggle(vm.tr(.pageGuide), isOn: $vm.showPageGuides)
+            Toggle(vm.tr(.highlightCurrentLine), isOn: $vm.highlightCurrentLine)
         }
         .formStyle(.grouped)
     }
 
     private var appearanceTab: some View {
         Form {
-            Picker("Workspace Theme:", selection: Binding(
+            Picker(vm.tr(.workspaceThemeLabel), selection: Binding(
                 get: { vm.themeMode },
                 set: { vm.themeMode = $0 }
             )) {
                 ForEach(AppearanceThemeMode.allCases) { mode in
-                    Text(mode.displayName).tag(mode)
+                    Text(mode.localizedDisplayName(in: vm.appLanguage)).tag(mode)
                 }
             }
 
-            Text("Following Apple Human Interface Guidelines, Liquid Glass translucency is applied strictly to the floating sidebar, window toolbar, morphing tab strip, status pills, and transient overlays — keeping the AppKit code canvas crisp and high-contrast.")
+            Text(vm.tr(.liquidGlassHigCaption))
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -118,15 +117,15 @@ public struct SettingsSceneView: View {
 
     private var updatesTab: some View {
         Form {
-            Toggle("Automatically check for updates", isOn: $updateManager.automaticallyChecksForUpdates)
-            Toggle("Automatically download updates in the background", isOn: $updateManager.automaticallyDownloadsUpdates)
+            Toggle(vm.tr(.autoCheckUpdates), isOn: $updateManager.automaticallyChecksForUpdates)
+            Toggle(vm.tr(.autoDownloadUpdates), isOn: $updateManager.automaticallyDownloadsUpdates)
 
-            Section("Feed & Verification") {
-                LabeledContent("Appcast Feed", value: MacAutoUpdateEngine.sparkleAppcastFeedURL.absoluteString)
-                LabeledContent("Integrity", value: "Sparkle 2 EdDSA + CryptoKit SHA-256")
+            Section(vm.tr(.feedAndVerificationSection)) {
+                LabeledContent("Appcast", value: MacAutoUpdateEngine.sparkleAppcastFeedURL.absoluteString)
+                LabeledContent("SHA-256 / EdDSA", value: "Sparkle 2 + CryptoKit")
                 HStack {
                     Spacer()
-                    Button("Check for Updates Now…") {
+                    Button(vm.tr(.checkForUpdates)) {
                         NSApplication.shared.windows.first(where: { $0.canBecomeMain })?.makeKeyAndOrderFront(nil)
                         updateManager.openSoftwareUpdateCenter()
                     }

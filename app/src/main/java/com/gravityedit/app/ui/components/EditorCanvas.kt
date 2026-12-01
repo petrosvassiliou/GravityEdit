@@ -976,7 +976,7 @@ private fun FoldedRegionPill(
             )
             Spacer(modifier = Modifier.width(4.dp))
             Text(
-                text = "${foldRegion.label} (${foldRegion.lineSpan} lines)",
+                text = stringResource(R.string.fold_lines_count, foldRegion.label, foldRegion.lineSpan),
                 fontFamily = JetBrainsMonoFontFamily,
                 fontSize = (fontSizeSp * 0.80f).sp,
                 fontWeight = FontWeight.SemiBold,

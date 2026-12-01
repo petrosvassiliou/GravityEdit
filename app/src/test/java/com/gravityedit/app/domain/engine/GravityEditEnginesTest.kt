@@ -770,31 +770,64 @@ class GravityEditEnginesTest {
             ?: java.io.File("app/src/main/res")
         assertTrue("Expected Android res directory to exist at ${resRoot.absolutePath}", resRoot.isDirectory)
 
-        val stringNameRegex = Regex("""<string\s+name="([^"]+)"""")
-        fun extractKeys(folderName: String): Set<String> {
+        val stringEntryRegex = Regex("""<string\s+name="([^"]+)">(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
+        fun extractMap(folderName: String): Map<String, String> {
             val xmlFile = java.io.File(resRoot, "$folderName/strings.xml")
             assertTrue("Missing $folderName/strings.xml", xmlFile.isFile)
             val content = xmlFile.readText(Charsets.UTF_8)
-            return stringNameRegex.findAll(content).map { it.groupValues[1] }.toSet()
+            return stringEntryRegex.findAll(content).associate {
+                val key = it.groupValues[1]
+                val value = it.groupValues[2].trim()
+                assertTrue("Blank translation for '$key' in $folderName/strings.xml", value.isNotEmpty())
+                key to value
+            }
         }
 
-        val baseKeys = extractKeys("values")
-        assertTrue("Expected at least 115 localized string keys, got ${baseKeys.size}", baseKeys.size >= 115)
+        val baseMap = extractMap("values")
+        val baseKeys = baseMap.keys
+        assertTrue("Expected at least 245 localized string keys, got ${baseKeys.size}", baseKeys.size >= 245)
 
         val requiredNewKeys = setOf(
+            "lang_system",
+            "lang_en",
+            "lang_de",
+            "lang_es",
+            "lang_it",
+            "lang_fr",
+            "lang_el",
             "action_rename_document",
             "action_move_tab_left",
             "action_move_tab_right",
             "action_more_options",
             "action_diagnostics",
             "action_command_palette",
-            "action_check_updates"
+            "action_check_updates",
+            "action_open_remote_sftp",
+            "action_ps_show_command",
+            "action_ps_quick_help",
+            "action_run_pester",
+            "action_toggle_data_grid",
+            "action_toggle_live_preview",
+            "v150_show_cmd_title",
+            "v150_quick_help_title",
+            "v150_pester_title",
+            "v150_sftp_title",
+            "v150_grid_code_view"
         )
-        assertTrue("Base strings.xml missing new Expressive menu keys", baseKeys.containsAll(requiredNewKeys))
+        assertTrue("Base strings.xml missing required localized keys", baseKeys.containsAll(requiredNewKeys))
 
-        val locales = listOf("values-de", "values-el", "values-es", "values-fr", "values-it")
+        val localesConfigFile = java.io.File(resRoot, "xml/locales_config.xml")
+        assertTrue("Missing xml/locales_config.xml", localesConfigFile.isFile)
+        val localesConfigXml = localesConfigFile.readText(Charsets.UTF_8)
+        for (tag in listOf("en", "de", "es", "it", "fr", "el")) {
+            assertTrue("locales_config.xml missing locale '$tag'", localesConfigXml.contains("android:name=\"$tag\""))
+        }
+
+        val fmtSpecRegex = Regex("""%\d+\$[sd]|%[sd]""")
+        val locales = listOf("values-de", "values-es", "values-it", "values-fr", "values-el")
         for (localeDir in locales) {
-            val localeKeys = extractKeys(localeDir)
+            val localeMap = extractMap(localeDir)
+            val localeKeys = localeMap.keys
             val missingInLocale = baseKeys - localeKeys
             val extraInLocale = localeKeys - baseKeys
             assertTrue(
@@ -805,6 +838,15 @@ class GravityEditEnginesTest {
                 "Locale $localeDir has unexpected extra keys: $extraInLocale",
                 extraInLocale.isEmpty()
             )
+            for ((key, enVal) in baseMap) {
+                val enSpecs = fmtSpecRegex.findAll(enVal).map { it.value }.sorted().toList()
+                val locVal = localeMap.getValue(key)
+                val locSpecs = fmtSpecRegex.findAll(locVal).map { it.value }.sorted().toList()
+                assertTrue(
+                    "Format specifier mismatch in $localeDir for key '$key': expected $enSpecs, got $locSpecs",
+                    enSpecs == locSpecs
+                )
+            }
         }
     }
 

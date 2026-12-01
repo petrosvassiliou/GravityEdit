@@ -11,6 +11,14 @@ public enum FindSheetTab: String, CaseIterable, Identifiable {
     case playground = "Regex Playground"
 
     public var id: String { rawValue }
+
+    public func localizedTitle(in language: AppLanguage) -> String {
+        switch self {
+        case .document: return LocalizationCatalog.tr(.tabDocumentSearch, language: language)
+        case .directory: return LocalizationCatalog.tr(.tabMultiFileSearch, language: language)
+        case .playground: return LocalizationCatalog.tr(.tabRegexPlayground, language: language)
+        }
+    }
 }
 
 public enum TextFactoryScope: String, CaseIterable, Identifiable {
@@ -20,6 +28,15 @@ public enum TextFactoryScope: String, CaseIterable, Identifiable {
     case mountedFolder = "Mounted Folder (Batch)"
 
     public var id: String { rawValue }
+
+    public func localizedTitle(in language: AppLanguage) -> String {
+        switch self {
+        case .selection: return LocalizationCatalog.tr(.scopeSelection, language: language)
+        case .activeDocument: return LocalizationCatalog.tr(.scopeActiveDocument, language: language)
+        case .allOpenDocuments: return LocalizationCatalog.tr(.scopeAllOpenDocuments, language: language)
+        case .mountedFolder: return LocalizationCatalog.tr(.scopeMountedFolder, language: language)
+        }
+    }
 }
 
 public struct ScrollJumpRequest: Equatable {
@@ -69,12 +86,25 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public var appLanguage: AppLanguage {
-        get { AppLanguage(rawValue: appLanguageRaw) ?? .system }
-        set { appLanguageRaw = newValue.rawValue; objectWillChange.send() }
+        get { AppLanguage.fromCode(appLanguageRaw) }
+        set {
+            appLanguageRaw = newValue.rawValue
+            if newValue == .system {
+                UserDefaults.standard.removeObject(forKey: "AppleLanguages")
+            } else {
+                UserDefaults.standard.set([newValue.resolvedCode], forKey: "AppleLanguages")
+            }
+            objectWillChange.send()
+        }
     }
 
     public func tr(_ key: L10nKey) -> String {
         LocalizationCatalog.tr(key, language: appLanguage)
+    }
+
+    public func trf(_ key: L10nKey, _ args: CVarArg...) -> String {
+        let format = LocalizationCatalog.tr(key, language: appLanguage)
+        return String(format: format, locale: appLanguage.locale, arguments: args)
     }
 
     // MARK: - Workspace & Document State
@@ -776,7 +806,7 @@ public final class WorkspaceViewModel: ObservableObject {
 
     public func openDocumentWithPanel() {
         let panel = NSOpenPanel()
-        panel.title = "Open File in GravityEdit"
+        panel.title = tr(.openFile)
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
@@ -853,7 +883,7 @@ public final class WorkspaceViewModel: ObservableObject {
         let doc = documents[idx]
 
         let panel = NSSavePanel()
-        panel.title = "Save Document"
+        panel.title = tr(.saveAs)
         panel.nameFieldStringValue = doc.title
         panel.canCreateDirectories = true
         if let dir = doc.fileURL?.deletingLastPathComponent() ?? mountedFolderURL {
@@ -903,11 +933,11 @@ public final class WorkspaceViewModel: ObservableObject {
         if doc.isDirty {
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = "Do you want to save changes made to “\(doc.title)”?"
-            alert.informativeText = "Your changes will be lost if you don’t save them."
-            alert.addButton(withTitle: "Save")
-            alert.addButton(withTitle: "Don’t Save")
-            alert.addButton(withTitle: "Cancel")
+            alert.messageText = trf(.saveChangesPromptFormat, doc.title)
+            alert.informativeText = tr(.saveChangesInformative)
+            alert.addButton(withTitle: tr(.save))
+            alert.addButton(withTitle: tr(.dontSave))
+            alert.addButton(withTitle: tr(.cancel))
 
             let resp = alert.runModal()
             if resp == .alertThirdButtonReturn {
@@ -939,11 +969,11 @@ public final class WorkspaceViewModel: ObservableObject {
         let names = dirtyDocs.map(\.title).joined(separator: ", ")
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "You have \(dirtyDocs.count) unsaved document\(dirtyDocs.count == 1 ? "" : "s")."
-        alert.informativeText = "Review unsaved changes in: \(names)"
-        alert.addButton(withTitle: "Save All & Quit")
-        alert.addButton(withTitle: "Quit Without Saving")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = trf(.unsavedDocsQuitFormat, dirtyDocs.count)
+        alert.informativeText = names
+        alert.addButton(withTitle: tr(.saveAllAndQuit))
+        alert.addButton(withTitle: tr(.quitWithoutSaving))
+        alert.addButton(withTitle: tr(.cancel))
 
         let resp = alert.runModal()
         if resp == .alertThirdButtonReturn {
@@ -992,7 +1022,7 @@ public final class WorkspaceViewModel: ObservableObject {
 
     public func mountProjectFolderWithPanel() {
         let panel = NSOpenPanel()
-        panel.title = "Mount Project Folder in Disk Browser"
+        panel.title = tr(.mountFolder)
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
@@ -2489,10 +2519,10 @@ public final class WorkspaceViewModel: ObservableObject {
 
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Revert “\(doc.title)” to Git HEAD / Saved Baseline?"
-        alert.informativeText = "All uncommitted or unsaved edits in this file will be discarded."
-        alert.addButton(withTitle: "Revert Changes")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = trf(.revertGitPromptFormat, doc.title)
+        alert.informativeText = tr(.revertGitInformative)
+        alert.addButton(withTitle: tr(.revertChanges))
+        alert.addButton(withTitle: tr(.cancel))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
 
         if let fileURL = doc.fileURL, gitStatusSummary?.isFileTracked == true {
@@ -2773,107 +2803,122 @@ public final class WorkspaceViewModel: ObservableObject {
     // MARK: - Command Palette Catalog
 
     public func buildCommandPaletteItems(updateManager: SparkleUpdateManager) -> [CommandPaletteItem] {
-        [
-            CommandPaletteItem(id: "run_ps", title: "Run PowerShell / Active Script", subtitle: "Execute in pwsh or built-in Worksheet drawer", shortcutHint: "⌘R", sfSymbol: "play.fill") { [weak self] in
+        var items: [CommandPaletteItem] = [
+            CommandPaletteItem(id: "run_ps", title: tr(.runPowerShellScript), subtitle: tr(.runnerDrawerTitle), shortcutHint: "⌘R", sfSymbol: "play.fill") { [weak self] in
                 self?.runActiveScript()
             },
-            CommandPaletteItem(id: "run_sel", title: "Run Selection or Current Line", subtitle: "Execute selected PowerShell statements in Output drawer", shortcutHint: "F8", sfSymbol: "play.rectangle") { [weak self] in
+            CommandPaletteItem(id: "run_sel", title: tr(.runSelectionOrLine), subtitle: tr(.runnerDrawerTitle), shortcutHint: "F8", sfSymbol: "play.rectangle") { [weak self] in
                 self?.runSelectionOrCurrentLine()
             },
-            CommandPaletteItem(id: "worksheet_eval", title: "Evaluate Inline (BBEdit Worksheet Mode)", subtitle: "Insert evaluated PowerShell output directly below selection", shortcutHint: "⌃↩", sfSymbol: "terminal") { [weak self] in
+            CommandPaletteItem(id: "worksheet_eval", title: tr(.evaluateWorksheetInline), subtitle: tr(.runnerDrawerTitle), shortcutHint: "⌃↩", sfSymbol: "terminal") { [weak self] in
                 self?.evaluateWorksheetInline()
             },
-            CommandPaletteItem(id: "ps_show_cmd", title: "PowerShell Show-Command Parameter Builder…", subtitle: "Inspect param() attributes & generate interactive invocation", shortcutHint: "⇧⌘I", sfSymbol: "slider.horizontal.below.rectangle") { [weak self] in
+            CommandPaletteItem(id: "ps_show_cmd", title: tr(.psShowCommandMenu), subtitle: tr(.showCommandSubtitle), shortcutHint: "⇧⌘I", sfSymbol: "slider.horizontal.below.rectangle") { [weak self] in
                 self?.openParameterFormBuilder()
             },
-            CommandPaletteItem(id: "ps_quick_help", title: "PowerShell Cmdlet Quick Help", subtitle: "Inspect SYNOPSIS, parameters & examples for token under cursor", shortcutHint: "F1", sfSymbol: "questionmark.circle") { [weak self] in
+            CommandPaletteItem(id: "ps_quick_help", title: tr(.psQuickHelpMenu), subtitle: tr(.quickHelpTitle), shortcutHint: "F1", sfSymbol: "questionmark.circle") { [weak self] in
                 self?.openQuickHelpForCursorOrSelection()
             },
-            CommandPaletteItem(id: "ps_pester", title: "Run Pester Unit Tests…", subtitle: "Discover & execute Describe / Context / It blocks", shortcutHint: "⌃⇧T", sfSymbol: "checkmark.seal.fill") { [weak self] in
+            CommandPaletteItem(id: "ps_pester", title: tr(.runPesterMenu), subtitle: tr(.pesterRunnerSubtitle), shortcutHint: "⌃⇧T", sfSymbol: "checkmark.seal.fill") { [weak self] in
                 self?.openAndRunPesterSuite()
             },
-            CommandPaletteItem(id: "sftp_open", title: "Open Remote File via SFTP / SSH…", subtitle: "Browse remote servers & save directly with ⌘S", shortcutHint: "⌥⌘K", sfSymbol: "network") { [weak self] in
+            CommandPaletteItem(id: "sftp_open", title: tr(.openRemoteSftpMenu), subtitle: tr(.sftpSheetSubtitle), shortcutHint: "⌥⌘K", sfSymbol: "network") { [weak self] in
                 self?.openSftpBrowser()
             },
-            CommandPaletteItem(id: "data_grid", title: "Toggle Structured CSV / JSON Data Grid", subtitle: "Two-way sortable & filterable table inspector", shortcutHint: "⌃⇧G", sfSymbol: "tablecells") { [weak self] in
+            CommandPaletteItem(id: "data_grid", title: tr(.toggleDataGrid), subtitle: "CSV / TSV / JSON", shortcutHint: "⌃⇧G", sfSymbol: "tablecells") { [weak self] in
                 self?.toggleDataGridMode()
             },
-            CommandPaletteItem(id: "live_preview", title: "Toggle Live Markdown / HTML Split Preview", subtitle: "Side-by-side offline GFM & HTML5 rendered pane", shortcutHint: "⌃⌘P", sfSymbol: "doc.richtext") { [weak self] in
+            CommandPaletteItem(id: "live_preview", title: tr(.toggleLivePreview), subtitle: "Markdown / HTML5", shortcutHint: "⌃⌘P", sfSymbol: "doc.richtext") { [weak self] in
                 self?.toggleLiveMarkdownPreview()
             },
-            CommandPaletteItem(id: "git_diff_head", title: "Git: Compare Active File with HEAD", subtitle: "Open Myers Side-by-Side Diff against committed Git HEAD", shortcutHint: "", sfSymbol: "arrow.triangle.branch") { [weak self] in
+            CommandPaletteItem(id: "git_diff_head", title: tr(.gitCompareWithHead), subtitle: tr(.gitWorkbenchMenu), shortcutHint: "", sfSymbol: "arrow.triangle.branch") { [weak self] in
                 self?.compareFocusedFileWithGitHead()
             },
-            CommandPaletteItem(id: "git_stage", title: "Git: Stage Active File (git add)", subtitle: "Stage active file changes into the Git index", shortcutHint: "", sfSymbol: "plus.circle") { [weak self] in
+            CommandPaletteItem(id: "git_stage", title: tr(.gitStageActiveFile), subtitle: tr(.gitWorkbenchMenu), shortcutHint: "", sfSymbol: "plus.circle") { [weak self] in
                 self?.stageFocusedFileInGit()
             },
-            CommandPaletteItem(id: "new_doc", title: "New Document…", subtitle: "Create PowerShell, Swift, JSON, Markdown, or Shell file", shortcutHint: "⌘N", sfSymbol: "doc.badge.plus") { [weak self] in
+            CommandPaletteItem(id: "new_doc", title: tr(.newDocument), subtitle: tr(.syntaxAndFileType), shortcutHint: "⌘N", sfSymbol: "doc.badge.plus") { [weak self] in
                 self?.showNewDocumentSheet = true
             },
-            CommandPaletteItem(id: "open_file", title: "Open File…", subtitle: "Open local files via macOS Finder panel", shortcutHint: "⌘O", sfSymbol: "folder") { [weak self] in
+            CommandPaletteItem(id: "open_file", title: tr(.openFile), subtitle: tr(.diskBrowser), shortcutHint: "⌘O", sfSymbol: "folder") { [weak self] in
                 self?.openDocumentWithPanel()
             },
-            CommandPaletteItem(id: "mount_dir", title: "Mount Project Folder…", subtitle: "Attach directory tree to Disk Browser & Multi-File Search", shortcutHint: "⇧⌘O", sfSymbol: "folder.badge.gearshape") { [weak self] in
+            CommandPaletteItem(id: "mount_dir", title: tr(.mountFolder), subtitle: tr(.diskBrowser), shortcutHint: "⇧⌘O", sfSymbol: "folder.badge.gearshape") { [weak self] in
                 self?.mountProjectFolderWithPanel()
             },
-            CommandPaletteItem(id: "save", title: "Save Document", subtitle: "Write active document preserving encoding & line endings", shortcutHint: "⌘S", sfSymbol: "square.and.arrow.down") { [weak self] in
+            CommandPaletteItem(id: "save", title: tr(.save), subtitle: "UTF-8 / LF / CRLF", shortcutHint: "⌘S", sfSymbol: "square.and.arrow.down") { [weak self] in
                 _ = self?.saveFocusedDocument()
             },
-            CommandPaletteItem(id: "find", title: "Find & Replace (PCRE Regex)", subtitle: "Search with capture groups, playground & match extraction", shortcutHint: "⌘F", sfSymbol: "magnifyingglass") { [weak self] in
+            CommandPaletteItem(id: "find", title: tr(.findReplace), subtitle: tr(.findReplaceSheetTitle), shortcutHint: "⌘F", sfSymbol: "magnifyingglass") { [weak self] in
                 self?.findSheetInitialTab = .document
                 self?.showFindReplaceSheet = true
             },
-            CommandPaletteItem(id: "find_dir", title: "Multi-File Search & Dry-Run Replace", subtitle: "Recursively search, preview diffs & batch-replace across folder", shortcutHint: "⇧⌘F", sfSymbol: "doc.text.magnifyingglass") { [weak self] in
+            CommandPaletteItem(id: "find_dir", title: tr(.multiFileSearchMenu), subtitle: tr(.tabMultiFileSearch), shortcutHint: "⇧⌘F", sfSymbol: "doc.text.magnifyingglass") { [weak self] in
                 self?.findSheetInitialTab = .directory
                 self?.showFindReplaceSheet = true
             },
-            CommandPaletteItem(id: "text_factory", title: "Open BBEdit Text Factory…", subtitle: "Chain 14 transformations, saved presets & batch folder runs", shortcutHint: "⇧⌘T", sfSymbol: "wand.and.stars") { [weak self] in
+            CommandPaletteItem(id: "text_factory", title: tr(.openTextFactoryMenu), subtitle: tr(.textFactoryPipelineTitle), shortcutHint: "⇧⌘T", sfSymbol: "wand.and.stars") { [weak self] in
                 self?.showTextFactorySheet = true
             },
-            CommandPaletteItem(id: "col_block", title: "Column / Rectangular Block Edit…", subtitle: "Insert, replace, delete, or number columns across lines", shortcutHint: "⌃⇧B", sfSymbol: "rectangle.split.3x3") { [weak self] in
+            CommandPaletteItem(id: "col_block", title: tr(.columnBlockEditMenu), subtitle: tr(.columnBlockSheetTitle), shortcutHint: "⌃⇧B", sfSymbol: "rectangle.split.3x3") { [weak self] in
                 self?.openColumnEditSheet()
             },
-            CommandPaletteItem(id: "bookmark_toggle", title: "Toggle Line Bookmark", subtitle: "Pin or unpin current line in gutter", shortcutHint: "⌘F2", sfSymbol: "bookmark.fill") { [weak self] in
+            CommandPaletteItem(id: "bookmark_toggle", title: tr(.toggleBookmark), subtitle: "F2", shortcutHint: "⌘F2", sfSymbol: "bookmark.fill") { [weak self] in
                 self?.toggleBookmarkOnCurrentLine()
             },
-            CommandPaletteItem(id: "bookmark_next", title: "Jump to Next Bookmark", subtitle: "Cycle through bookmarked lines in active document", shortcutHint: "F2", sfSymbol: "bookmark") { [weak self] in
+            CommandPaletteItem(id: "bookmark_next", title: tr(.nextBookmark), subtitle: "F2", shortcutHint: "F2", sfSymbol: "bookmark") { [weak self] in
                 self?.jumpToNextBookmark(forward: true)
             },
-            CommandPaletteItem(id: "live_tail", title: "Toggle Live Log Tail Mode", subtitle: "Follow external log appends in real time", shortcutHint: "⌃⌘L", sfSymbol: "dot.radiowaves.left.and.right") { [weak self] in
+            CommandPaletteItem(id: "live_tail", title: tr(.toggleLiveTailMenu), subtitle: tr(.liveTailActive), shortcutHint: "⌃⌘L", sfSymbol: "dot.radiowaves.left.and.right") { [weak self] in
                 self?.toggleLiveTailOnFocusedDocument()
             },
-            CommandPaletteItem(id: "format_code", title: "Format / Prettify Document", subtitle: "Auto-indent PowerShell, JSON, or XML", shortcutHint: "⌃⌥F", sfSymbol: "text.alignleft") { [weak self] in
+            CommandPaletteItem(id: "format_code", title: tr(.formatPrettifyDocument), subtitle: "PowerShell / JSON / XML", shortcutHint: "⌃⌥F", sfSymbol: "text.alignleft") { [weak self] in
                 self?.applyQuickStepToSelectionOrDocument(TextFactoryStep(operationType: .formatPrettify))
             },
-            CommandPaletteItem(id: "fix_all_ps", title: "PSScriptAnalyzer: Apply All Quick Fixes", subtitle: "Expand cmdlet aliases & fix warnings across script", shortcutHint: "⌥⇧F", sfSymbol: "checkmark.shield.fill") { [weak self] in
+            CommandPaletteItem(id: "fix_all_ps", title: "\(tr(.diagnostics)): \(tr(.quickFixAll))", subtitle: "PSScriptAnalyzer", shortcutHint: "⌥⇧F", sfSymbol: "checkmark.shield.fill") { [weak self] in
                 self?.applyAllQuickFixes()
             },
-            CommandPaletteItem(id: "diff", title: "Compare Two Documents (Side-by-Side Diff)", subtitle: "Myers line & character diff with hunk merging", shortcutHint: "⌃⌘D", sfSymbol: "arrow.left.arrow.right.square") { [weak self] in
+            CommandPaletteItem(id: "diff", title: tr(.compareDiff), subtitle: tr(.diffSheetTitle), shortcutHint: "⌃⌘D", sfSymbol: "arrow.left.arrow.right.square") { [weak self] in
                 self?.openDiffTool()
             },
-            CommandPaletteItem(id: "clippings", title: "Insert PowerShell Clipping / Snippet…", subtitle: "Expand CmdletBinding, Pester, REST, or custom templates", shortcutHint: "⌃⌘C", sfSymbol: "text.badge.plus") { [weak self] in
+            CommandPaletteItem(id: "clippings", title: tr(.clippingsAndSnippetsMenu), subtitle: tr(.clippingsSheetTitle), shortcutHint: "⌃⌘C", sfSymbol: "text.badge.plus") { [weak self] in
                 self?.showClippingsSheet = true
             },
-            CommandPaletteItem(id: "cli_install", title: "Copy 'gravity' CLI Install Command", subtitle: "Symlink `gravity` terminal pipe & diff helper to /usr/local/bin", shortcutHint: "", sfSymbol: "apple.terminal") { [weak self] in
+            CommandPaletteItem(id: "cli_install", title: tr(.copyGravityCliCommand), subtitle: "/usr/local/bin/gravity", shortcutHint: "", sfSymbol: "apple.terminal") { [weak self] in
                 self?.copyGravityCLIInstallCommand()
             },
-            CommandPaletteItem(id: "split_v", title: "Toggle Side-by-Side Vertical Split", subtitle: "View two documents side by side", shortcutHint: "⌥⌘2", sfSymbol: "rectangle.split.2x1") { [weak self] in
+            CommandPaletteItem(id: "split_v", title: tr(.splitVertical), subtitle: "2x1", shortcutHint: "⌥⌘2", sfSymbol: "rectangle.split.2x1") { [weak self] in
                 guard let self else { return }
                 self.splitMode = (self.splitMode == .vertical) ? .none : .vertical
                 self.refreshActiveAnalysisImmediate()
             },
-            CommandPaletteItem(id: "split_h", title: "Toggle Top-and-Bottom Horizontal Split", subtitle: "View two documents stacked vertically", shortcutHint: "⌥⌘3", sfSymbol: "rectangle.split.1x2") { [weak self] in
+            CommandPaletteItem(id: "split_h", title: tr(.splitHorizontal), subtitle: "1x2", shortcutHint: "⌥⌘3", sfSymbol: "rectangle.split.1x2") { [weak self] in
                 guard let self else { return }
                 self.splitMode = (self.splitMode == .horizontal) ? .none : .horizontal
                 self.refreshActiveAnalysisImmediate()
             },
-            CommandPaletteItem(id: "scratchpad", title: "Switch to Persistent Scratchpad", subtitle: "Open auto-saved Scratchpad.ps1", shortcutHint: "⇧⌘K", sfSymbol: "note.text") { [weak self] in
+            CommandPaletteItem(id: "scratchpad", title: tr(.switchToScratchpadMenu), subtitle: "Scratchpad.ps1", shortcutHint: "⇧⌘K", sfSymbol: "note.text") { [weak self] in
                 self?.switchToScratchpad()
             },
-            CommandPaletteItem(id: "updates", title: "Check for Updates…", subtitle: "Sparkle 2 & GitHub Releases SHA-256 Software Update", shortcutHint: "", sfSymbol: "arrow.triangle.2.circlepath.circle") {
+            CommandPaletteItem(id: "updates", title: tr(.checkForUpdates), subtitle: tr(.softwareUpdateTitle), shortcutHint: "", sfSymbol: "arrow.triangle.2.circlepath.circle") {
                 updateManager.openSoftwareUpdateCenter()
             }
         ]
+
+        for lang in AppLanguage.supportedExplicitLanguages {
+            items.append(
+                CommandPaletteItem(
+                    id: "lang_\(lang.rawValue)",
+                    title: "\(tr(.interfaceLanguage)): \(lang.displayName)",
+                    subtitle: "EN • DE • ES • IT • FR • GR",
+                    shortcutHint: lang.shortBadge,
+                    sfSymbol: "globe"
+                ) { [weak self] in
+                    self?.appLanguage = lang
+                }
+            )
+        }
+        return items
     }
 
     // MARK: - Status Toast

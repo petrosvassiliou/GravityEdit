@@ -47,6 +47,7 @@ public struct GravityEditMacApp: App {
     public var body: some Scene {
         WindowGroup("GravityEdit") {
             GravityEditMainWindow(vm: workspaceVM, updateManager: updateManager)
+                .environment(\.locale, workspaceVM.appLanguage.locale)
                 .frame(minWidth: 920, minHeight: 580)
                 .onAppear {
                     appDelegate.workspaceViewModel = workspaceVM
@@ -63,6 +64,7 @@ public struct GravityEditMacApp: App {
 
         Settings {
             SettingsSceneView(vm: workspaceVM, updateManager: updateManager)
+                .environment(\.locale, workspaceVM.appLanguage.locale)
         }
     }
 }

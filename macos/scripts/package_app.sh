@@ -5,10 +5,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MACOS_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-VERSION="${1:-1.5.0}"
+VERSION="${1:-1.5.1}"
 VERSION_CLEAN="${VERSION#v}"
 TAG_NAME="v${VERSION_CLEAN}"
-BUILD_NUMBER="${BUILD_NUMBER:-15}"
+BUILD_NUMBER="${BUILD_NUMBER:-16}"
 APP_NAME="GravityEdit"
 BUNDLE_ID="com.gravityedit.mac"
 
@@ -24,15 +24,22 @@ mkdir -p "${MACOS_BIN_DIR}" "${RESOURCES_DIR}" "${FRAMEWORKS_DIR}"
 
 echo "==> [1/6] Building Universal Release binary (arm64 + x86_64) via SwiftPM..."
 cd "${MACOS_DIR}"
-if swift build -c release --arch arm64 --arch x86_64 --product GravityEdit && \
-   swift build -c release --arch arm64 --arch x86_64 --product gravity; then
+SWIFT_SDK_FLAGS=()
+if [ "$(xcode-select -p 2>/dev/null || true)" = "/Library/Developer/CommandLineTools" ] && \
+   [ ! -f "/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib" ] && \
+   [ -d "/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk" ]; then
+    SWIFT_SDK_FLAGS=(--sdk "/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk")
+fi
+
+if swift build "${SWIFT_SDK_FLAGS[@]}" -c release --arch arm64 --arch x86_64 --product GravityEdit && \
+   swift build "${SWIFT_SDK_FLAGS[@]}" -c release --arch arm64 --arch x86_64 --product gravity; then
     BIN_PATH="${MACOS_DIR}/.build/apple/Products/Release/GravityEdit"
     CLI_BIN_PATH="${MACOS_DIR}/.build/apple/Products/Release/gravity"
 else
     echo "Universal cross-arch build unavailable; building native arm64 Release..."
-    swift build -c release --product GravityEdit
-    swift build -c release --product gravity
-    SHOW_BIN="$(swift build -c release --show-bin-path)"
+    swift build "${SWIFT_SDK_FLAGS[@]}" -c release --product GravityEdit
+    swift build "${SWIFT_SDK_FLAGS[@]}" -c release --product gravity
+    SHOW_BIN="$(swift build "${SWIFT_SDK_FLAGS[@]}" -c release --show-bin-path)"
     BIN_PATH="${SHOW_BIN}/GravityEdit"
     CLI_BIN_PATH="${SHOW_BIN}/gravity"
 fi
@@ -65,8 +72,20 @@ ICONSET_TMP="$(mktemp -d)/AppIcon.iconset"
 swift "${SCRIPT_DIR}/generate_icon.swift" "${ICONSET_TMP}"
 iconutil -c icns "${ICONSET_TMP}" -o "${RESOURCES_DIR}/AppIcon.icns"
 
-echo "==> [4/6] Writing Info.plist & PkgInfo..."
+echo "==> [4/6] Writing Info.plist, .lproj bundles (en, de, es, it, fr, el) & PkgInfo..."
 printf "APPL????" > "${CONTENTS_DIR}/PkgInfo"
+
+for LOCALE_CODE in en de es it fr el; do
+    LPROJ_DIR="${RESOURCES_DIR}/${LOCALE_CODE}.lproj"
+    mkdir -p "${LPROJ_DIR}"
+    cat <<LOCEOF > "${LPROJ_DIR}/InfoPlist.strings"
+"CFBundleName" = "${APP_NAME}";
+"CFBundleDisplayName" = "${APP_NAME}";
+LOCEOF
+    cat <<LOCEOF > "${LPROJ_DIR}/Localizable.strings"
+"GravityEdit" = "GravityEdit";
+LOCEOF
+done
 
 PUBLIC_ED_KEY="${SPARKLE_PUBLIC_ED_KEY:-}"
 PUBLIC_ED_PLIST_ENTRY=""
@@ -86,8 +105,8 @@ cat <<EOF > "${CONTENTS_DIR}/Info.plist"
     <array>
         <string>en</string>
         <string>de</string>
-        <string>it</string>
         <string>es</string>
+        <string>it</string>
         <string>fr</string>
         <string>el</string>
     </array>

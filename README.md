@@ -11,7 +11,7 @@
 [![Compose M3](https://img.shields.io/badge/Android-Material%203%20Expressive-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](#android--googlebook-os-edition-material-3-expressive)
 
 <p align="center">
-  <a href="https://github.com/petrosvassiliou/GravityEdit/releases/latest"><strong>⬇ Download macOS DMG &amp; Android APK (v1.5.0)</strong></a>
+  <a href="https://github.com/petrosvassiliou/GravityEdit/releases/latest"><strong>⬇ Download macOS DMG &amp; Android APK (v1.5.1)</strong></a>
   &nbsp;•&nbsp;
   <a href="#macos-edition-apple-liquid-glass--sparkle-2-auto-updates">macOS Liquid Glass</a>
   &nbsp;•&nbsp;
@@ -177,7 +177,8 @@ Full desktop layout featuring the Expressive `NavigationRail`, drag-resizable **
    - Zap Gremlins • Process Duplicate Lines • Sort Lines (Ascending/Descending/Numeric/Regex) • Prefix/Suffix Lines • Change Case (`UPPER`, `lower`, `Title Case`, `Sentence case`, `camelCase`, `snake_case`, `iNVERT`) • Strip Trailing Whitespace • Entab/Detab • Hard Wrap & Unwrap • Add/Remove Line Numbers • Educate/Straighten Quotes • Canonize Batch Replace Table • Process Lines Containing • Convert Line Endings (`LF`/`CRLF`/`CR`) • Format/Prettify PowerShell, JSON & XML (+ Base64 & URL Encode/Decode).
 3. **Industrial PCRE Find & Replace, Multi-File Search, Regex Playground & Extract Matches.**
 4. **Side-by-Side Myers Diff with Intra-Line Highlights & Directional (`←` / `→`) Hunk Merging.**
-5. **Clippings Library (`#SELECTION#`, `#INSERTION#`, `#SELSTART#`..`#SELEND#`, `#DATE#`, `#TIME#`, `#FILENAME#`, `#USERNAME#`), Persistent Scratchpad & 6-Language Localization (`en`, `de`, `it`, `es`, `fr`, `el`).**
+5. **Clippings Library (`#SELECTION#`, `#INSERTION#`, `#SELSTART#`..`#SELEND#`, `#DATE#`, `#TIME#`, `#FILENAME#`, `#USERNAME#`), Persistent Scratchpad & Full 6-Language Runtime Localization:**
+   - **English (`EN` / `en`)**, **Deutsch (`DE` / `de`)**, **Español (`ES` / `es`)**, **Italiano (`IT` / `it`)**, **Français (`FR` / `fr`)**, and **Ελληνικά (`GR` / `el`)** + System Default auto-detection across macOS (`.lproj` bundles, Menu Bar, Status Bar globe pill, Settings `⌘,`, Command Palette `⇧⌘P`) and Android / Googlebook OS (`AppCompatDelegate.setApplicationLocales`, `locales_config.xml`).
 
 ---
 
@@ -209,7 +210,7 @@ Full desktop layout featuring the Expressive `NavigationRail`, drag-resizable **
 | Column / Rectangular Block Edit | `⌃⇧B` (or `⌥`-drag) | `Ctrl + Shift + B` |
 | Toggle / Next / Prev Bookmark | `⌘F2` • `F2` • `⇧F2` | `Ctrl + F2` • `F2` • `Shift + F2` |
 | Live Log Tail Mode | `⌃⌘L` | Overflow → Live Log Tail |
-| Check for Software Updates | `⌥⌘U` (or `v1.5.0` pill) | Tap `v1.5.0` pill |
+| Check for Software Updates | `⌥⌘U` (or `v1.5.1` pill) | Tap `v1.5.1` pill |
 | Settings | `⌘,` | Sidebar / Overflow Settings |
 
 ---
@@ -244,13 +245,13 @@ brew install --cask gravityedit
 ```
 
 **Option B — Direct DMG Download:**
-1. Download **`GravityEdit-macOS-v1.5.0.dmg`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest).
+1. Download **`GravityEdit-macOS-v1.5.1.dmg`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest).
 2. Open the disk image and drag **`GravityEdit.app`** to **`/Applications`**.
 3. *(Optional CLI Helper)* Symlink the bundled `gravity` tool (`sudo ln -sf "/Applications/GravityEdit.app/Contents/MacOS/gravity" /usr/local/bin/gravity`) to open `gravity script.ps1:42`, `--diff`, or pipe stdin (`pwsh -c ... | gravity`).
 4. *(First launch without Apple Notarization)* If macOS Gatekeeper prompts on an unsigned/ad-hoc GitHub build, Control-click **`GravityEdit.app`** → **Open** (or run `xattr -dr com.apple.quarantine /Applications/GravityEdit.app`). Subsequent updates can be installed directly inside the app via **GravityEdit → Check for Updates…** (`⌥⌘U`)!
 
 ### Android & Googlebook OS (Android 8.0+ / API 26+)
-1. Download **`GravityEdit-v1.5.0.apk`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest) and open to install or upgrade in-place.
+1. Download **`GravityEdit-v1.5.1.apk`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest) and open to install or upgrade in-place.
 
 ---
 

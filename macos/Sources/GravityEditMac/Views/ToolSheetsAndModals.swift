@@ -25,7 +25,7 @@ public struct NewDocumentSheetView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Label("New Document", systemImage: "doc.badge.plus")
+                Label(vm.tr(.newDocument), systemImage: "doc.badge.plus")
                     .font(.title3.weight(.semibold))
                 Spacer()
                 Text(previewFileName)
@@ -37,8 +37,8 @@ public struct NewDocumentSheetView: View {
             }
 
             Form {
-                TextField("Document Name (optional stem):", text: $baseName)
-                Picker("Syntax & File Type:", selection: $selectedLanguage) {
+                TextField(vm.tr(.docNameOptionalLabel), text: $baseName)
+                Picker("\(vm.tr(.syntaxAndFileType)):", selection: $selectedLanguage) {
                     ForEach(SyntaxLanguage.allCases) { lang in
                         Label("\(lang.displayName) (.\(lang.primaryExtension))", systemImage: lang.sfSymbolName)
                             .tag(lang)
@@ -56,27 +56,27 @@ public struct NewDocumentSheetView: View {
                         includeStarterTemplate = false
                     }
                 }
-                Picker("Character Encoding:", selection: $selectedEncoding) {
+                Picker(vm.tr(.charEncodingLabel), selection: $selectedEncoding) {
                     ForEach(DocumentEncoding.allCases) { enc in
                         Text(enc.displayName).tag(enc)
                     }
                 }
-                Picker("Line Endings:", selection: $selectedLineEnding) {
+                Picker(vm.tr(.lineEndingsLabel), selection: $selectedLineEnding) {
                     ForEach(LineEnding.allCases) { le in
                         Text(le.displayName).tag(le)
                     }
                 }
-                Toggle("Populate starter template", isOn: $includeStarterTemplate)
+                Toggle(vm.tr(.populateStarterTemplate), isOn: $includeStarterTemplate)
                     .disabled(selectedLanguage == .plainText)
             }
             .formStyle(.grouped)
 
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button(vm.tr(.cancel)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .liquidGlassButton()
-                Button("Create \(previewFileName)") {
+                Button(vm.trf(.createFileFormat, previewFileName)) {
                     vm.createNewDocument(
                         baseName: baseName,
                         language: selectedLanguage,
@@ -112,25 +112,25 @@ public struct FindReplaceSheetView: View {
     private var footerSummaryText: String {
         switch activeTab {
         case .document:
-            return "\(vm.documentMatches.count) match\(vm.documentMatches.count == 1 ? "" : "es") in active document"
+            return vm.trf(.matchesInDocumentFormat, vm.documentMatches.count)
         case .directory:
             let total = vm.multiFileMatches.reduce(0) { $0 + $1.totalMatches }
-            return "\(total) match\(total == 1 ? "" : "es") across \(vm.multiFileMatches.count) file\(vm.multiFileMatches.count == 1 ? "" : "s")"
+            return vm.trf(.matchesAcrossFilesFormat, total, vm.multiFileMatches.count)
         case .playground:
             let eval = FindReplaceEngine.evaluatePlayground(sampleText: playgroundSample, options: vm.searchOptions)
-            return "\(eval.matches.count) playground match\(eval.matches.count == 1 ? "" : "es") (\(eval.executionTimeMicros) µs)"
+            return vm.trf(.playgroundMatchesFormat, eval.matches.count, eval.executionTimeMicros)
         }
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Industrial PCRE Find & Replace", systemImage: "magnifyingglass.circle.fill")
+                Label(vm.tr(.findReplaceSheetTitle), systemImage: "magnifyingglass.circle.fill")
                     .font(.title3.weight(.semibold))
                 Spacer()
                 Picker("", selection: $activeTab) {
                     ForEach(FindSheetTab.allCases) { tab in
-                        Text(tab.rawValue).tag(tab)
+                        Text(tab.localizedTitle(in: vm.appLanguage)).tag(tab)
                     }
                 }
                 .labelsHidden()
@@ -141,10 +141,10 @@ public struct FindReplaceSheetView: View {
             // Shared Query & Replacement Controls
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
-                    Text("Find:")
-                        .frame(width: 68, alignment: .trailing)
+                    Text(vm.tr(.findLabel))
+                        .frame(width: 84, alignment: .trailing)
                         .font(.caption.weight(.semibold))
-                    TextField("Regular expression or literal string…", text: $vm.searchOptions.query)
+                    TextField(vm.tr(.findPlaceholder), text: $vm.searchOptions.query)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                         .focused($findFieldFocused)
@@ -152,22 +152,22 @@ public struct FindReplaceSheetView: View {
                         .onChange(of: vm.searchOptions.query) { _, _ in vm.evaluateDocumentSearch() }
                 }
                 HStack(spacing: 8) {
-                    Text("Replace:")
-                        .frame(width: 68, alignment: .trailing)
+                    Text(vm.tr(.replaceLabel))
+                        .frame(width: 84, alignment: .trailing)
                         .font(.caption.weight(.semibold))
-                    TextField("Replacement ($1, $2, \\n, \\t)…", text: $vm.searchOptions.replacement)
+                    TextField(vm.tr(.replacePlaceholder), text: $vm.searchOptions.replacement)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(.body, design: .monospaced))
                 }
 
                 HStack(spacing: 12) {
-                    Toggle("Grep / Regex", isOn: $vm.searchOptions.grepRegex)
-                    Toggle("Case Sensitive", isOn: $vm.searchOptions.caseSensitive)
-                    Toggle("Entire Words", isOn: $vm.searchOptions.matchEntireWords)
-                    Toggle("Multi-Line (^$)", isOn: $vm.searchOptions.multiLine)
-                    Toggle("Dot Matches All", isOn: $vm.searchOptions.dotMatchesAll)
-                    Toggle("Wrap Around", isOn: $vm.searchOptions.wrapAround)
-                    Toggle("Selection Only", isOn: $vm.searchOptions.searchInSelectionOnly)
+                    Toggle(vm.tr(.optGrepRegex), isOn: $vm.searchOptions.grepRegex)
+                    Toggle(vm.tr(.optCaseSensitive), isOn: $vm.searchOptions.caseSensitive)
+                    Toggle(vm.tr(.optEntireWords), isOn: $vm.searchOptions.matchEntireWords)
+                    Toggle(vm.tr(.optMultiLine), isOn: $vm.searchOptions.multiLine)
+                    Toggle(vm.tr(.optDotMatchesAll), isOn: $vm.searchOptions.dotMatchesAll)
+                    Toggle(vm.tr(.optWrapAround), isOn: $vm.searchOptions.wrapAround)
+                    Toggle(vm.tr(.optSelectionOnly), isOn: $vm.searchOptions.searchInSelectionOnly)
                     Spacer()
                 }
                 .toggleStyle(.checkbox)
@@ -200,13 +200,13 @@ public struct FindReplaceSheetView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Close") { dismiss() }
+                Button(vm.tr(.close)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .liquidGlassButton()
             }
         }
         .padding(20)
-        .frame(width: 820, height: 540)
+        .frame(width: 840, height: 540)
         .onAppear {
             activeTab = vm.findSheetInitialTab
             vm.evaluateDocumentSearch()
@@ -220,16 +220,16 @@ public struct FindReplaceSheetView: View {
     private var documentSearchTab: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Button("Find Previous") { vm.findNextMatch(forward: false) }
+                Button(vm.tr(.findPrevious)) { vm.findNextMatch(forward: false) }
                     .liquidGlassButton()
-                Button("Find Next") { vm.findNextMatch(forward: true) }
+                Button(vm.tr(.findNext)) { vm.findNextMatch(forward: true) }
                     .liquidGlassButton(prominent: true)
-                Button("Replace") { vm.replaceCurrentMatch() }
+                Button(vm.tr(.replaceOne)) { vm.replaceCurrentMatch() }
                     .liquidGlassButton()
-                Button("Replace All") { vm.replaceAllInDocument() }
+                Button(vm.tr(.replaceAll)) { vm.replaceAllInDocument() }
                     .liquidGlassButton()
                 Spacer()
-                Button("Extract Matches to New Document") {
+                Button(vm.tr(.extractMatchesToNewDoc)) {
                     vm.extractMatchesToNewDocument()
                 }
                 .liquidGlassButton()
@@ -266,38 +266,38 @@ public struct FindReplaceSheetView: View {
     private var multiFileSearchTab: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Text("Folder:")
+                Text(vm.tr(.folderLabel))
                     .font(.caption.weight(.semibold))
-                Text(vm.mountedFolderURL?.path ?? "No project folder mounted")
+                Text(vm.mountedFolderURL?.path ?? vm.tr(.noFolderMounted))
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                 Spacer()
-                Button("Mount Folder…") { vm.mountProjectFolderWithPanel() }
+                Button(vm.tr(.mountFolder)) { vm.mountProjectFolderWithPanel() }
                     .liquidGlassButton()
-                TextField("Filter (*.ps1;*.swift)", text: $vm.searchOptions.fileFilter)
+                TextField("*.ps1;*.swift", text: $vm.searchOptions.fileFilter)
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 155)
-                Button("Search Files") {
+                    .frame(width: 140)
+                Button(vm.tr(.searchFiles)) {
                     vm.showMultiFileReplacePreview = false
                     vm.runMultiFileSearch()
                 }
                 .liquidGlassButton(prominent: true)
 
-                Button("Preview Replace…") {
+                Button(vm.tr(.previewReplace)) {
                     vm.previewMultiFileReplace()
                 }
                 .liquidGlassButton()
                 .disabled(vm.searchOptions.query.isEmpty || vm.mountedFolderURL == nil)
 
                 if vm.showMultiFileReplacePreview {
-                    Button("Apply Selected (\(vm.multiFileReplacePreviews.filter(\.isSelected).count))") {
+                    Button(vm.trf(.applySelectedCount, vm.multiFileReplacePreviews.filter(\.isSelected).count)) {
                         vm.commitPreviewedMultiFileReplace()
                     }
                     .liquidGlassButton(prominent: true)
                     .disabled(!vm.multiFileReplacePreviews.contains(where: \.isSelected))
                 } else {
-                    Button("Replace All Now") { vm.runMultiFileReplaceAll() }
+                    Button(vm.tr(.replaceAllNow)) { vm.runMultiFileReplaceAll() }
                         .liquidGlassButton()
                         .disabled(vm.multiFileMatches.isEmpty)
                 }
@@ -368,7 +368,7 @@ public struct FindReplaceSheetView: View {
         let eval = FindReplaceEngine.evaluatePlayground(sampleText: playgroundSample, options: vm.searchOptions)
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Sample Input Text")
+                Text(vm.tr(.sampleInputText))
                     .font(.caption.weight(.semibold))
                 TextEditor(text: $playgroundSample)
                     .font(.system(size: 12, design: .monospaced))
@@ -376,7 +376,7 @@ public struct FindReplaceSheetView: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("Live Replacement Output (\(eval.matches.count) matches • \(eval.executionTimeMicros) µs)")
+                    Text(vm.trf(.liveReplacementOutput, eval.matches.count, eval.executionTimeMicros))
                         .font(.caption.weight(.semibold))
                     Spacer()
                 }
@@ -405,27 +405,27 @@ public struct TextFactorySheetView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                Label("BBEdit Text Factory Pipeline", systemImage: "wand.and.stars")
+                Label(vm.tr(.textFactoryPipelineTitle), systemImage: "wand.and.stars")
                     .font(.title3.weight(.semibold))
                 Spacer()
 
                 Menu {
-                    Section("Built-in & Saved Presets") {
+                    Section(vm.tr(.builtInAndSavedPresets)) {
                         ForEach(vm.allTextFactoryPresets) { preset in
                             Button {
                                 vm.loadTextFactoryPreset(preset)
                                 selectedStepId = vm.textFactorySteps.first?.id
                             } label: {
-                                Text("\(preset.name) (\(preset.steps.count) steps)")
+                                Text("\(preset.name) (\(preset.steps.count))")
                             }
                         }
                     }
                     Divider()
-                    Button("Save Current Pipeline as Preset…") {
+                    Button(vm.tr(.savePipelineAsPreset)) {
                         showSavePresetBar = true
                     }
                     if !vm.customTextFactoryPresets.isEmpty {
-                        Menu("Delete Custom Preset") {
+                        Menu(vm.tr(.deleteCustomPreset)) {
                             ForEach(vm.customTextFactoryPresets) { p in
                                 Button(p.name, role: .destructive) {
                                     vm.deleteTextFactoryPreset(id: p.id)
@@ -434,16 +434,16 @@ public struct TextFactorySheetView: View {
                         }
                     }
                 } label: {
-                    Label("Presets", systemImage: "tray.full")
+                    Label(vm.tr(.presets), systemImage: "tray.full")
                 }
                 .liquidGlassButton()
 
-                Picker("Scope:", selection: $vm.textFactoryScope) {
+                Picker(vm.tr(.scopeLabel), selection: $vm.textFactoryScope) {
                     ForEach(TextFactoryScope.allCases) { scope in
-                        Text(scope.rawValue).tag(scope)
+                        Text(scope.localizedTitle(in: vm.appLanguage)).tag(scope)
                     }
                 }
-                .frame(width: 225)
+                .frame(width: 240)
 
                 Menu {
                     ForEach(TextOperationType.allCases) { op in
@@ -452,23 +452,23 @@ public struct TextFactorySheetView: View {
                             vm.textFactorySteps.append(step)
                             selectedStepId = step.id
                         } label: {
-                            Label(op.title, systemImage: op.sfSymbol)
+                            Label(op.localizedTitle(in: vm.appLanguage), systemImage: op.sfSymbol)
                         }
                     }
                 } label: {
-                    Label("Add Operation", systemImage: "plus")
+                    Label(vm.tr(.addOperation), systemImage: "plus")
                 }
                 .liquidGlassButton()
             }
 
             if showSavePresetBar {
                 HStack(spacing: 8) {
-                    Text("Preset Name:")
+                    Text(vm.tr(.presetNameLabel))
                         .font(.caption.weight(.semibold))
-                    TextField("e.g. Clean Admin Logs", text: $presetNameDraft)
+                    TextField("Clean Logs", text: $presetNameDraft)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 240)
-                    Button("Save Preset") {
+                    Button(vm.tr(.savePreset)) {
                         vm.saveCurrentPipelineAsPreset(name: presetNameDraft)
                         presetNameDraft = ""
                         showSavePresetBar = false
@@ -476,7 +476,7 @@ public struct TextFactorySheetView: View {
                     .disabled(presetNameDraft.trimmingCharacters(in: .whitespaces).isEmpty)
                     .liquidGlassButton(prominent: true)
                     .controlSize(.small)
-                    Button("Cancel") {
+                    Button(vm.tr(.cancel)) {
                         showSavePresetBar = false
                     }
                     .controlSize(.small)
@@ -496,7 +496,7 @@ public struct TextFactorySheetView: View {
                             Image(systemName: step.operationType.sfSymbol)
                                 .foregroundStyle(Color.accentColor)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(step.operationType.title)
+                                Text(step.operationType.localizedTitle(in: vm.appLanguage))
                                     .font(.system(size: 12.5, weight: .semibold))
                                 Text(step.configurationSummary)
                                     .font(.caption2)
@@ -511,7 +511,7 @@ public struct TextFactorySheetView: View {
                                     .font(.caption2)
                             }
                             .buttonStyle(.plain)
-                            .help("Move Step Up")
+                            .help(vm.tr(.moveStepUp))
 
                             Button {
                                 vm.moveTextFactoryStep(id: step.id, delta: 1)
@@ -520,7 +520,7 @@ public struct TextFactorySheetView: View {
                                     .font(.caption2)
                             }
                             .buttonStyle(.plain)
-                            .help("Move Step Down")
+                            .help(vm.tr(.moveStepDown))
 
                             Button {
                                 vm.textFactorySteps.removeAll { $0.id == step.id }
@@ -547,7 +547,7 @@ public struct TextFactorySheetView: View {
                     } else if !vm.textFactorySteps.isEmpty {
                         stepConfigurationForm(step: $vm.textFactorySteps[0])
                     } else {
-                        Text("Add one or more BBEdit Text Factory operations to build a reusable pipeline.")
+                        Text(vm.tr(.textFactoryEmptyHint))
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -558,14 +558,14 @@ public struct TextFactorySheetView: View {
             .frame(height: 390)
 
             HStack {
-                Text("Target Scope: \(vm.textFactoryScope.rawValue)")
+                Text("\(vm.tr(.scopeLabel)) \(vm.textFactoryScope.localizedTitle(in: vm.appLanguage))")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button(vm.tr(.cancel)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .liquidGlassButton()
-                Button("Run Pipeline") {
+                Button(vm.tr(.runPipeline)) {
                     vm.runFullTextFactoryPipeline()
                     dismiss()
                 }
@@ -588,7 +588,7 @@ public struct TextFactorySheetView: View {
     @ViewBuilder
     private func stepConfigurationForm(step: Binding<TextFactoryStep>) -> some View {
         Form {
-            Section(step.wrappedValue.operationType.title) {
+            Section(step.wrappedValue.operationType.localizedTitle(in: vm.appLanguage)) {
                 Text(step.wrappedValue.operationType.defaultSummary)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -708,7 +708,7 @@ public struct DiffToolSheetView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                Label("Compare Documents (Myers Diff)", systemImage: "arrow.left.arrow.right.square.fill")
+                Label(vm.tr(.diffSheetTitle), systemImage: "arrow.left.arrow.right.square.fill")
                     .font(.title3.weight(.semibold))
                 Spacer()
                 if let diff = vm.currentDiffResult {
@@ -728,7 +728,7 @@ public struct DiffToolSheetView: View {
             }
 
             HStack(spacing: 10) {
-                Picker("Left:", selection: $vm.diffLeftDocumentId) {
+                Picker(vm.tr(.leftLabel), selection: $vm.diffLeftDocumentId) {
                     ForEach(vm.documents) { doc in Text(doc.title).tag(doc.id) }
                 }
                 .onChange(of: vm.diffLeftDocumentId) { _, _ in vm.recomputeDiff() }
@@ -736,12 +736,11 @@ public struct DiffToolSheetView: View {
                 Button {
                     vm.swapDiffDocuments()
                 } label: {
-                    Label("Swap", systemImage: "arrow.left.arrow.right")
+                    Label(vm.tr(.swap), systemImage: "arrow.left.arrow.right")
                 }
                 .liquidGlassButton()
-                .help("Swap Left and Right Documents")
 
-                Picker("Right:", selection: $vm.diffRightDocumentId) {
+                Picker(vm.tr(.rightLabel), selection: $vm.diffRightDocumentId) {
                     ForEach(vm.documents) { doc in Text(doc.title).tag(doc.id) }
                 }
                 .onChange(of: vm.diffRightDocumentId) { _, _ in vm.recomputeDiff() }
@@ -753,7 +752,7 @@ public struct DiffToolSheetView: View {
                         Image(systemName: "checkmark.seal.fill")
                             .font(.system(size: 36))
                             .foregroundStyle(.green)
-                        Text("Documents are byte-for-byte identical (normalized line endings).")
+                        Text(vm.tr(.diffIdenticalMessage))
                             .font(.callout)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -809,7 +808,7 @@ public struct DiffToolSheetView: View {
 
             HStack {
                 Spacer()
-                Button("Done") { dismiss() }
+                Button(vm.tr(.done)) { dismiss() }
                     .keyboardShortcut(.defaultAction)
                     .liquidGlassButton(prominent: true)
             }
@@ -862,30 +861,30 @@ public struct ClippingsSheetView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("PowerShell & BBEdit Clippings Library", systemImage: "text.badge.plus")
+                Label(vm.tr(.clippingsSheetTitle), systemImage: "text.badge.plus")
                     .font(.title3.weight(.semibold))
                 Spacer()
                 Button {
                     isCreatingCustom.toggle()
                 } label: {
-                    Label(isCreatingCustom ? "Browse Library" : "New Custom Clipping", systemImage: isCreatingCustom ? "list.bullet" : "plus")
+                    Label(isCreatingCustom ? vm.tr(.browseLibrary) : vm.tr(.newCustomClipping), systemImage: isCreatingCustom ? "list.bullet" : "plus")
                 }
                 .liquidGlassButton()
             }
 
             if isCreatingCustom {
                 Form {
-                    TextField("Clipping Name:", text: $newName)
-                    TextField("Trigger Prefix (e.g. my-func):", text: $newPrefix)
-                    TextField("Description:", text: $newDesc)
-                    Section("Template Body (#SELECTION#, #INSERTION#, #SELSTART#…#SELEND#, #DATE#, #TIME#, #FILENAME#, #USERNAME#)") {
+                    TextField(vm.tr(.clippingNameLabel), text: $newName)
+                    TextField(vm.tr(.triggerPrefixLabel), text: $newPrefix)
+                    TextField(vm.tr(.descriptionLabel), text: $newDesc)
+                    Section("#SELECTION#, #INSERTION#, #SELSTART#…#SELEND#, #DATE#, #TIME#, #FILENAME#, #USERNAME#") {
                         TextEditor(text: $newBody)
                             .font(.system(size: 12, design: .monospaced))
                             .frame(height: 180)
                     }
                     HStack {
                         Spacer()
-                        Button("Save Custom Clipping") {
+                        Button(vm.tr(.saveCustomClipping)) {
                             guard !newName.trimmingCharacters(in: .whitespaces).isEmpty else { return }
                             vm.addCustomClipping(
                                 name: newName,
@@ -904,7 +903,7 @@ public struct ClippingsSheetView: View {
                 .formStyle(.grouped)
             } else {
                 let items = ClippingsManager.filterClippings(vm.allClippings, searchQuery: filterQuery)
-                TextField("Search clippings by name, prefix, or category…", text: $filterQuery)
+                TextField(vm.tr(.searchClippingsPlaceholder), text: $filterQuery)
                     .textFieldStyle(.roundedBorder)
 
                 HSplitView {
@@ -934,7 +933,7 @@ public struct ClippingsSheetView: View {
                                 Text(clip.name).font(.headline)
                                 Spacer()
                                 if !clip.isBuiltIn {
-                                    Button("Delete", role: .destructive) {
+                                    Button(vm.tr(.delete), role: .destructive) {
                                         vm.deleteCustomClipping(id: clip.id)
                                         selectedClipping = nil
                                     }
@@ -952,7 +951,7 @@ public struct ClippingsSheetView: View {
 
                             HStack {
                                 Spacer()
-                                Button("Insert at Cursor") {
+                                Button(vm.tr(.insertAtCursor)) {
                                     vm.insertClipping(clip)
                                     dismiss()
                                 }
@@ -968,7 +967,7 @@ public struct ClippingsSheetView: View {
 
             HStack {
                 Spacer()
-                Button("Close") { dismiss() }
+                Button(vm.tr(.close)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .liquidGlassButton()
             }
@@ -995,11 +994,11 @@ public struct DiagnosticsSheetView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("PSScriptAnalyzer Live Diagnostics", systemImage: "checkmark.shield.fill")
+                Label(vm.tr(.diagnostics), systemImage: "checkmark.shield.fill")
                     .font(.title3.weight(.semibold))
                 Spacer()
                 if vm.focusedDiagnostics.contains(where: { $0.quickFixTarget != nil }) {
-                    Button("Apply All Quick Fixes") {
+                    Button(vm.tr(.quickFixAll)) {
                         vm.applyAllQuickFixes()
                     }
                     .liquidGlassButton(prominent: true)
@@ -1011,9 +1010,9 @@ public struct DiagnosticsSheetView: View {
                     Image(systemName: "pause.circle.fill")
                         .font(.system(size: 36))
                         .foregroundStyle(.secondary)
-                    Text("Live PSScriptAnalyzer linting is currently paused.")
+                    Text(vm.tr(.lintingPausedMessage))
                         .font(.callout)
-                    Button("Enable Live Linting") {
+                    Button(vm.tr(.enableLiveLinting)) {
                         vm.liveScriptAnalyzer = true
                     }
                     .liquidGlassButton(prominent: true)
@@ -1024,7 +1023,7 @@ public struct DiagnosticsSheetView: View {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.system(size: 36))
                         .foregroundStyle(.green)
-                    Text("Zero warnings, aliases, or delimiter errors detected.")
+                    Text(vm.tr(.cleanScriptDetail))
                         .font(.callout)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1040,14 +1039,14 @@ public struct DiagnosticsSheetView: View {
                             .background(sevColor.opacity(0.18), in: Capsule())
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(diag.ruleId)  •  Ln \(diag.lineNumber), Col \(diag.column)")
+                            Text("\(diag.ruleId)  •  \(vm.trf(.cursorLnColFormat, diag.lineNumber, diag.column))")
                                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                             Text(diag.message)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Go to Line") {
+                        Button(vm.tr(.goToLine)) {
                             vm.jumpToDiagnostic(diag)
                             dismiss()
                         }
@@ -1068,7 +1067,7 @@ public struct DiagnosticsSheetView: View {
 
             HStack {
                 Spacer()
-                Button("Close") { dismiss() }
+                Button(vm.tr(.close)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .liquidGlassButton()
             }
@@ -1103,7 +1102,7 @@ public struct CommandPaletteOverlayView: View {
                 Image(systemName: "command")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Color.accentColor)
-                TextField("Type a command or action… (↑↓ to select, Return to run, Esc to close)", text: $query)
+                TextField(vm.tr(.commandPalettePlaceholder), text: $query)
                     .textFieldStyle(.plain)
                     .font(.system(size: 15))
                     .focused($searchFocused)
@@ -1206,6 +1205,7 @@ public struct CommandPaletteOverlayView: View {
 // MARK: - 8. Liquid Glass Software Update Sheet (Sparkle 2 + SHA-256 Self-Updater)
 
 public struct SoftwareUpdateSheetView: View {
+    @ObservedObject var vm: WorkspaceViewModel
     @ObservedObject var updateManager: SparkleUpdateManager
     @Environment(\.dismiss) private var dismiss
 
@@ -1234,9 +1234,9 @@ public struct SoftwareUpdateSheetView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("GravityEdit Software Update")
+                    Text(vm.tr(.softwareUpdateTitle))
                         .font(.title3.weight(.semibold))
-                    Text("Installed Version: v\(MacAutoUpdateEngine.currentAppVersion) (Build \(MacAutoUpdateEngine.currentBuildNumber)) • Sparkle 2 + CryptoKit SHA-256")
+                    Text("\(vm.tr(.versionLabel)): v\(MacAutoUpdateEngine.currentAppVersion) (Build \(MacAutoUpdateEngine.currentBuildNumber)) • Sparkle 2 + SHA-256")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -1249,19 +1249,19 @@ public struct SoftwareUpdateSheetView: View {
             Group {
                 switch updateManager.state {
                 case .idle:
-                    Label("Ready to check GitHub Releases & Sparkle Appcast.", systemImage: "arrow.triangle.2.circlepath")
+                    Label(vm.tr(.checkForUpdates), systemImage: "arrow.triangle.2.circlepath")
                         .font(.callout)
 
                 case .checking:
                     HStack(spacing: 10) {
                         ProgressView().controlSize(.small)
-                        Text("Checking petrosvassiliou/GravityEdit for macOS updates…")
+                        Text(vm.tr(.checkingUpdatesMessage))
                             .font(.callout)
                     }
 
                 case .upToDate(let ver, _):
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("GravityEdit v\(ver) is currently the newest version available.", systemImage: "checkmark.circle.fill")
+                        Label("\(vm.tr(.upToDate)) (v\(ver))", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(.green)
                             .font(.callout.weight(.semibold))
                         if let rel = updateManager.latestReleaseInfo, !rel.releaseNotes.isEmpty {
@@ -1271,7 +1271,7 @@ public struct SoftwareUpdateSheetView: View {
 
                 case .updateAvailable(let release):
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("New Version Available: GravityEdit v\(release.versionString)", systemImage: "sparkles")
+                        Label("\(vm.tr(.updateAvailable)): v\(release.versionString)", systemImage: "sparkles")
                             .font(.headline)
                             .foregroundStyle(Color.accentColor)
                         releaseNotesBox(release.releaseNotes)
@@ -1292,15 +1292,15 @@ public struct SoftwareUpdateSheetView: View {
 
                 case .readyToRelaunch(let stagedURL, let version):
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("GravityEdit v\(version) verified and ready to install!", systemImage: "checkmark.seal.fill")
+                        Label("GravityEdit v\(version)", systemImage: "checkmark.seal.fill")
                             .foregroundStyle(.green)
                             .font(.headline)
                         if let sha = updateManager.verifiedSHA256Digest {
-                            Text("Verified SHA-256: \(sha)")
+                            Text("SHA-256: \(sha)")
                                 .font(.system(size: 10.5, design: .monospaced))
                                 .foregroundStyle(.secondary)
                         }
-                        Button("Install Now & Relaunch GravityEdit") {
+                        Button(vm.tr(.installAndRelaunch)) {
                             updateManager.performAtomicSwapAndRelaunch(stagedBundleURL: stagedURL)
                         }
                         .liquidGlassButton(prominent: true)
@@ -1308,7 +1308,7 @@ public struct SoftwareUpdateSheetView: View {
 
                 case .failed(let message):
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("Update check encountered an error", systemImage: "exclamationmark.triangle.fill")
+                        Label(vm.tr(.updateErrorTitle), systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
                             .font(.callout.weight(.semibold))
                         Text(message)
@@ -1322,34 +1322,34 @@ public struct SoftwareUpdateSheetView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 6) {
-                Toggle("Automatically check for updates in the background", isOn: $updateManager.automaticallyChecksForUpdates)
-                Toggle("Automatically download verified updates when available", isOn: $updateManager.automaticallyDownloadsUpdates)
+                Toggle(vm.tr(.autoCheckUpdates), isOn: $updateManager.automaticallyChecksForUpdates)
+                Toggle(vm.tr(.autoDownloadUpdates), isOn: $updateManager.automaticallyDownloadsUpdates)
             }
             .toggleStyle(.checkbox)
             .font(.caption)
 
             HStack {
-                Button("View GitHub Releases") {
+                Button(vm.tr(.viewGitHubReleases)) {
                     NSWorkspace.shared.open(MacAutoUpdateEngine.releasesPageURL)
                 }
                 .liquidGlassButton()
 
                 Spacer()
 
-                Button("Check Again") {
+                Button(vm.tr(.checkAgain)) {
                     Task { await updateManager.checkForUpdates(userInitiated: true) }
                 }
                 .disabled(isBusy)
                 .liquidGlassButton()
 
                 if case .updateAvailable = updateManager.state {
-                    Button("Install Update & Relaunch") {
+                    Button(vm.tr(.installAndRelaunch)) {
                         Task { await updateManager.downloadAndInstallInApp() }
                     }
                     .keyboardShortcut(.defaultAction)
                     .liquidGlassButton(prominent: true)
                 } else {
-                    Button("Done") { dismiss() }
+                    Button(vm.tr(.done)) { dismiss() }
                         .keyboardShortcut(.cancelAction)
                         .liquidGlassButton(prominent: true)
                 }
@@ -1395,50 +1395,50 @@ public struct ColumnBlockEditSheetView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Label("Column / Rectangular Block Edit", systemImage: "rectangle.split.3x3")
+                Label(vm.tr(.columnBlockSheetTitle), systemImage: "rectangle.split.3x3")
                     .font(.title3.weight(.semibold))
                 Spacer()
-                Text("Tip: Hold Option (⌥) + drag in the editor for live multi-line rectangular typing")
+                Text(vm.tr(.columnBlockTip))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
 
             Form {
-                Section("Rectangular Coordinates (1-Based Inclusive)") {
+                Section(vm.tr(.rectCoordinatesSection)) {
                     HStack(spacing: 16) {
-                        Stepper("Start Line: \(vm.columnBlockSpec.startLine)", value: $vm.columnBlockSpec.startLine, in: 1...maxDocLines)
-                        Stepper("End Line: \(vm.columnBlockSpec.endLine)", value: $vm.columnBlockSpec.endLine, in: vm.columnBlockSpec.startLine...maxDocLines)
+                        Stepper("Ln 1: \(vm.columnBlockSpec.startLine)", value: $vm.columnBlockSpec.startLine, in: 1...maxDocLines)
+                        Stepper("Ln 2: \(vm.columnBlockSpec.endLine)", value: $vm.columnBlockSpec.endLine, in: vm.columnBlockSpec.startLine...maxDocLines)
                     }
                     HStack(spacing: 16) {
-                        Stepper("Start Column: \(vm.columnBlockSpec.startColumn)", value: $vm.columnBlockSpec.startColumn, in: 1...500)
-                        Stepper("End Column: \(vm.columnBlockSpec.endColumn)", value: $vm.columnBlockSpec.endColumn, in: vm.columnBlockSpec.startColumn...500)
+                        Stepper("Col 1: \(vm.columnBlockSpec.startColumn)", value: $vm.columnBlockSpec.startColumn, in: 1...500)
+                        Stepper("Col 2: \(vm.columnBlockSpec.endColumn)", value: $vm.columnBlockSpec.endColumn, in: vm.columnBlockSpec.startColumn...500)
                     }
                 }
 
-                Section("Operation") {
-                    Picker("Action:", selection: $action) {
+                Section(vm.tr(.operationSection)) {
+                    Picker(vm.tr(.actionLabel), selection: $action) {
                         ForEach(ColumnEditAction.allCases) { act in
-                            Text(act.rawValue).tag(act)
+                            Text(act.localizedTitle(in: vm.appLanguage)).tag(act)
                         }
                     }
 
                     if action == .insertAtColumn || action == .replaceBlock {
-                        TextField("Text to insert across lines:", text: $insertPayload)
+                        TextField("…", text: $insertPayload)
                             .font(.system(.body, design: .monospaced))
                     } else if action == .numberColumn {
                         HStack(spacing: 16) {
-                            Stepper("Start #: \(startNumber)", value: $startNumber, in: 0...100_000)
-                            Stepper("Step: \(stepNumber)", value: $stepNumber, in: 1...1_000)
-                            Stepper("Zero Pad: \(zeroPadWidth)", value: $zeroPadWidth, in: 0...8)
+                            Stepper("#: \(startNumber)", value: $startNumber, in: 0...100_000)
+                            Stepper("+: \(stepNumber)", value: $stepNumber, in: 1...1_000)
+                            Stepper("0: \(zeroPadWidth)", value: $zeroPadWidth, in: 0...8)
                         }
-                        TextField("Trailing Separator (e.g. ': ' or '. '):", text: $insertPayload)
+                        TextField(": ", text: $insertPayload)
                             .font(.system(.body, design: .monospaced))
                     }
                 }
 
-                Section("Current Rectangular Slice Preview") {
+                Section(vm.tr(.currentSlicePreviewSection)) {
                     ScrollView {
-                        Text(extractedPreview.isEmpty ? "(Empty column span)" : extractedPreview)
+                        Text(extractedPreview.isEmpty ? "—" : extractedPreview)
                             .font(.system(size: 11.5, design: .monospaced))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(6)
@@ -1449,18 +1449,17 @@ public struct ColumnBlockEditSheetView: View {
             .formStyle(.grouped)
 
             HStack {
-                Button("Copy Rectangular Block") {
+                Button(vm.tr(.copyRectangularBlock)) {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(extractedPreview, forType: .string)
-                    vm.postToast("Copied rectangular block to Clipboard")
                 }
                 .liquidGlassButton()
 
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button(vm.tr(.cancel)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .liquidGlassButton()
-                Button("Apply Block Edit") {
+                Button(vm.tr(.applyBlockEdit)) {
                     vm.applyColumnBlockOperation(
                         action: action,
                         insertText: insertPayload,

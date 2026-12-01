@@ -2133,7 +2133,7 @@ private fun WorkspaceOverflowDropdownMenu(
         )
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("Open Remote SFTP / SSH…") },
+            text = { Text(stringResource(R.string.action_open_remote_sftp)) },
             trailingIcon = { ShortcutBadge("Ctrl+⇧+K") },
             onClick = {
                 onDismiss()
@@ -2146,7 +2146,7 @@ private fun WorkspaceOverflowDropdownMenu(
             recents.take(4).forEach { (name, uriStr) ->
                 DropdownMenuItem(
                     leadingIcon = { Icon(Icons.AutoMirrored.Filled.InsertDriveFile, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    text = { Text("Recent: $name", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    text = { Text(stringResource(R.string.action_recent_file_prefix, name), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     onClick = {
                         onDismiss()
                         viewModel.openRecentFile(uriStr)
@@ -2154,7 +2154,7 @@ private fun WorkspaceOverflowDropdownMenu(
                 )
             }
             DropdownMenuItem(
-                text = { Text("Clear Recent Files") },
+                text = { Text(stringResource(R.string.action_clear_recent_files)) },
                 onClick = {
                     onDismiss()
                     viewModel.clearRecentFiles()
@@ -2235,7 +2235,7 @@ private fun WorkspaceOverflowDropdownMenu(
         // Navigation & Developer Tools
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("Run PowerShell Script") },
+            text = { Text(stringResource(R.string.action_run_powershell)) },
             trailingIcon = { ShortcutBadge("Ctrl+R") },
             onClick = {
                 onDismiss()
@@ -2244,7 +2244,7 @@ private fun WorkspaceOverflowDropdownMenu(
         )
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("Evaluate Inline (BBEdit Worksheet)") },
+            text = { Text(stringResource(R.string.action_evaluate_worksheet)) },
             trailingIcon = { ShortcutBadge("Ctrl+↵") },
             onClick = {
                 onDismiss()
@@ -2253,7 +2253,7 @@ private fun WorkspaceOverflowDropdownMenu(
         )
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.Functions, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("PowerShell Show-Command…") },
+            text = { Text(stringResource(R.string.action_ps_show_command)) },
             trailingIcon = { ShortcutBadge("Ctrl+⇧+I") },
             onClick = {
                 onDismiss()
@@ -2262,7 +2262,7 @@ private fun WorkspaceOverflowDropdownMenu(
         )
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("PowerShell Quick Help") },
+            text = { Text(stringResource(R.string.action_ps_quick_help)) },
             trailingIcon = { ShortcutBadge("F1") },
             onClick = {
                 onDismiss()
@@ -2271,7 +2271,7 @@ private fun WorkspaceOverflowDropdownMenu(
         )
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.BugReport, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("Run Pester Unit Tests…") },
+            text = { Text(stringResource(R.string.action_run_pester)) },
             trailingIcon = { ShortcutBadge("Ctrl+Alt+T") },
             onClick = {
                 onDismiss()
@@ -2280,7 +2280,7 @@ private fun WorkspaceOverflowDropdownMenu(
         )
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.ViewColumn, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("Toggle CSV / JSON Data Grid") },
+            text = { Text(stringResource(R.string.action_toggle_data_grid)) },
             trailingIcon = { ShortcutBadge("Ctrl+⇧+G") },
             onClick = {
                 onDismiss()
@@ -2289,7 +2289,7 @@ private fun WorkspaceOverflowDropdownMenu(
         )
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.Splitscreen, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("Toggle Live Markdown / HTML Preview") },
+            text = { Text(stringResource(R.string.action_toggle_live_preview)) },
             trailingIcon = { ShortcutBadge("Ctrl+Alt+P") },
             onClick = {
                 onDismiss()
@@ -2298,7 +2298,7 @@ private fun WorkspaceOverflowDropdownMenu(
         )
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.ViewColumn, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("Column / Rectangular Block Edit…") },
+            text = { Text(stringResource(R.string.action_column_block_edit)) },
             trailingIcon = { ShortcutBadge("Ctrl+⇧+B") },
             onClick = {
                 onDismiss()
@@ -2307,7 +2307,7 @@ private fun WorkspaceOverflowDropdownMenu(
         )
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("Toggle Line Bookmark") },
+            text = { Text(stringResource(R.string.action_toggle_bookmark)) },
             trailingIcon = { ShortcutBadge("Ctrl+F2") },
             onClick = {
                 onDismiss()
@@ -2316,7 +2316,7 @@ private fun WorkspaceOverflowDropdownMenu(
         )
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("Next Bookmark") },
+            text = { Text(stringResource(R.string.action_next_bookmark)) },
             trailingIcon = { ShortcutBadge("F2") },
             onClick = {
                 onDismiss()
@@ -2325,7 +2325,7 @@ private fun WorkspaceOverflowDropdownMenu(
         )
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp)) },
-            text = { Text("Toggle Live Log Tail") },
+            text = { Text(stringResource(R.string.action_toggle_live_tail)) },
             onClick = {
                 onDismiss()
                 viewModel.toggleLiveTailOnActiveDocument()
@@ -3335,7 +3335,7 @@ private fun ExpressiveBottomStatusBar(
 
                     if (doc.isLargeFileMode) {
                         Text(
-                            text = "⚡ Fast Viewport",
+                            text = stringResource(R.string.badge_fast_viewport),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.tertiary
@@ -3344,7 +3344,7 @@ private fun ExpressiveBottomStatusBar(
 
                     if (doc.isLiveTailing) {
                         Text(
-                            text = "📡 Live Tail",
+                            text = stringResource(R.string.badge_live_tail),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
@@ -3476,7 +3476,7 @@ private fun ExpressiveBottomStatusBar(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ZoomOut,
-                                contentDescription = "Zoom Out",
+                                contentDescription = stringResource(R.string.cd_zoom_out),
                                 modifier = Modifier
                                     .size(14.dp)
                                     .clip(CircleShape)
@@ -3493,7 +3493,7 @@ private fun ExpressiveBottomStatusBar(
                             Spacer(modifier = Modifier.width(5.dp))
                             Icon(
                                 imageVector = Icons.Default.ZoomIn,
-                                contentDescription = "Zoom In",
+                                contentDescription = stringResource(R.string.cd_zoom_in),
                                 modifier = Modifier
                                     .size(14.dp)
                                     .clip(CircleShape)
@@ -3558,16 +3558,16 @@ private fun ExternalModificationBanner(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "\"$fileName\" changed externally while you have unsaved edits.",
+                text = stringResource(R.string.external_conflict_banner, fileName),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f)
             )
             OutlinedButton(onClick = onReload, shape = CircleShape) {
-                Text("Reload", fontSize = 11.5.sp)
+                Text(stringResource(R.string.action_reload), fontSize = 11.5.sp)
             }
             OutlinedButton(onClick = onKeepEdits, shape = CircleShape) {
-                Text("Keep Mine", fontSize = 11.5.sp)
+                Text(stringResource(R.string.action_keep_mine), fontSize = 11.5.sp)
             }
         }
     }
@@ -3624,26 +3624,26 @@ private fun AndroidScriptRunnerDrawer(
                 AssistChip(
                     onClick = viewModel::runSelectionOrCurrentLine,
                     leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                    label = { Text("Run Line", fontSize = 11.sp) },
+                    label = { Text(stringResource(R.string.runner_run_line), fontSize = 11.sp) },
                     shape = CircleShape
                 )
                 AssistChip(
                     onClick = viewModel::evaluateWorksheetInline,
                     leadingIcon = { Icon(Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                    label = { Text("Worksheet", fontSize = 11.sp) },
+                    label = { Text(stringResource(R.string.runner_worksheet), fontSize = 11.sp) },
                     shape = CircleShape
                 )
                 AssistChip(
                     onClick = viewModel::shareActiveScriptToExternalTerminal,
                     leadingIcon = { Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                    label = { Text("Share", fontSize = 11.sp) },
+                    label = { Text(stringResource(R.string.runner_share), fontSize = 11.sp) },
                     shape = CircleShape
                 )
                 IconButton(
                     onClick = { viewModel.setRunnerDrawerVisible(false) },
                     modifier = Modifier.size(28.dp)
                 ) {
-                    Icon(Icons.Default.Close, contentDescription = "Close Output", modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cd_close_output), modifier = Modifier.size(16.dp))
                 }
             }
 
@@ -3658,7 +3658,7 @@ private fun AndroidScriptRunnerDrawer(
                 if (filtered.isEmpty()) {
                     item {
                         Text(
-                            text = "Tap ▶ Run (Ctrl+R), Run Line (F8), or Worksheet (Ctrl+Enter) to evaluate PowerShell pipelines.",
+                            text = stringResource(R.string.runner_empty_hint),
                             fontFamily = JetBrainsMonoFontFamily,
                             fontSize = 11.5.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

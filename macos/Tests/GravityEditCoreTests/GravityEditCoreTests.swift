@@ -769,6 +769,69 @@ final class GravityEditCoreTests: XCTestCase {
         let decoded = try JSONDecoder().decode(EditorDocument.self, from: encoded)
         XCTAssertEqual(decoded.remoteLocation, loc)
     }
+
+    func testFullSixLanguageCatalogParityAndGRNormalization() throws {
+        // Verify GR / el normalization and short badges across EN, DE, ES, IT, FR, GR
+        XCTAssertEqual(AppLanguage.fromCode("GR"), .greek)
+        XCTAssertEqual(AppLanguage.fromCode("gr"), .greek)
+        XCTAssertEqual(AppLanguage.fromCode("el-GR"), .greek)
+        XCTAssertEqual(AppLanguage.fromCode("el"), .greek)
+        XCTAssertEqual(AppLanguage.fromCode("EN"), .english)
+        XCTAssertEqual(AppLanguage.fromCode("de-DE"), .german)
+        XCTAssertEqual(AppLanguage.fromCode("es_ES"), .spanish)
+        XCTAssertEqual(AppLanguage.fromCode("it-IT"), .italian)
+        XCTAssertEqual(AppLanguage.fromCode("fr-FR"), .french)
+        XCTAssertEqual(AppLanguage.greek.shortBadge, "GR")
+        XCTAssertEqual(
+            AppLanguage.supportedExplicitLanguages.map(\.shortBadge),
+            ["EN", "DE", "ES", "IT", "FR", "GR"]
+        )
+        XCTAssertGreaterThanOrEqual(L10nKey.allCases.count, 290)
+
+        let fmtRegex = try NSRegularExpression(pattern: #"%(?:\d+\$)?(?:\.\d+)?(?:lld|[df@])"#)
+        func specifiers(in s: String) -> [String] {
+            let ns = s as NSString
+            return fmtRegex.matches(in: s, range: NSRange(location: 0, length: ns.length)).map {
+                ns.substring(with: $0.range)
+            }
+        }
+
+        // Every L10nKey must have an explicit, non-empty entry in all 6 languages with matching printf specifiers
+        for key in L10nKey.allCases {
+            let enText = LocalizationCatalog.tr(key, language: .english)
+            let enSpecs = specifiers(in: enText)
+            for lang in AppLanguage.supportedExplicitLanguages {
+                XCTAssertTrue(
+                    LocalizationCatalog.hasExplicitTranslation(key, language: lang),
+                    "Missing explicit translation for \(key.rawValue) in \(lang.shortBadge)"
+                )
+                let localized = LocalizationCatalog.tr(key, language: lang)
+                XCTAssertEqual(
+                    specifiers(in: localized),
+                    enSpecs,
+                    "Format specifier mismatch for \(key.rawValue) in \(lang.shortBadge): \(localized)"
+                )
+            }
+        }
+
+        // Verify formatted interpolation and localized model display extensions
+        XCTAssertEqual(LocalizationCatalog.trf(.cursorLnColFormat, language: .greek, 12, 4), "Γρ 12, Στ 4")
+        XCTAssertEqual(LocalizationCatalog.trf(.cursorLnColFormat, language: .german, 12, 4), "Zl 12, Sp 4")
+        for lang in AppLanguage.supportedExplicitLanguages {
+            for mode in AppearanceThemeMode.allCases {
+                XCTAssertFalse(mode.localizedDisplayName(in: lang).isEmpty)
+            }
+            for split in SplitViewMode.allCases {
+                XCTAssertFalse(split.localizedLabel(in: lang).isEmpty)
+            }
+            for op in TextOperationType.allCases {
+                XCTAssertFalse(op.localizedTitle(in: lang).isEmpty)
+            }
+            for colAct in ColumnEditAction.allCases {
+                XCTAssertFalse(colAct.localizedTitle(in: lang).isEmpty)
+            }
+        }
+    }
 }
 
 

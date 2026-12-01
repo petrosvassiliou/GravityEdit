@@ -459,7 +459,8 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
             val savedTheme = prefs[PrefKeys.THEME_MODE]?.let {
                 runCatching { GravityThemeMode.valueOf(it) }.getOrNull()
             } ?: GravityThemeMode.DARK
-            val savedLocale = prefs[PrefKeys.LOCALE_TAG] ?: "en"
+            val rawSavedLocale = prefs[PrefKeys.LOCALE_TAG]
+            val savedLocale = normalizeSupportedLocaleTag(rawSavedLocale ?: "system")
             val savedFontSize = prefs[PrefKeys.FONT_SIZE_SP] ?: 13.5f
             val savedTabWidth = prefs[PrefKeys.TAB_WIDTH] ?: 4
             val savedSoftWrap = prefs[PrefKeys.SOFT_WRAP] ?: false
@@ -2406,15 +2407,33 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     /**
-     * Switches the application language at runtime using `AppCompatDelegate.setApplicationLocales()`
+     * Normalizes supported locale codes (`system`, `en`, `de`, `es`, `it`, `fr`, `el` / `gr`)
+     * and switches the application language at runtime via `AppCompatDelegate.setApplicationLocales()`
      * without losing any open tabs or unsaved editor state.
      */
-    fun setApplicationLanguage(localeTag: String) {
-        _uiState.update { it.copy(appLocaleTag = localeTag) }
-        viewModelScope.launch(Dispatchers.IO) {
-            dataStore.edit { it[PrefKeys.LOCALE_TAG] = localeTag }
+    fun normalizeSupportedLocaleTag(rawTag: String): String {
+        val clean = rawTag.trim().lowercase()
+        if (clean.isEmpty() || clean == "system" || clean == "auto") return "system"
+        if (clean == "gr" || clean.startsWith("el")) return "el"
+        for (supported in listOf("en", "de", "es", "it", "fr")) {
+            if (clean == supported || clean.startsWith("$supported-") || clean.startsWith("${supported}_")) {
+                return supported
+            }
         }
-        val localeList = LocaleListCompat.forLanguageTags(localeTag)
+        return "en"
+    }
+
+    fun setApplicationLanguage(localeTag: String) {
+        val normalized = normalizeSupportedLocaleTag(localeTag)
+        _uiState.update { it.copy(appLocaleTag = normalized) }
+        viewModelScope.launch(Dispatchers.IO) {
+            dataStore.edit { it[PrefKeys.LOCALE_TAG] = normalized }
+        }
+        val localeList = if (normalized == "system") {
+            LocaleListCompat.getEmptyLocaleList()
+        } else {
+            LocaleListCompat.forLanguageTags(normalized)
+        }
         AppCompatDelegate.setApplicationLocales(localeList)
     }
 

@@ -40,14 +40,14 @@ public struct ParameterFormSheetView: View {
                     .font(.title3)
                     .foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("PowerShell Show-Command Parameter Builder")
+                    Text(vm.tr(.showCommandTitle))
                         .font(.headline)
-                    Text("Inspect param() attributes and build a strongly-typed command line")
+                    Text(vm.tr(.showCommandSubtitle))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Done") { dismiss() }
+                Button(vm.tr(.done)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .liquidGlassButton()
             }
@@ -61,9 +61,9 @@ public struct ParameterFormSheetView: View {
                     Image(systemName: "curlybraces.square")
                         .font(.system(size: 34))
                         .foregroundStyle(.secondary)
-                    Text("No PowerShell param(...) blocks or functions found in the active document.")
+                    Text(vm.tr(.showCommandEmptyTitle))
                         .font(.callout.weight(.medium))
-                    Text("Add a top-level `param(...)` block or `function Verb-Noun { param(...) }` to inspect parameters interactively.")
+                    Text(vm.tr(.showCommandEmptyHint))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -122,7 +122,7 @@ public struct ParameterFormSheetView: View {
 
                     // Live Command Preview
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Synthesized Command")
+                        Text(vm.tr(.synthesizedCommand))
                             .font(.caption2.weight(.bold))
                             .foregroundStyle(.secondary)
                         Text(generatedCommand)
@@ -141,9 +141,8 @@ public struct ParameterFormSheetView: View {
                         Button {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(generatedCommand, forType: .string)
-                            vm.postToast("Copied PowerShell command to Clipboard")
                         } label: {
-                            Label("Copy", systemImage: "doc.on.doc")
+                            Label(vm.tr(.copy), systemImage: "doc.on.doc")
                         }
                         .liquidGlassButton()
 
@@ -152,14 +151,14 @@ public struct ParameterFormSheetView: View {
                         Button {
                             vm.applyGeneratedParameterCommand(generatedCommand, executeImmediately: false)
                         } label: {
-                            Label("Insert into Script", systemImage: "text.insert")
+                            Label(vm.tr(.insertIntoScript), systemImage: "text.insert")
                         }
                         .liquidGlassButton()
 
                         Button {
                             vm.applyGeneratedParameterCommand(generatedCommand, executeImmediately: true)
                         } label: {
-                            Label("Run Now", systemImage: "play.fill")
+                            Label(vm.tr(.runNow), systemImage: "play.fill")
                         }
                         .keyboardShortcut(.defaultAction)
                         .liquidGlassButton(prominent: true)
@@ -184,7 +183,7 @@ public struct ParameterFormSheetView: View {
                     .font(.system(size: 10.5, design: .monospaced))
                     .foregroundStyle(.secondary)
                 if param.isMandatory {
-                    Text("Mandatory")
+                    Text(vm.tr(.mandatoryBadge))
                         .font(.system(size: 9.5, weight: .bold))
                         .foregroundStyle(.orange)
                         .padding(.horizontal, 6)
@@ -283,15 +282,15 @@ public struct QuickHelpSheetView: View {
                 Image(systemName: "questionmark.circle.fill")
                     .font(.title3)
                     .foregroundStyle(Color.accentColor)
-                Text("PowerShell Quick Help Reference (F1)")
+                Text(vm.tr(.quickHelpTitle))
                     .font(.headline)
                 Spacer()
-                Button("Query Live pwsh") {
+                Button(vm.tr(.queryLivePwsh)) {
                     vm.searchQuickHelp(query: searchInput.isEmpty ? vm.activeHelpTopic.name : searchInput, preferLivePwsh: true)
                 }
                 .controlSize(.small)
                 .liquidGlassButton()
-                Button("Done") { dismiss() }
+                Button(vm.tr(.done)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .liquidGlassButton()
             }
@@ -303,7 +302,7 @@ public struct QuickHelpSheetView: View {
             HSplitView {
                 // Left Cmdlet Catalog
                 VStack(spacing: 8) {
-                    TextField("Search cmdlet or alias…", text: $searchInput)
+                    TextField(vm.tr(.searchCmdletPlaceholder), text: $searchInput)
                         .textFieldStyle(.roundedBorder)
                         .onSubmit {
                             vm.searchQuickHelp(query: searchInput, preferLivePwsh: false)
@@ -352,7 +351,7 @@ public struct QuickHelpSheetView: View {
                             .foregroundStyle(.secondary)
 
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("SYNOPSIS")
+                            Text(vm.tr(.synopsisHeader))
                                 .font(.caption2.weight(.bold))
                                 .foregroundStyle(.secondary)
                             Text(topic.synopsis)
@@ -362,7 +361,7 @@ public struct QuickHelpSheetView: View {
 
                         if !topic.syntax.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("SYNTAX")
+                                Text(vm.tr(.syntaxHeader))
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(.secondary)
                                 ForEach(topic.syntax, id: \.self) { syn in
@@ -378,7 +377,7 @@ public struct QuickHelpSheetView: View {
 
                         if !topic.parameters.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("PARAMETERS")
+                                Text(vm.tr(.parametersHeader))
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(.secondary)
                                 ForEach(topic.parameters) { p in
@@ -387,7 +386,7 @@ public struct QuickHelpSheetView: View {
                                             Text("-\(p.name) <\(p.typeName)>")
                                                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
                                             if p.isMandatory {
-                                                Text("Mandatory")
+                                                Text(vm.tr(.mandatoryBadge))
                                                     .font(.caption2.weight(.bold))
                                                     .foregroundStyle(.orange)
                                             }
@@ -405,7 +404,7 @@ public struct QuickHelpSheetView: View {
 
                         if !topic.examples.isEmpty {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("EXAMPLES")
+                                Text(vm.tr(.examplesHeader))
                                     .font(.caption2.weight(.bold))
                                     .foregroundStyle(.secondary)
                                 ForEach(topic.examples, id: \.self) { ex in
@@ -414,10 +413,9 @@ public struct QuickHelpSheetView: View {
                                             .font(.system(size: 11.5, design: .monospaced))
                                             .textSelection(.enabled)
                                         Spacer()
-                                        Button("Copy") {
+                                        Button(vm.tr(.copy)) {
                                             NSPasteboard.general.clearContents()
                                             NSPasteboard.general.setString(ex, forType: .string)
-                                            vm.postToast("Copied example to Clipboard")
                                         }
                                         .controlSize(.mini)
                                         .liquidGlassButton()
@@ -456,14 +454,14 @@ public struct PesterRunnerSheetView: View {
                     .font(.title3)
                     .foregroundStyle(.green)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Pester Unit Test Runner")
+                    Text(vm.tr(.pesterRunnerTitle))
                         .font(.headline)
                     if let suite = vm.lastPesterSuiteResult {
-                        Text("\(suite.engineDescription) • \(suite.passedCount) passed, \(suite.failedCount) failed • \(suite.totalDurationMs) ms")
+                        Text("\(suite.engineDescription) • ✓ \(suite.passedCount)  ✕ \(suite.failedCount) • \(suite.totalDurationMs) ms")
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(suite.failedCount == 0 ? Color.secondary : Color.red)
                     } else {
-                        Text("Discover and execute Describe / Context / It assertions")
+                        Text(vm.tr(.pesterRunnerSubtitle))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -472,12 +470,12 @@ public struct PesterRunnerSheetView: View {
                 Button {
                     vm.runFocusedPesterSuite()
                 } label: {
-                    Label(vm.isRunningPester ? "Running…" : "Re-Run Tests", systemImage: "arrow.clockwise")
+                    Label(vm.isRunningPester ? vm.tr(.runningEllipsis) : vm.tr(.rerunTests), systemImage: "arrow.clockwise")
                 }
                 .disabled(vm.isRunningPester)
                 .liquidGlassButton(prominent: true)
 
-                Button("Close") { dismiss() }
+                Button(vm.tr(.close)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .liquidGlassButton()
             }
@@ -489,7 +487,7 @@ public struct PesterRunnerSheetView: View {
             if vm.isRunningPester {
                 VStack(spacing: 10) {
                     ProgressView()
-                    Text("Running Pester suite…")
+                    Text(vm.tr(.runningEllipsis))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -589,14 +587,14 @@ public struct SFTPBrowserSheetView: View {
                     .font(.title3)
                     .foregroundStyle(Color.accentColor)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Open from SFTP / SSH Server")
+                    Text(vm.tr(.sftpSheetTitle))
                         .font(.headline)
-                    Text("Uses system SSH Agent, ~/.ssh/config & identity keys — remote tabs save atomically via ⌘S")
+                    Text(vm.tr(.sftpSheetSubtitle))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Close") { dismiss() }
+                Button(vm.tr(.close)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                     .liquidGlassButton()
             }
@@ -609,7 +607,7 @@ public struct SFTPBrowserSheetView: View {
                 // Saved SFTP Bookmarks Sidebar
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text("Saved Bookmarks")
+                        Text(vm.tr(.savedBookmarks))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -620,13 +618,12 @@ public struct SFTPBrowserSheetView: View {
                             Image(systemName: "plus.circle")
                         }
                         .buttonStyle(.plain)
-                        .help("Save current connection as bookmark (passwords are never stored)")
                     }
                     .padding(.horizontal, 12)
                     .padding(.top, 10)
 
                     if vm.sftpProfiles.isEmpty {
-                        Text("No saved servers yet. Fill in host & username and click + to bookmark.")
+                        Text(vm.tr(.sftpNoBookmarksHint))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .padding(12)
@@ -668,34 +665,34 @@ public struct SFTPBrowserSheetView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
                         GridRow {
-                            Text("Host:")
+                            Text(vm.tr(.hostLabel))
                                 .font(.caption.weight(.semibold))
                             TextField("server.example.com", text: $host)
                                 .textFieldStyle(.roundedBorder)
-                            Text("Port:")
+                            Text(vm.tr(.portLabel))
                                 .font(.caption.weight(.semibold))
                             TextField("22", text: $portText)
                                 .textFieldStyle(.roundedBorder)
                                 .frame(width: 64)
                         }
                         GridRow {
-                            Text("User:")
+                            Text(vm.tr(.userLabel))
                                 .font(.caption.weight(.semibold))
                             TextField("deploy", text: $username)
                                 .textFieldStyle(.roundedBorder)
-                            Text("Bookmark:")
+                            Text(vm.tr(.bookmarkLabel))
                                 .font(.caption.weight(.semibold))
-                            TextField("Label", text: $profileName)
+                            TextField("Prod", text: $profileName)
                                 .textFieldStyle(.roundedBorder)
                         }
                         GridRow {
-                            Text("SSH Key:")
+                            Text(vm.tr(.sshKeyLabel))
                                 .font(.caption.weight(.semibold))
-                            TextField("~/.ssh/id_ed25519 (optional)", text: $keyFilePath)
+                            TextField("~/.ssh/id_ed25519", text: $keyFilePath)
                                 .textFieldStyle(.roundedBorder)
-                            Text("Password:")
+                            Text(vm.tr(.passwordLabel))
                                 .font(.caption.weight(.semibold))
-                            SecureField("Session only", text: $sessionPassword)
+                            SecureField("••••••", text: $sessionPassword)
                                 .textFieldStyle(.roundedBorder)
                         }
                     }
@@ -711,7 +708,7 @@ public struct SFTPBrowserSheetView: View {
                         .disabled(currentRemotePath == "/" || isLoadingDir)
                         .liquidGlassButton()
 
-                        TextField("/var/www or /home/user", text: $currentRemotePath)
+                        TextField("/var/www", text: $currentRemotePath)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 12, design: .monospaced))
                             .onSubmit {
@@ -721,7 +718,7 @@ public struct SFTPBrowserSheetView: View {
                         Button {
                             fetchDirectory(path: currentRemotePath)
                         } label: {
-                            Label(isLoadingDir ? "Connecting…" : "Browse", systemImage: "arrow.clockwise")
+                            Label(isLoadingDir ? vm.tr(.connectingEllipsis) : vm.tr(.browseAction), systemImage: "arrow.clockwise")
                         }
                         .disabled(host.trimmingCharacters(in: .whitespaces).isEmpty || isLoadingDir)
                         .liquidGlassButton(prominent: true)
@@ -737,7 +734,7 @@ public struct SFTPBrowserSheetView: View {
                     if isLoadingDir || vm.isSftpBusy {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)
-                            Text("Communicating over SFTP…")
+                            Text(vm.tr(.connectingEllipsis))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -747,7 +744,7 @@ public struct SFTPBrowserSheetView: View {
                             Image(systemName: "externaldrive.connected.to.line.below")
                                 .font(.system(size: 28))
                                 .foregroundStyle(.secondary)
-                            Text("Enter host & username and click Browse to inspect remote files.")
+                            Text(vm.tr(.sftpEmptyBrowseHint))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -768,7 +765,7 @@ public struct SFTPBrowserSheetView: View {
                                 Text(entry.permissions)
                                     .font(.system(size: 10, design: .monospaced))
                                     .foregroundStyle(.tertiary)
-                                Button(entry.isDirectory ? "Open Dir" : "Edit") {
+                                Button(entry.isDirectory ? vm.tr(.openDirectoryAction) : vm.tr(.editAction)) {
                                     if entry.isDirectory {
                                         currentRemotePath = entry.fullPath
                                         fetchDirectory(path: entry.fullPath)
@@ -837,6 +834,7 @@ public struct SFTPBrowserSheetView: View {
 
 public struct StructuredDataGridView: View {
     public let document: EditorDocument
+    public let language: AppLanguage
     public let onUpdateContent: (String) -> Void
     public let onExitGrid: () -> Void
 
@@ -846,10 +844,12 @@ public struct StructuredDataGridView: View {
 
     public init(
         document: EditorDocument,
+        language: AppLanguage = .system,
         onUpdateContent: @escaping (String) -> Void,
         onExitGrid: @escaping () -> Void
     ) {
         self.document = document
+        self.language = language
         self.onUpdateContent = onUpdateContent
         self.onExitGrid = onExitGrid
     }
@@ -892,7 +892,7 @@ public struct StructuredDataGridView: View {
                     Image(systemName: "line.3.horizontal.decrease.circle")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    TextField("Filter rows…", text: $filterQuery)
+                    TextField(LocalizationCatalog.tr(.filterRowsPlaceholder, language: language), text: $filterQuery)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
                         .frame(width: 180)
@@ -907,7 +907,7 @@ public struct StructuredDataGridView: View {
                     let next = StructuredDataGridEngine.appendEmptyRow(table)
                     onUpdateContent(StructuredDataGridEngine.serializeTable(next))
                 } label: {
-                    Label("Add Row", systemImage: "plus")
+                    Label(LocalizationCatalog.tr(.addRowAction, language: language), systemImage: "plus")
                         .font(.caption.weight(.semibold))
                 }
                 .controlSize(.small)
@@ -916,7 +916,7 @@ public struct StructuredDataGridView: View {
                 Button {
                     onExitGrid()
                 } label: {
-                    Label("Code View", systemImage: "chevron.left.forwardslash.chevron.right")
+                    Label(LocalizationCatalog.tr(.codeViewAction, language: language), systemImage: "chevron.left.forwardslash.chevron.right")
                         .font(.caption.weight(.semibold))
                 }
                 .controlSize(.small)
