@@ -31,15 +31,15 @@ if [ "$(xcode-select -p 2>/dev/null || true)" = "/Library/Developer/CommandLineT
     SWIFT_SDK_FLAGS=(--sdk "/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk")
 fi
 
-if swift build "${SWIFT_SDK_FLAGS[@]}" -c release --arch arm64 --arch x86_64 --product GravityEdit && \
-   swift build "${SWIFT_SDK_FLAGS[@]}" -c release --arch arm64 --arch x86_64 --product gravity; then
+if swift build ${SWIFT_SDK_FLAGS[@]+"${SWIFT_SDK_FLAGS[@]}"} -c release --arch arm64 --arch x86_64 --product GravityEdit && \
+   swift build ${SWIFT_SDK_FLAGS[@]+"${SWIFT_SDK_FLAGS[@]}"} -c release --arch arm64 --arch x86_64 --product gravity; then
     BIN_PATH="${MACOS_DIR}/.build/apple/Products/Release/GravityEdit"
     CLI_BIN_PATH="${MACOS_DIR}/.build/apple/Products/Release/gravity"
 else
     echo "Universal cross-arch build unavailable; building native arm64 Release..."
-    swift build "${SWIFT_SDK_FLAGS[@]}" -c release --product GravityEdit
-    swift build "${SWIFT_SDK_FLAGS[@]}" -c release --product gravity
-    SHOW_BIN="$(swift build "${SWIFT_SDK_FLAGS[@]}" -c release --show-bin-path)"
+    swift build ${SWIFT_SDK_FLAGS[@]+"${SWIFT_SDK_FLAGS[@]}"} -c release --product GravityEdit
+    swift build ${SWIFT_SDK_FLAGS[@]+"${SWIFT_SDK_FLAGS[@]}"} -c release --product gravity
+    SHOW_BIN="$(swift build ${SWIFT_SDK_FLAGS[@]+"${SWIFT_SDK_FLAGS[@]}"} -c release --show-bin-path)"
     BIN_PATH="${SHOW_BIN}/GravityEdit"
     CLI_BIN_PATH="${SHOW_BIN}/gravity"
 fi
