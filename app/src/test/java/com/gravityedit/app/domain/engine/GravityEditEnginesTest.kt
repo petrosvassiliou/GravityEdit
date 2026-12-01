@@ -885,47 +885,31 @@ class GravityEditEnginesTest {
     }
 
     @Test
-    fun expressiveControls_enforceZeroHoverShadowElevationHygiene() {
-        val controlsFile = java.io.File("src/main/java/com/gravityedit/app/ui/components/GravityExpressiveControls.kt").takeIf { it.isFile }
+    fun nativeMaterial3Controls_enforceOfficialComposeMaterial3Hygiene() {
+        val legacyWrapperFile = java.io.File("src/main/java/com/gravityedit/app/ui/components/GravityExpressiveControls.kt").takeIf { it.exists() }
             ?: java.io.File("app/src/main/java/com/gravityedit/app/ui/components/GravityExpressiveControls.kt")
-        assertTrue("Expected GravityExpressiveControls.kt at ${controlsFile.absolutePath}", controlsFile.isFile)
-        val controlsSrc = controlsFile.readText(Charsets.UTF_8)
-
-        // All 5 elevation helper defaults (button, tonalButton, filterChip, assistChip, card) must set hoveredElevation = 0.dp
-        val zeroHoverCount = Regex("""hoveredElevation\s*=\s*0\.dp""").findAll(controlsSrc).count()
-        assertEquals(
-            "All 5 Material 3 Expressive control elevation defaults must force hoveredElevation = 0.dp to prevent HWUI ShadowTessellator hover slit artifacts",
-            5,
-            zeroHoverCount
+        assertFalse(
+            "Custom control wrapper GravityExpressiveControls.kt must not shadow official Material 3 controls",
+            legacyWrapperFile.exists()
         )
 
-        val uiFilesToAudit = listOf(
-            "ui/components/DialogsAndTools.kt",
-            "ui/components/V150AndroidComponents.kt",
-            "ui/GravityEditScaffold.kt",
-            "ui/components/EditorCanvas.kt"
-        )
-        val forbiddenRawImports = listOf(
-            "import androidx.compose.material3.FilterChip",
-            "import androidx.compose.material3.AssistChip",
-            "import androidx.compose.material3.Button",
-            "import androidx.compose.material3.FilledTonalButton",
-            "import androidx.compose.material3.OutlinedButton",
-            "import androidx.compose.material3.TextButton",
-            "import androidx.compose.material3.Card"
-        )
-        for (relPath in uiFilesToAudit) {
-            val file = java.io.File("src/main/java/com/gravityedit/app/$relPath").takeIf { it.isFile }
-                ?: java.io.File("app/src/main/java/com/gravityedit/app/$relPath")
-            assertTrue("Expected UI file at ${file.absolutePath}", file.isFile)
-            val lines = file.readLines(Charsets.UTF_8).map { it.trim() }
-            for (forbidden in forbiddenRawImports) {
-                assertFalse(
-                    "$relPath must use zero-hover-shadow wrapper in com.gravityedit.app.ui.components instead of '$forbidden'",
-                    lines.contains(forbidden)
-                )
-            }
-        }
+        val scaffoldFile = java.io.File("src/main/java/com/gravityedit/app/ui/GravityEditScaffold.kt").takeIf { it.isFile }
+            ?: java.io.File("app/src/main/java/com/gravityedit/app/ui/GravityEditScaffold.kt")
+        assertTrue("Expected GravityEditScaffold.kt at ${scaffoldFile.absolutePath}", scaffoldFile.isFile)
+        val scaffoldSrc = scaffoldFile.readText(Charsets.UTF_8)
+        assertTrue("Scaffold must use native Material 3 TopAppBar", scaffoldSrc.contains("import androidx.compose.material3.TopAppBar"))
+        assertTrue("Scaffold must use native Material 3 SecondaryScrollableTabRow", scaffoldSrc.contains("import androidx.compose.material3.SecondaryScrollableTabRow"))
+        assertTrue("Scaffold must use native Material 3 NavigationDrawerItem", scaffoldSrc.contains("import androidx.compose.material3.NavigationDrawerItem"))
+        assertTrue("Scaffold must use native Material 3 SingleChoiceSegmentedButtonRow", scaffoldSrc.contains("import androidx.compose.material3.SingleChoiceSegmentedButtonRow"))
+
+        val dialogsFile = java.io.File("src/main/java/com/gravityedit/app/ui/components/DialogsAndTools.kt").takeIf { it.isFile }
+            ?: java.io.File("app/src/main/java/com/gravityedit/app/ui/components/DialogsAndTools.kt")
+        assertTrue("Expected DialogsAndTools.kt at ${dialogsFile.absolutePath}", dialogsFile.isFile)
+        val dialogsSrc = dialogsFile.readText(Charsets.UTF_8)
+        assertTrue("Dialogs must use native Material 3 ExposedDropdownMenuBox", dialogsSrc.contains("import androidx.compose.material3.ExposedDropdownMenuBox"))
+        assertTrue("Dialogs must use native Material 3 SingleChoiceSegmentedButtonRow", dialogsSrc.contains("import androidx.compose.material3.SingleChoiceSegmentedButtonRow"))
+        assertTrue("Dialogs must use native Material 3 ListItem", dialogsSrc.contains("import androidx.compose.material3.ListItem"))
+        assertTrue("Dialogs must use native Material 3 Button", dialogsSrc.contains("import androidx.compose.material3.Button"))
     }
 
     @Test

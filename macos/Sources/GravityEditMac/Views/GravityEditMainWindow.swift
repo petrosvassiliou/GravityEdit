@@ -6,8 +6,6 @@ public struct GravityEditMainWindow: View {
     @ObservedObject var vm: WorkspaceViewModel
     @ObservedObject var updateManager: SparkleUpdateManager
 
-    @Namespace private var tabGlassNamespace
-    @Namespace private var sidebarGlassNamespace
     @State private var outlineFilterQuery: String = ""
     @State private var goToLineInput: String = ""
     @State private var lastTabClickId: String = ""
@@ -28,6 +26,27 @@ public struct GravityEditMainWindow: View {
         }
     }
 
+    private var sidebarDocumentSelection: Binding<String?> {
+        Binding(
+            get: { vm.focusedDocumentId },
+            set: { newId in
+                if let newId {
+                    vm.selectTab(newId)
+                }
+            }
+        )
+    }
+
+    private var splitModeBinding: Binding<SplitViewMode> {
+        Binding(
+            get: { vm.splitMode },
+            set: { newMode in
+                vm.splitMode = newMode
+                vm.refreshActiveAnalysisImmediate()
+            }
+        )
+    }
+
     public var body: some View {
         ZStack {
             NavigationSplitView(columnVisibility: $vm.sidebarVisibility) {
@@ -35,46 +54,47 @@ public struct GravityEditMainWindow: View {
                     .navigationSplitViewColumnWidth(min: 230, ideal: 268, max: 360)
             } detail: {
                 VStack(spacing: 0) {
-                    liquidGlassDocumentTabStrip
-                    Divider().opacity(0.35)
+                    nativeDocumentTabBar
+                    Divider()
                     if let doc = vm.focusedDocument, vm.externallyModifiedDocumentIds.contains(doc.id) {
                         externalDiskConflictBanner(for: doc)
-                        Divider().opacity(0.35)
+                        Divider()
                     }
                     editorSplitWorkspace
                     if vm.showRunnerDrawer {
-                        Divider().opacity(0.5)
+                        Divider()
                         scriptRunnerBottomDrawer
                     }
-                    Divider().opacity(0.35)
-                    liquidGlassBottomStatusBar
+                    Divider()
+                    nativeBottomStatusBar
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .navigationTitle(vm.focusedDocument?.title ?? "GravityEdit")
                 .navigationSubtitle(navigationSubtitleText)
+                .modifier(OptionalNavigationDocumentModifier(fileURL: vm.focusedDocument?.fileURL))
                 .toolbarBackgroundVisibility(.visible, for: .windowToolbar)
-                .modifier(
-                    GravityWindowToolbarModifier(
-                        vm: vm,
-                        functionNavigatorMenu: { toolbarFunctionNavigatorMenu },
-                        splitModeButtons: { toolbarSplitModeButtons },
-                        workbenchToolButtons: { toolbarWorkbenchButtons }
-                    )
-                )
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        toolbarFunctionNavigatorMenu
+                    }
+                    ToolbarItem(placement: .primaryAction) {
+                        Picker(vm.splitMode.localizedLabel(in: vm.appLanguage), selection: splitModeBinding) {
+                            ForEach(SplitViewMode.allCases) { mode in
+                                Image(systemName: mode.sfSymbol)
+                                    .help(mode.localizedLabel(in: vm.appLanguage))
+                                    .tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .help(vm.splitMode.localizedLabel(in: vm.appLanguage))
+                    }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        toolbarWorkbenchButtons
+                    }
+                }
             }
 
-            // Floating Liquid Glass Command Palette Overlay (⌘P / ⇧⌘P)
-            if vm.showCommandPalette {
-                Color.black.opacity(0.22)
-                    .ignoresSafeArea()
-                    .onTapGesture { vm.showCommandPalette = false }
-
-                CommandPaletteOverlayView(vm: vm, updateManager: updateManager)
-                    .transition(.opacity.combined(with: .scale(scale: 0.97)))
-                    .zIndex(20)
-            }
-
-            // Floating Liquid Glass Toast Notification
+            // Native macOS Transient Status Banner
             if let toast = vm.statusBannerMessage {
                 VStack {
                     Spacer()
@@ -82,13 +102,17 @@ public struct GravityEditMainWindow: View {
                         Image(systemName: "checkmark.circle.fill")
                             .foregroundStyle(.green)
                         Text(toast)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.callout.weight(.medium))
                     }
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .liquidGlassCapsule()
-                    .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
-                    .padding(.bottom, 44)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
+                    )
+                    .shadow(color: .black.opacity(0.14), radius: 8, y: 3)
+                    .padding(.bottom, 38)
                 }
                 .allowsHitTesting(false)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -96,6 +120,9 @@ public struct GravityEditMainWindow: View {
             }
         }
         .preferredColorScheme(preferredColorScheme)
+        .sheet(isPresented: $vm.showCommandPalette) {
+            CommandPaletteOverlayView(vm: vm, updateManager: updateManager)
+        }
         .sheet(isPresented: $vm.showNewDocumentSheet) {
             NewDocumentSheetView(vm: vm)
         }
@@ -145,43 +172,23 @@ public struct GravityEditMainWindow: View {
         return "\(doc.language.displayName) • \(doc.encoding.displayName)"
     }
 
-    // MARK: - Floating Liquid Glass Sidebar (Apple HIG Navigation Layer)
+    // MARK: - Native macOS Sidebar (NSSegmentedControl + Sidebar List + ContentUnavailableView)
 
     private var sidebarContent: some View {
-        VStack(spacing: 8) {
-            // Top segmented Liquid Glass section switcher
-            LiquidGlassCluster(spacing: 4) {
-                HStack(spacing: 4) {
-                    ForEach(SidebarSection.allCases) { section in
-                        let isSelected = (vm.sidebarSection == section)
-                        Button {
-                            withAnimation(.snappy(duration: 0.22)) {
-                                vm.sidebarSection = section
-                            }
-                        } label: {
-                            Image(systemName: section.sfSymbol)
-                                .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                        .background {
-                            if isSelected {
-                                Capsule(style: .continuous)
-                                    .fill(Color.accentColor.opacity(0.16))
-                                    .liquidGlassMorphID("sidebar_pill", in: sidebarGlassNamespace)
-                            }
-                        }
+        VStack(spacing: 0) {
+            Picker(vm.tr(.openDocuments), selection: $vm.sidebarSection) {
+                ForEach(SidebarSection.allCases) { section in
+                    Image(systemName: section.sfSymbol)
                         .help(sidebarSectionTitle(section))
-                    }
+                        .tag(section)
                 }
-                .padding(4)
-                .liquidGlassCapsule()
             }
+            .labelsHidden()
+            .pickerStyle(.segmented)
             .padding(.horizontal, 10)
-            .padding(.top, 8)
+            .padding(.vertical, 8)
+
+            Divider()
 
             Group {
                 switch vm.sidebarSection {
@@ -211,56 +218,49 @@ public struct GravityEditMainWindow: View {
     }
 
     private var sidebarOpenDocumentsList: some View {
-        List {
+        List(selection: sidebarDocumentSelection) {
             Section(vm.tr(.openDocuments)) {
                 ForEach(vm.documents) { doc in
-                    let isActive = (doc.id == vm.focusedDocumentId)
                     HStack(spacing: 8) {
-                        HStack(spacing: 8) {
-                            Image(systemName: doc.isScratchpad ? "note.text" : doc.language.sfSymbolName)
-                                .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
-                                .frame(width: 16)
-                            VStack(alignment: .leading, spacing: 1) {
-                                HStack(spacing: 4) {
-                                    Text(doc.title)
-                                        .font(.system(size: 12.5, weight: isActive ? .semibold : .regular))
-                                        .lineLimit(1)
-                                    if doc.isDirty {
-                                        Circle()
-                                            .fill(Color.orange)
-                                            .frame(width: 6, height: 6)
-                                    }
+                        Image(systemName: doc.isScratchpad ? "note.text" : doc.language.sfSymbolName)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 16)
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 5) {
+                                Text(doc.title)
+                                    .lineLimit(1)
+                                if doc.isDirty {
+                                    Circle()
+                                        .fill(Color.orange)
+                                        .frame(width: 6, height: 6)
                                 }
-                                Text("\(doc.language.displayName) • \(doc.lineCount) ln")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
                             }
-                            Spacer()
+                            Text("\(doc.language.displayName) • \(doc.lineCount) ln")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                         }
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            vm.selectTab(doc.id)
-                        }
-
+                        Spacer()
                         if !doc.isScratchpad {
                             Button {
                                 vm.closeDocument(id: doc.id)
                             } label: {
                                 Image(systemName: "xmark")
-                                    .font(.system(size: 9, weight: .bold))
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 16, height: 16)
+                                    .font(.system(size: 9, weight: .semibold))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.borderless)
                             .help(vm.tr(.closeDocument))
                         }
                     }
-                    .padding(.vertical, 2)
-                    .listRowBackground(
-                        isActive
-                            ? RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.accentColor.opacity(0.14))
-                            : nil
-                    )
+                    .tag(doc.id)
+                    .contextMenu {
+                        Button(vm.tr(.save)) { _ = vm.saveDocument(id: doc.id) }
+                        Button(vm.tr(.saveAs)) { _ = vm.saveDocumentAs(id: doc.id) }
+                        if !doc.isScratchpad {
+                            Button(vm.tr(.renameTab)) { vm.beginRenamingDocument(id: doc.id) }
+                            Divider()
+                            Button(vm.tr(.closeDocument), role: .destructive) { vm.closeDocument(id: doc.id) }
+                        }
+                    }
                 }
             }
 
@@ -270,28 +270,28 @@ public struct GravityEditMainWindow: View {
                 } label: {
                     Label(vm.tr(.newDocument), systemImage: "doc.badge.plus")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
 
                 Button {
                     vm.openDocumentWithPanel()
                 } label: {
                     Label(vm.tr(.openFile), systemImage: "folder")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
 
                 Button {
                     vm.mountProjectFolderWithPanel()
                 } label: {
                     Label(vm.tr(.mountFolder), systemImage: "folder.badge.gearshape")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
             }
         }
         .listStyle(.sidebar)
     }
 
     private var sidebarDiskBrowserTree: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Text(vm.mountedFolderURL?.lastPathComponent ?? vm.tr(.diskBrowser))
                     .font(.caption.weight(.semibold))
@@ -303,60 +303,59 @@ public struct GravityEditMainWindow: View {
                         vm.reloadDiskBrowserTree()
                     } label: {
                         Image(systemName: "arrow.clockwise")
-                            .font(.caption)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
                     .help(vm.tr(.refresh))
                 }
                 Button {
                     vm.mountProjectFolderWithPanel()
                 } label: {
                     Image(systemName: "folder.badge.plus")
-                        .font(.caption)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
+                .controlSize(.small)
                 .help(vm.tr(.mountFolder))
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+
+            Divider()
 
             if vm.diskBrowserNodes.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: vm.mountedFolderURL == nil ? "folder.badge.gearshape" : "folder")
-                        .font(.system(size: 28))
-                        .foregroundStyle(.secondary)
-                    Text(
-                        vm.mountedFolderURL == nil
-                            ? vm.tr(.mountFolderEmptyHint)
-                            : vm.tr(.emptyFolderNoFiles)
+                ContentUnavailableView {
+                    Label(
+                        vm.tr(.diskBrowser),
+                        systemImage: vm.mountedFolderURL == nil ? "folder.badge.gearshape" : "folder"
                     )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                } description: {
+                    Text(vm.mountedFolderURL == nil ? vm.tr(.mountFolderEmptyHint) : vm.tr(.emptyFolderNoFiles))
+                } actions: {
                     Button(vm.mountedFolderURL == nil ? vm.tr(.mountFolder) : vm.tr(.chooseAnotherFolder)) {
                         vm.mountProjectFolderWithPanel()
                     }
-                    .liquidGlassButton(prominent: true)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(16)
             } else {
                 List(vm.diskBrowserNodes, children: \.children) { node in
-                    Button {
-                        if !node.isDirectory {
+                    if node.isDirectory {
+                        Label(node.name, systemImage: "folder.fill")
+                            .font(.system(size: 12))
+                            .lineLimit(1)
+                    } else {
+                        Button {
                             vm.openFile(at: node.url)
-                        }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: node.isDirectory ? "folder.fill" : SyntaxLanguage.fromFileName(node.name).sfSymbolName)
-                                .foregroundStyle(node.isDirectory ? Color.accentColor : Color.secondary)
-                                .font(.system(size: 12))
-                            Text(node.name)
+                        } label: {
+                            Label(node.name, systemImage: SyntaxLanguage.fromFileName(node.name).sfSymbolName)
                                 .font(.system(size: 12))
                                 .lineLimit(1)
-                            Spacer()
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                         }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
                 .listStyle(.sidebar)
             }
@@ -372,39 +371,32 @@ public struct GravityEditMainWindow: View {
                 $0.kind.badge.localizedCaseInsensitiveContains(outlineFilterQuery)
             }
 
-        return VStack(spacing: 6) {
+        return VStack(spacing: 0) {
             HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                 TextField(vm.tr(.filterFunctionsPlaceholder), text: $outlineFilterQuery)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12))
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.small)
                 if !outlineFilterQuery.isEmpty {
                     Button {
                         outlineFilterQuery = ""
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.borderless)
+                    .controlSize(.small)
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .liquidGlassCapsule()
-            .padding(.horizontal, 10)
+
+            Divider()
 
             if filtered.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "function")
-                        .font(.title2)
-                        .foregroundStyle(.secondary)
-                    Text(vm.tr(.noFunctionsFound))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                ContentUnavailableView(
+                    vm.tr(.noFunctionsFound),
+                    systemImage: "function"
+                )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(filtered) { sym in
@@ -416,8 +408,11 @@ public struct GravityEditMainWindow: View {
                                 .font(.system(size: 10, weight: .bold, design: .monospaced))
                                 .foregroundStyle(symbolBadgeColor(sym.kind))
                                 .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(symbolBadgeColor(sym.kind).opacity(0.15), in: Capsule())
+                                .padding(.vertical, 1)
+                                .background(
+                                    symbolBadgeColor(sym.kind).opacity(0.14),
+                                    in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                )
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(sym.name)
                                     .font(.system(size: 12, weight: .medium, design: .monospaced))
@@ -432,7 +427,7 @@ public struct GravityEditMainWindow: View {
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(.tertiary)
                         }
-                        .padding(.vertical, 2)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -448,41 +443,41 @@ public struct GravityEditMainWindow: View {
                     vm.showClippingsSheet = true
                 } label: {
                     Label(vm.tr(.manageAndCreateClippings), systemImage: "slider.horizontal.3")
-                        .font(.caption.weight(.semibold))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
+                .controlSize(.small)
             }
-            ForEach(vm.allClippings) { clip in
-                Button {
-                    vm.insertClipping(clip)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack {
-                            Text(clip.name)
-                                .font(.system(size: 12, weight: .medium))
-                                .lineLimit(1)
-                            Spacer()
-                            Text(clip.triggerPrefix)
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(Color.accentColor.opacity(0.15), in: Capsule())
+            Section(vm.tr(.clippings)) {
+                ForEach(vm.allClippings) { clip in
+                    Button {
+                        vm.insertClipping(clip)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text(clip.name)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .lineLimit(1)
+                                Spacer()
+                                Text(clip.triggerPrefix)
+                                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text(clip.description)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
                         }
-                        Text(clip.description)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.vertical, 2)
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
         .listStyle(.sidebar)
     }
 
     private var sidebarDiagnosticsList: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 0) {
             if vm.focusedDiagnostics.contains(where: { $0.quickFixTarget != nil }) {
                 HStack {
                     Spacer()
@@ -490,28 +485,22 @@ public struct GravityEditMainWindow: View {
                         vm.applyAllQuickFixes()
                     } label: {
                         Label(vm.tr(.quickFixAll), systemImage: "wand.and.stars")
-                            .font(.caption.weight(.semibold))
                     }
-                    .liquidGlassButton(prominent: true)
+                    .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                Divider()
             }
 
             if vm.focusedDiagnostics.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: "checkmark.shield.fill")
-                        .font(.system(size: 28))
-                        .foregroundStyle(.green)
-                    Text(vm.tr(.cleanScript))
-                        .font(.caption.weight(.semibold))
-                    Text(vm.tr(.cleanScriptDetail))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                }
+                ContentUnavailableView(
+                    vm.tr(.cleanScript),
+                    systemImage: "checkmark.shield.fill",
+                    description: Text(vm.tr(.cleanScriptDetail))
+                )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(14)
             } else {
                 List(vm.focusedDiagnostics) { diag in
                     VStack(alignment: .leading, spacing: 4) {
@@ -536,6 +525,7 @@ public struct GravityEditMainWindow: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
 
@@ -543,19 +533,18 @@ public struct GravityEditMainWindow: View {
                             Button(fixLabel) {
                                 vm.applyQuickFix(diag)
                             }
-                            .font(.caption2.weight(.semibold))
-                            .liquidGlassButton()
+                            .buttonStyle(.bordered)
                             .controlSize(.mini)
                         }
                     }
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 2)
                 }
                 .listStyle(.sidebar)
             }
         }
     }
 
-    // MARK: - Unified macOS Toolbar (Liquid Glass Control Groups)
+    // MARK: - Native macOS Window Toolbar Controls
 
     private var toolbarFunctionNavigatorMenu: some View {
         Menu {
@@ -575,29 +564,9 @@ public struct GravityEditMainWindow: View {
                 }
             }
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "function")
-                Text("\(vm.focusedSymbols.count)")
-                    .font(.caption.monospacedDigit().weight(.semibold))
-            }
+            Label("\(vm.focusedSymbols.count)", systemImage: "function")
         }
         .help("\(vm.tr(.functionNavigator)) (\(vm.focusedSymbols.count))")
-    }
-
-    @ViewBuilder
-    private var toolbarSplitModeButtons: some View {
-        ForEach(SplitViewMode.allCases) { mode in
-            let isSelected = (vm.splitMode == mode)
-            Button {
-                vm.splitMode = mode
-                vm.refreshActiveAnalysisImmediate()
-            } label: {
-                Image(systemName: mode.sfSymbol)
-                    .fontWeight(isSelected ? .semibold : .regular)
-                    .foregroundStyle(isSelected ? Color.accentColor : Color.primary)
-            }
-            .help(mode.localizedLabel(in: vm.appLanguage))
-        }
     }
 
     @ViewBuilder
@@ -609,8 +578,11 @@ public struct GravityEditMainWindow: View {
                 vm.runActiveScript()
             }
         } label: {
-            Image(systemName: vm.isScriptRunning ? "stop.fill" : "play.fill")
-                .foregroundStyle(vm.isScriptRunning ? Color.red : Color.green)
+            Label(
+                vm.isScriptRunning ? vm.tr(.stopRunningScript) : vm.tr(.runPowerShellScript),
+                systemImage: vm.isScriptRunning ? "stop.fill" : "play.fill"
+            )
+            .foregroundStyle(vm.isScriptRunning ? Color.red : Color.green)
         }
         .help(vm.isScriptRunning ? vm.tr(.stopRunningScript) : "\(vm.tr(.runPowerShellScript)) (⌘R)")
 
@@ -618,28 +590,28 @@ public struct GravityEditMainWindow: View {
             vm.findSheetInitialTab = .document
             vm.showFindReplaceSheet = true
         } label: {
-            Image(systemName: "magnifyingglass")
+            Label(vm.tr(.findReplace), systemImage: "magnifyingglass")
         }
         .help("\(vm.tr(.findReplace)) (⌘F)")
 
         Button {
             vm.showTextFactorySheet = true
         } label: {
-            Image(systemName: "wand.and.stars")
+            Label(vm.tr(.textFactory), systemImage: "wand.and.stars")
         }
         .help("\(vm.tr(.textFactory)) (⇧⌘T)")
 
         Button {
             vm.openDiffTool()
         } label: {
-            Image(systemName: "arrow.left.arrow.right.square")
+            Label(vm.tr(.compareDiff), systemImage: "arrow.left.arrow.right.square")
         }
         .help("\(vm.tr(.compareDiff)) (⌃⌘D)")
 
         Button {
             vm.showClippingsSheet = true
         } label: {
-            Image(systemName: "text.badge.plus")
+            Label(vm.tr(.clippings), systemImage: "text.badge.plus")
         }
         .help("\(vm.tr(.clippings)) (⌃⌘C)")
 
@@ -660,62 +632,61 @@ public struct GravityEditMainWindow: View {
         Button {
             vm.showCommandPalette.toggle()
         } label: {
-            Image(systemName: "command.square")
+            Label(vm.tr(.commandPalette), systemImage: "command.square")
         }
         .help("\(vm.tr(.commandPalette)) (⇧⌘P)")
     }
 
-    // MARK: - Liquid Glass Morphing Document Tab Bar
+    // MARK: - Native macOS Document Tab Bar (Safari / Xcode / BBEdit Flush Tab Strip)
 
-    private var liquidGlassDocumentTabStrip: some View {
-        HStack(spacing: 8) {
+    private var nativeDocumentTabBar: some View {
+        HStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
-                LiquidGlassCluster(spacing: 6) {
-                    HStack(spacing: 6) {
-                        ForEach(vm.documents) { doc in
-                            documentTabPill(for: doc)
-                        }
+                HStack(spacing: 0) {
+                    ForEach(vm.documents) { doc in
+                        nativeDocumentTabItem(for: doc)
+                        Divider()
+                            .frame(height: 20)
                     }
-                    .padding(.leading, 10)
-                    .padding(.trailing, 4)
-                    .padding(.vertical, 5)
                 }
-                .fixedSize(horizontal: true, vertical: true)
             }
-            .frame(height: 38)
+
+            Divider()
+                .frame(height: 20)
 
             Button {
                 vm.showNewDocumentSheet = true
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 26, height: 26)
+                    .font(.system(size: 12, weight: .medium))
+                    .frame(width: 30, height: 30)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .liquidGlassCapsule()
-            .padding(.trailing, 10)
+            .buttonStyle(.accessoryBar)
+            .padding(.horizontal, 4)
             .help("\(vm.tr(.newDocument)) (⌘N)")
         }
-        .frame(height: 40)
+        .frame(height: 31)
         .frame(maxWidth: .infinity)
         .background(.bar)
     }
 
-    private func documentTabPill(for doc: EditorDocument) -> some View {
+    private func nativeDocumentTabItem(for doc: EditorDocument) -> some View {
         let isFocused = (doc.id == vm.focusedDocumentId)
         let isRenaming = (vm.renamingDocumentId == doc.id)
 
         return HStack(spacing: 6) {
             Image(systemName: doc.remoteLocation != nil ? "network" : (doc.isScratchpad ? "note.text" : doc.language.sfSymbolName))
-                .font(.system(size: 11, weight: isFocused ? .semibold : .regular))
+                .font(.system(size: 11))
                 .foregroundStyle(isFocused ? Color.accentColor : Color.secondary)
 
             if isRenaming {
                 HStack(spacing: 2) {
                     TextField("Filename", text: $vm.renameDraftStem)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(minWidth: 70, maxWidth: 150)
+                        .textFieldStyle(.roundedBorder)
+                        .controlSize(.small)
+                        .font(.system(size: 12))
+                        .frame(minWidth: 80, maxWidth: 160)
                         .focused($renameFieldFocused)
                         .onSubmit { vm.commitRenamingDocument() }
                         .onExitCommand { vm.cancelRenamingDocument() }
@@ -729,7 +700,8 @@ public struct GravityEditMainWindow: View {
                 }
             } else {
                 Text(doc.title)
-                    .font(.system(size: 12, weight: isFocused ? .semibold : .regular))
+                    .font(.system(size: 12, weight: isFocused ? .medium : .regular))
+                    .foregroundStyle(isFocused ? .primary : .secondary)
                     .lineLimit(1)
             }
 
@@ -744,23 +716,26 @@ public struct GravityEditMainWindow: View {
                     vm.closeDocument(id: doc.id)
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
+                        .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 14, height: 14)
+                        .frame(width: 15, height: 15)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.borderless)
                 .help("\(vm.tr(.closeActiveTab)) (⌘W)")
             }
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 5)
-        .liquidGlassCapsule(tint: isFocused ? Color.accentColor.opacity(0.22) : nil)
-        .overlay(
-            Capsule(style: .continuous)
-                .strokeBorder(isFocused ? Color.accentColor.opacity(0.48) : Color.clear, lineWidth: 1)
-        )
-        .liquidGlassMorphID(doc.id, in: tabGlassNamespace)
-        .contentShape(Capsule())
+        .padding(.horizontal, 12)
+        .frame(height: 31)
+        .background(isFocused ? Color(nsColor: .controlBackgroundColor) : Color.clear)
+        .overlay(alignment: .bottom) {
+            if isFocused {
+                Rectangle()
+                    .fill(Color.accentColor)
+                    .frame(height: 2)
+            }
+        }
+        .contentShape(Rectangle())
         .onTapGesture {
             let now = ProcessInfo.processInfo.systemUptime
             let isDoubleClick = (lastTabClickId == doc.id) && ((now - lastTabClickTime) <= NSEvent.doubleClickInterval)
@@ -790,7 +765,7 @@ public struct GravityEditMainWindow: View {
         }
     }
 
-    // MARK: - Split-Capable Code Editor Canvas (Crisp Non-Glass Content Layer per HIG)
+    // MARK: - Split-Capable Native AppKit NSTextView Code Editor Canvas
 
     @ViewBuilder
     private var editorSplitWorkspace: some View {
@@ -833,9 +808,11 @@ public struct GravityEditMainWindow: View {
         return VStack(spacing: 0) {
             if vm.splitMode != .none {
                 splitPaneHeaderBar(doc: doc, isSecondary: false, isFocused: !vm.isSecondaryPaneFocused)
+                Divider()
             }
             if canGrid || canPreview || doc.remoteLocation != nil {
                 contextualDocumentInspectorBar(doc: doc, canGrid: canGrid, isGridActive: isGridActive, canPreview: canPreview)
+                Divider()
             }
 
             if isGridActive {
@@ -932,24 +909,42 @@ public struct GravityEditMainWindow: View {
             }
             Spacer()
             if canGrid {
-                Button {
-                    vm.toggleDataGridMode()
-                } label: {
-                    Label(isGridActive ? vm.tr(.switchToCodeBtn) : vm.tr(.openDataGridBtn), systemImage: isGridActive ? "chevron.left.forwardslash.chevron.right" : "tablecells")
-                        .font(.caption.weight(.semibold))
+                if isGridActive {
+                    Button {
+                        vm.toggleDataGridMode()
+                    } label: {
+                        Label(vm.tr(.switchToCodeBtn), systemImage: "chevron.left.forwardslash.chevron.right")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                } else {
+                    Button {
+                        vm.toggleDataGridMode()
+                    } label: {
+                        Label(vm.tr(.openDataGridBtn), systemImage: "tablecells")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-                .controlSize(.small)
-                .liquidGlassButton(prominent: isGridActive)
             }
             if canPreview {
-                Button {
-                    vm.toggleLiveMarkdownPreview()
-                } label: {
-                    Label(vm.showLiveMarkdownPreview ? vm.tr(.hidePreviewBtn) : vm.tr(.livePreviewBtn), systemImage: "doc.richtext")
-                        .font(.caption.weight(.semibold))
+                if vm.showLiveMarkdownPreview {
+                    Button {
+                        vm.toggleLiveMarkdownPreview()
+                    } label: {
+                        Label(vm.tr(.hidePreviewBtn), systemImage: "doc.richtext")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                } else {
+                    Button {
+                        vm.toggleLiveMarkdownPreview()
+                    } label: {
+                        Label(vm.tr(.livePreviewBtn), systemImage: "doc.richtext")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-                .controlSize(.small)
-                .liquidGlassButton(prominent: vm.showLiveMarkdownPreview)
             }
         }
         .padding(.horizontal, 10)
@@ -960,6 +955,7 @@ public struct GravityEditMainWindow: View {
     private func secondaryEditorPane(doc: EditorDocument, openIds: Set<String>) -> some View {
         VStack(spacing: 0) {
             splitPaneHeaderBar(doc: doc, isSecondary: true, isFocused: vm.isSecondaryPaneFocused)
+            Divider()
             MacCodeEditorView(
                 document: doc,
                 openDocumentIds: openIds,
@@ -1027,9 +1023,9 @@ public struct GravityEditMainWindow: View {
         .background(.bar)
     }
 
-    // MARK: - Bottom Liquid Glass Status Bar (with Bottom-Left Version Pill & Auto-Update Badge)
+    // MARK: - Native macOS Accessory Bottom Status Bar (Xcode / BBEdit Style)
 
-    private var liquidGlassBottomStatusBar: some View {
+    private var nativeBottomStatusBar: some View {
         let doc = vm.focusedDocument
         let (ln, col) = doc?.cursorLineAndColumn() ?? (1, 1)
         let sel = doc?.selectionStats() ?? SelectionStats(hasSelection: false, charCount: 0, wordCount: 0, lineCount: 0)
@@ -1039,32 +1035,29 @@ public struct GravityEditMainWindow: View {
             return false
         }()
 
-        return HStack(spacing: 10) {
-            // Bottom-Left Version Pill (explicit user requirement + opens In-App Update Center!)
+        return HStack(spacing: 8) {
+            // Bottom-Left Version Control (opens Software Update Center)
             Button {
                 updateManager.openSoftwareUpdateCenter()
             } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: hasUpdate ? "arrow.down.circle.fill" : "sparkles")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(hasUpdate ? Color.green : Color.accentColor)
+                HStack(spacing: 4) {
+                    Image(systemName: hasUpdate ? "arrow.down.circle.fill" : "info.circle")
+                        .foregroundStyle(hasUpdate ? Color.green : Color.secondary)
                     Text("v\(MacAutoUpdateEngine.currentAppVersion)")
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
                     if hasUpdate {
                         Text(vm.tr(.updateBadge))
                             .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(.green)
                     }
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 3)
-                .liquidGlassCapsule(tint: hasUpdate ? .green : nil)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.accessoryBar)
+            .controlSize(.small)
             .help(vm.tr(.checkForUpdates))
 
-            // v1.5.0 Git Repository Branch & Quick Workbench Pill
             if let git = vm.gitStatusSummary {
+                Divider().frame(height: 12)
                 Menu {
                     Button(vm.tr(.gitCompareWithHead)) {
                         vm.compareFocusedFileWithGitHead()
@@ -1083,37 +1076,34 @@ public struct GravityEditMainWindow: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "arrow.triangle.branch")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(git.modifiedFileCount > 0 ? Color.orange : Color.green)
+                            .foregroundStyle(git.modifiedFileCount > 0 ? Color.orange : Color.secondary)
                         Text(git.branchName)
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 11, design: .monospaced))
                         if git.modifiedFileCount > 0 {
-                            Text("• \(git.modifiedFileCount)")
-                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            Text("(\(git.modifiedFileCount))")
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(.orange)
                         }
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .liquidGlassCapsule()
                 }
                 .menuStyle(.borderlessButton)
+                .controlSize(.small)
                 .fixedSize()
                 .help("\(vm.tr(.gitWorkbenchMenu)): \(git.branchName)")
             }
 
-            // Cursor Ln:Col & Go to Line Popover
+            Divider().frame(height: 12)
+
+            // Cursor Ln:Col & Native Popover
             Button {
                 goToLineInput = "\(ln)"
                 vm.showGoToLinePopover.toggle()
             } label: {
                 Text(vm.trf(.cursorLnColFormat, ln, col))
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .liquidGlassCapsule()
+                    .font(.system(size: 11, design: .monospaced))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.accessoryBar)
+            .controlSize(.small)
             .onChange(of: vm.showGoToLinePopover) { _, isShown in
                 if isShown {
                     goToLineInput = "\(ln)"
@@ -1125,6 +1115,7 @@ public struct GravityEditMainWindow: View {
                         .font(.caption.weight(.semibold))
                     TextField("1..\(doc?.lineCount ?? 1)", text: $goToLineInput)
                         .textFieldStyle(.roundedBorder)
+                        .controlSize(.small)
                         .frame(width: 80)
                         .focused($goToLineFocused)
                         .onAppear { goToLineFocused = true }
@@ -1140,7 +1131,7 @@ public struct GravityEditMainWindow: View {
                         }
                         vm.showGoToLinePopover = false
                     }
-                    .liquidGlassButton(prominent: true)
+                    .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                 }
                 .padding(10)
@@ -1159,81 +1150,65 @@ public struct GravityEditMainWindow: View {
 
             Spacer()
 
-            // Bookmarks Quick Pill
+            // Bookmarks Jump Button
             if let doc, !doc.bookmarkedLines.isEmpty {
                 Button {
                     vm.jumpToNextBookmark(forward: true)
                 } label: {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 3) {
                         Image(systemName: "bookmark.fill")
-                            .font(.system(size: 10))
                             .foregroundStyle(Color.accentColor)
                         Text("\(doc.bookmarkedLines.count)")
-                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 11, design: .monospaced))
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .liquidGlassCapsule()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.accessoryBar)
+                .controlSize(.small)
                 .help("\(vm.tr(.nextBookmark)) (F2)")
             }
 
-            // Huge-File Fast Viewport Badge
+            // Huge-File Fast Viewport Label
             if doc?.isLargeFileMode == true {
-                HStack(spacing: 4) {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.yellow)
-                    Text(vm.tr(.fastViewport))
-                        .font(.system(size: 10.5, weight: .semibold))
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .liquidGlassCapsule()
+                Label(vm.tr(.fastViewport), systemImage: "bolt.fill")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.orange)
             }
 
-            // Live Log Tail Toggle Pill
+            // Live Log Tail Toggle
             if doc?.fileURL != nil {
                 Button {
                     vm.toggleLiveTailOnFocusedDocument()
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "dot.radiowaves.left.and.right")
-                            .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(doc?.isLiveTailing == true ? Color.green : Color.secondary)
                         Text(doc?.isLiveTailing == true ? vm.tr(.liveTailActive) : vm.tr(.liveTailIdle))
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(.system(size: 11))
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .liquidGlassCapsule(tint: doc?.isLiveTailing == true ? .green.opacity(0.22) : nil)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.accessoryBar)
+                .controlSize(.small)
                 .help("\(vm.tr(.toggleLiveTailMenu)) (⌃⌘L)")
             }
 
-            // PowerShell Output Drawer Toggle Pill
+            // PowerShell Output Drawer Toggle
             Button {
-                withAnimation(.snappy(duration: 0.2)) {
+                withAnimation(.snappy(duration: 0.18)) {
                     vm.showRunnerDrawer.toggle()
                 }
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "terminal")
-                        .font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(vm.showRunnerDrawer ? Color.accentColor : Color.secondary)
                     Text(vm.tr(.outputPill))
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 11))
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .liquidGlassCapsule(tint: vm.showRunnerDrawer ? Color.accentColor.opacity(0.2) : nil)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.accessoryBar)
+            .controlSize(.small)
             .help("\(vm.tr(.showOutputDrawer)) (⌃⌘Y)")
 
-            // PSScriptAnalyzer Quick Pill
+            // PSScriptAnalyzer Status
             if doc?.language == .powershell {
                 Button {
                     vm.showDiagnosticsSheet = true
@@ -1247,16 +1222,16 @@ public struct GravityEditMainWindow: View {
                                 ? vm.tr(.linterOff)
                                 : (vm.focusedDiagnostics.isEmpty ? vm.tr(.cleanScript) : vm.trf(.issuesCountFormat, vm.focusedDiagnostics.count))
                         )
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 11))
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .liquidGlassCapsule()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.accessoryBar)
+                .controlSize(.small)
             }
 
-            // Instant 6-Language Switcher Pill (EN / DE / ES / IT / FR / GR)
+            Divider().frame(height: 12)
+
+            // Native 6-Language Switcher Menu (EN / DE / ES / IT / FR / GR)
             Menu {
                 ForEach(AppLanguage.allCases) { lang in
                     Button {
@@ -1269,22 +1244,21 @@ public struct GravityEditMainWindow: View {
                     }
                 }
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: 3) {
                     Image(systemName: "globe")
-                        .font(.system(size: 10))
                     Text(AppLanguage.fromCode(vm.appLanguage.resolvedCode).shortBadge)
-                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .liquidGlassCapsule()
             }
             .menuStyle(.borderlessButton)
+            .controlSize(.small)
             .fixedSize()
             .help(vm.tr(.interfaceLanguage))
 
-            // Syntax Language Picker (updates both syntax highlighting and filename extension)
             if let doc {
+                Divider().frame(height: 12)
+
+                // Syntax Language Menu
                 Menu {
                     ForEach(SyntaxLanguage.allCases) { lang in
                         Button {
@@ -1298,15 +1272,15 @@ public struct GravityEditMainWindow: View {
                     }
                 } label: {
                     Text(doc.language.displayName)
-                        .font(.system(size: 11, weight: .medium))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .liquidGlassCapsule()
+                        .font(.system(size: 11))
                 }
                 .menuStyle(.borderlessButton)
+                .controlSize(.small)
                 .fixedSize()
 
-                // Encoding Picker
+                Divider().frame(height: 12)
+
+                // Encoding Menu
                 Menu {
                     ForEach(DocumentEncoding.allCases) { enc in
                         Button {
@@ -1320,15 +1294,15 @@ public struct GravityEditMainWindow: View {
                     }
                 } label: {
                     Text(doc.encoding.displayName)
-                        .font(.system(size: 11, weight: .medium))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .liquidGlassCapsule()
+                        .font(.system(size: 11))
                 }
                 .menuStyle(.borderlessButton)
+                .controlSize(.small)
                 .fixedSize()
 
-                // Line Ending Picker
+                Divider().frame(height: 12)
+
+                // Line Ending Menu
                 Menu {
                     ForEach(LineEnding.allCases) { le in
                         Button {
@@ -1342,33 +1316,36 @@ public struct GravityEditMainWindow: View {
                     }
                 } label: {
                     Text(doc.lineEnding.badge)
-                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .liquidGlassCapsule()
+                        .font(.system(size: 11, design: .monospaced))
                 }
                 .menuStyle(.borderlessButton)
+                .controlSize(.small)
                 .fixedSize()
             }
 
-            // Zoom Pill
-            HStack(spacing: 4) {
+            Divider().frame(height: 12)
+
+            // Native Accessory Bar Zoom Controls
+            HStack(spacing: 2) {
                 Button { vm.zoomOut() } label: { Image(systemName: "minus") }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.accessoryBar)
+                    .controlSize(.small)
+                    .help(vm.tr(.zoomOut))
                 Button { vm.zoomReset() } label: {
                     Text("\(Int(round((vm.fontSize / 13.5) * 100)))%")
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .font(.system(size: 11, design: .monospaced))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.accessoryBar)
+                .controlSize(.small)
+                .help(vm.tr(.actualSize100))
                 Button { vm.zoomIn() } label: { Image(systemName: "plus") }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.accessoryBar)
+                    .controlSize(.small)
+                    .help(vm.tr(.zoomIn))
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .liquidGlassCapsule()
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 5)
+        .frame(height: 26)
         .background(.bar)
     }
 
@@ -1388,7 +1365,7 @@ public struct GravityEditMainWindow: View {
         }
     }
 
-    // MARK: - v1.4.0 External Disk Modification Conflict Banner & PowerShell Runner Drawer
+    // MARK: - External Disk Modification Conflict Banner & PowerShell Runner Drawer
 
     private func externalDiskConflictBanner(for doc: EditorDocument) -> some View {
         HStack(spacing: 10) {
@@ -1400,17 +1377,17 @@ public struct GravityEditMainWindow: View {
             Button(vm.tr(.reloadFromDisk)) {
                 vm.reloadFocusedDocumentFromDisk()
             }
-            .liquidGlassButton(prominent: true)
+            .buttonStyle(.borderedProminent)
             .controlSize(.small)
             Button(vm.tr(.keepMyEdits)) {
                 vm.dismissExternalModificationWarning(id: doc.id)
             }
-            .liquidGlassButton()
+            .buttonStyle(.bordered)
             .controlSize(.small)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(Color.orange.opacity(0.12))
+        .background(Color.orange.opacity(0.10))
     }
 
     private var scriptRunnerBottomDrawer: some View {
@@ -1441,58 +1418,58 @@ public struct GravityEditMainWindow: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
-                .controlSize(.mini)
+                .controlSize(.small)
                 .frame(width: 225)
 
                 if vm.isScriptRunning {
                     Button(vm.tr(.stopRunningScript)) {
                         vm.cancelRunningScript()
                     }
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .liquidGlassButton()
                 } else {
                     Button("\(vm.tr(.runNow)) (⌘R)") {
                         vm.runActiveScript()
                     }
+                    .buttonStyle(.borderedProminent)
                     .controlSize(.small)
-                    .liquidGlassButton(prominent: true)
 
                     Button("F8") {
                         vm.runSelectionOrCurrentLine()
                     }
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .liquidGlassButton()
 
                     Button("⌃↩") {
                         vm.evaluateWorksheetInline()
                     }
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
-                    .liquidGlassButton()
                 }
 
                 Button {
                     vm.clearRunnerOutput()
                 } label: {
                     Image(systemName: "trash")
-                        .font(.caption)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.accessoryBar)
+                .controlSize(.small)
                 .help(vm.tr(.clear))
 
                 Button {
                     vm.showRunnerDrawer = false
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.caption.weight(.bold))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.accessoryBar)
+                .controlSize(.small)
                 .help(vm.tr(.hideOutputDrawer))
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.vertical, 5)
             .background(.bar)
 
-            Divider().opacity(0.35)
+            Divider()
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 3) {
@@ -1563,42 +1540,15 @@ public struct GravityEditMainWindow: View {
     }
 }
 
-private struct GravityWindowToolbarModifier<
-    FuncMenu: View,
-    SplitButtons: View,
-    WorkbenchButtons: View
->: ViewModifier {
-    @ObservedObject var vm: WorkspaceViewModel
-    let functionNavigatorMenu: () -> FuncMenu
-    let splitModeButtons: () -> SplitButtons
-    let workbenchToolButtons: () -> WorkbenchButtons
+private struct OptionalNavigationDocumentModifier: ViewModifier {
+    let fileURL: URL?
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content.toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    functionNavigatorMenu()
-                }
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-                ToolbarItemGroup(placement: .primaryAction) {
-                    splitModeButtons()
-                }
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-                ToolbarItemGroup(placement: .primaryAction) {
-                    workbenchToolButtons()
-                }
-            }
+        if let fileURL {
+            content.navigationDocument(fileURL)
         } else {
-            content.toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    functionNavigatorMenu()
-                    Divider()
-                    splitModeButtons()
-                    Divider()
-                    workbenchToolButtons()
-                }
-            }
+            content
         }
     }
 }

@@ -80,11 +80,11 @@ jobs:
           APK_SHA256=$(sha256sum "$APK_FILE" | awk '{print $1}')
           echo "$APK_SHA256  $APK_FILE" > "${APK_FILE}.sha256"
           cat <<EOF > release-notes.md
-          ### GravityEdit ${TAG_NAME} — Full 6-Language Localization (EN, DE, ES, IT, FR, GR) & Workbench Release
-          - **Complete 6-Language Localization (\`EN\`, \`DE\`, \`ES\`, \`IT\`, \`FR\`, \`GR\` / \`el\`):** 100% localized UI across both **Android / Googlebook OS** (247/247 keys across \`values\`, \`values-de\`, \`values-es\`, \`values-it\`, \`values-fr\`, \`values-el\`, automatic system locale detection, and instant runtime switching) and **macOS** (317/317 keys, native \`.lproj\` bundles, menu bar & status-bar language switchers, and localized modals/workbench sheets).
-          - **Git Workbench & Live Gutter Diff Bars:** Real-time green/orange/red line-change bars in the editor gutter plus Git branch / baseline diff inspection across macOS and Android / Googlebook OS.
-          - **PowerShell \`Show-Command\` Builder, \`F1\` Quick Help & Pester Runner:** Interactive \`param(...)\` form generator (\`⇧⌘I\` / \`Ctrl+Shift+I\`), offline + AST \`F1\` Cmdlet Quick Help, and \`Describe\` / \`Context\` / \`It\` Pester unit test runner (\`⌃⇧T\` / \`Ctrl+Alt+T\`).
-          - **Structured CSV / JSON Data Grid, Live Markdown / HTML Split Preview & Remote SFTP / SSH:** Bidirectional CSV/TSV & JSON table inspector (\`⌃⇧G\` / \`Ctrl+Shift+G\`), CSP-hardened Markdown/HTML preview (\`⌃⌘P\` / \`Ctrl+Alt+P\`), and pure-JVM JSch SFTP (\`Ctrl+Shift+K\`) with **0 sensitive permissions** (Google Play Protect 100% clean).
+          ### GravityEdit ${TAG_NAME} — Native Platform UI Controls (macOS SwiftUI/AppKit & Android Material 3)
+          - **Native Android Jetpack Compose Material 3 Controls (\`com.gravityedit.app\`):** Official \`androidx.compose.material3\` \`TopAppBar\`, \`SecondaryScrollableTabRow\` + \`Tab\`, \`NavigationDrawerItem\`, \`SingleChoiceSegmentedButtonRow\` + \`SegmentedButton\`, \`ExposedDropdownMenuBox\` + \`ExposedDropdownMenu\`, \`ListItem\`, \`Switch\`, \`Checkbox\`, \`InputChip\`, \`AlertDialog\`, \`ModalBottomSheet\`, and \`SnackbarHost\`.
+          - **Native macOS SwiftUI & AppKit Controls (\`com.gravityedit.mac\`):** Native titlebar document proxy icon (\`.navigationDocument\`), segmented window toolbar & sidebar \`Picker\`s, native sidebar \`List(selection:)\`, \`ContentUnavailableView\`, flush Safari/Xcode/BBEdit-style tab bar, native \`.accessoryBar\` status bar, and native \`.formStyle(.grouped)\` \`Form\`s and \`GroupBox\`es.
+          - **Complete 6-Language Localization (\`EN\`, \`DE\`, \`ES\`, \`IT\`, \`FR\`, \`GR\` / \`el\`):** 100% localized UI across both Android / Googlebook OS and macOS with automatic system locale detection and instant runtime switching.
+          - **PowerShell Workbench, Git Gutter Diff, CSV/JSON Data Grid & Remote SFTP:** \`Show-Command\` builder, \`F1\` Quick Help, Pester unit test runner, two-way Data Grid, live Markdown/HTML preview, and pure-JVM JSch SFTP with **0 sensitive permissions** (Google Play Protect 100% clean).
 
           ### Android APK Integrity
           - **Package ID:** \`com.gravityedit.app\`
@@ -94,7 +94,7 @@ jobs:
             gh release upload "$TAG_NAME" "$APK_FILE" "${APK_FILE}.sha256" --clobber
           else
             gh release create "$TAG_NAME" "$APK_FILE" "${APK_FILE}.sha256" \
-              --title "GravityEdit ${TAG_NAME} — macOS Liquid Glass & Android / Googlebook OS Release" \
+              --title "GravityEdit ${TAG_NAME} — Native macOS & Android / Googlebook OS UI Release" \
               --notes-file release-notes.md || \
             gh release upload "$TAG_NAME" "$APK_FILE" "${APK_FILE}.sha256" --clobber
           fi

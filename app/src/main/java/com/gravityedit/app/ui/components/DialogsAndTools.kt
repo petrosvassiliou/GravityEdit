@@ -24,13 +24,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -38,26 +38,40 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -131,6 +145,57 @@ import com.gravityedit.app.ui.theme.GravityEditThemeDefaults
 import com.gravityedit.app.ui.theme.GravityThemeMode
 import com.gravityedit.app.ui.theme.JetBrainsMonoFontFamily
 import kotlin.math.roundToInt
+
+// =========================================================================
+// REUSABLE NATIVE MATERIAL 3 EXPOSED DROPDOWN MENU FIELD
+// =========================================================================
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> NativeExposedDropdownField(
+    label: String,
+    selectedText: String,
+    options: List<T>,
+    optionLabel: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = modifier
+    ) {
+        OutlinedTextField(
+            value = selectedText,
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            options.forEach { item ->
+                DropdownMenuItem(
+                    text = { Text(optionLabel(item)) },
+                    onClick = {
+                        expanded = false
+                        onSelect(item)
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
+                )
+            }
+        }
+    }
+}
 
 // =========================================================================
 // 1. PCRE FIND & REPLACE, MULTI-FILE SEARCH & REGEX PATTERN PLAYGROUND
@@ -262,7 +327,6 @@ private fun FindReplaceModalBody(
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        // Header
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -297,7 +361,6 @@ private fun FindReplaceModalBody(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Shared Find & Replace Pattern Inputs
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -322,46 +385,56 @@ private fun FindReplaceModalBody(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // PCRE Option Chips
+        // Native Material 3 FilterChips (standard 8.dp shape + leading checkmark)
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            val checkIcon: @Composable () -> Unit = {
+                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
             FilterChip(
                 selected = searchOptions.grepRegex,
                 onClick = { onUpdateOptions(searchOptions.copy(grepRegex = !searchOptions.grepRegex)) },
+                leadingIcon = if (searchOptions.grepRegex) checkIcon else null,
                 label = { Text(stringResource(R.string.opt_grep_regex)) }
             )
             FilterChip(
                 selected = searchOptions.caseSensitive,
                 onClick = { onUpdateOptions(searchOptions.copy(caseSensitive = !searchOptions.caseSensitive)) },
+                leadingIcon = if (searchOptions.caseSensitive) checkIcon else null,
                 label = { Text(stringResource(R.string.opt_case_sensitive)) }
             )
             FilterChip(
                 selected = searchOptions.matchEntireWords,
                 onClick = { onUpdateOptions(searchOptions.copy(matchEntireWords = !searchOptions.matchEntireWords)) },
+                leadingIcon = if (searchOptions.matchEntireWords) checkIcon else null,
                 label = { Text(stringResource(R.string.opt_match_words)) }
             )
             FilterChip(
                 selected = searchOptions.wrapAround,
                 onClick = { onUpdateOptions(searchOptions.copy(wrapAround = !searchOptions.wrapAround)) },
+                leadingIcon = if (searchOptions.wrapAround) checkIcon else null,
                 label = { Text(stringResource(R.string.opt_wrap_around)) }
             )
             FilterChip(
                 selected = searchOptions.searchInSelectionOnly,
                 onClick = { onUpdateOptions(searchOptions.copy(searchInSelectionOnly = !searchOptions.searchInSelectionOnly)) },
+                leadingIcon = if (searchOptions.searchInSelectionOnly) checkIcon else null,
                 label = { Text(stringResource(R.string.opt_selection_only)) }
             )
             if (searchOptions.grepRegex) {
                 FilterChip(
                     selected = searchOptions.multiLine,
                     onClick = { onUpdateOptions(searchOptions.copy(multiLine = !searchOptions.multiLine)) },
+                    leadingIcon = if (searchOptions.multiLine) checkIcon else null,
                     label = { Text(stringResource(R.string.opt_multiline)) }
                 )
                 FilterChip(
                     selected = searchOptions.dotMatchesAll,
                     onClick = { onUpdateOptions(searchOptions.copy(dotMatchesAll = !searchOptions.dotMatchesAll)) },
+                    leadingIcon = if (searchOptions.dotMatchesAll) checkIcon else null,
                     label = { Text(stringResource(R.string.opt_dot_matches_all)) }
                 )
             }
@@ -371,7 +444,6 @@ private fun FindReplaceModalBody(
 
         when (selectedTab) {
             0 -> {
-                // Single-file actions & live match list
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -467,7 +539,6 @@ private fun FindReplaceModalBody(
             }
 
             1 -> {
-                // Multi-File Search & Dry-Run Replace Preview
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -527,10 +598,7 @@ private fun FindReplaceModalBody(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(multiFileReplacePreviews, key = { it.uriString }) { preview ->
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(
@@ -581,12 +649,7 @@ private fun FindReplaceModalBody(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         items(multiFileMatches, key = { it.uriString }) { fileMatch ->
-                            Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(10.dp)) {
                                     Text(
                                         text = "${fileMatch.relativePath} (${fileMatch.totalMatches})",
@@ -598,7 +661,7 @@ private fun FindReplaceModalBody(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .clip(MaterialTheme.shapes.small)
                                                 .clickable { onOpenMultiFileMatch(fileMatch.uriString, m.lineNumber) }
                                                 .padding(horizontal = 4.dp, vertical = 3.dp),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -626,7 +689,6 @@ private fun FindReplaceModalBody(
             }
 
             2 -> {
-                // Live Pattern Playground
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -637,7 +699,7 @@ private fun FindReplaceModalBody(
                     if (!playgroundEvaluation.isValidRegex) {
                         Surface(
                             color = MaterialTheme.colorScheme.errorContainer,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = MaterialTheme.shapes.small,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
@@ -669,12 +731,7 @@ private fun FindReplaceModalBody(
                         text = "${stringResource(R.string.replace_label)} Preview:",
                         style = MaterialTheme.typography.titleSmall
                     )
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        shape = RoundedCornerShape(8.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = playgroundEvaluation.replacementPreview,
                             fontFamily = JetBrainsMonoFontFamily,
@@ -684,12 +741,7 @@ private fun FindReplaceModalBody(
                     }
 
                     playgroundEvaluation.matches.forEachIndexed { idx, match ->
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
+                        OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(8.dp)) {
                                 Text(
                                     text = "Match #${idx + 1} [${match.range.first}..${match.range.last}]: \"${match.matchedText}\"",
@@ -787,7 +839,7 @@ fun TextFactoryModal(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun TextFactoryModalBody(
     steps: List<TextFactoryStep>,
@@ -828,24 +880,30 @@ private fun TextFactoryModalBody(
             }
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        // Scope Selector Chips + Presets Menu
+        // Native Material 3 SingleChoiceSegmentedButtonRow for Scope + Presets DropdownMenu
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            TextFactoryScopeMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = scope == mode,
-                    onClick = { onSelectScope?.invoke(mode) },
-                    label = { Text(mode.label, fontSize = 11.5.sp) }
-                )
+            val scopes = TextFactoryScopeMode.entries
+            SingleChoiceSegmentedButtonRow {
+                scopes.forEachIndexed { idx, mode ->
+                    SegmentedButton(
+                        selected = scope == mode,
+                        onClick = { onSelectScope?.invoke(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = scopes.size)
+                    ) {
+                        Text(mode.label, fontSize = 11.5.sp, maxLines = 1)
+                    }
+                }
             }
+
             Box {
                 OutlinedButton(onClick = { presetsMenuExpanded = true }) {
-                    Text(stringResource(R.string.tf_presets_count, presets.size), fontSize = 12.sp)
+                    Text(stringResource(R.string.tf_presets_count, presets.size))
                 }
                 DropdownMenu(
                     expanded = presetsMenuExpanded,
@@ -873,7 +931,7 @@ private fun TextFactoryModalBody(
         }
 
         if (showSavePresetRow) {
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -990,7 +1048,7 @@ private fun TextFactoryModalBody(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun TextFactoryStepCard(
     index: Int,
@@ -1001,16 +1059,7 @@ private fun TextFactoryStepCard(
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (step.enabled) {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            } else {
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-            }
-        ),
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1043,20 +1092,19 @@ private fun TextFactoryStepCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Per-operation configuration controls
             when (step.operationType) {
                 TextOperationType.ZAP_GREMLINS -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NativeExposedDropdownField(
+                            label = stringResource(step.operationType.titleRes),
+                            selectedText = step.zapAction.label,
+                            options = ZapGremlinsAction.entries,
+                            optionLabel = { it.label },
+                            onSelect = { onUpdateStep(step.copy(zapAction = it)) }
+                        )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ZapGremlinsAction.entries.forEach { act ->
-                                FilterChip(
-                                    selected = step.zapAction == act,
-                                    onClick = { onUpdateStep(step.copy(zapAction = act)) },
-                                    label = { Text(act.label) }
-                                )
-                            }
                             FilterChip(
                                 selected = step.zapControlChars,
                                 onClick = { onUpdateStep(step.copy(zapControlChars = !step.zapControlChars)) },
@@ -1079,48 +1127,48 @@ private fun TextFactoryStepCard(
                                 onValueChange = { onUpdateStep(step.copy(zapReplacementChar = it.take(4))) },
                                 label = { Text(stringResource(R.string.tf_replacement_char)) },
                                 singleLine = true,
-                                modifier = Modifier.width(200.dp)
+                                modifier = Modifier.width(220.dp)
                             )
                         }
                     }
                 }
 
                 TextOperationType.PROCESS_DUPLICATE_LINES -> {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DuplicateLineMode.entries.forEach { mode ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NativeExposedDropdownField(
+                            label = stringResource(step.operationType.titleRes),
+                            selectedText = step.duplicateMode.label,
+                            options = DuplicateLineMode.entries,
+                            optionLabel = { it.label },
+                            onSelect = { onUpdateStep(step.copy(duplicateMode = it)) }
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
-                                selected = step.duplicateMode == mode,
-                                onClick = { onUpdateStep(step.copy(duplicateMode = mode)) },
-                                label = { Text(mode.label) }
+                                selected = step.duplicateCaseSensitive,
+                                onClick = { onUpdateStep(step.copy(duplicateCaseSensitive = !step.duplicateCaseSensitive)) },
+                                label = { Text(stringResource(R.string.opt_case_sensitive)) }
+                            )
+                            FilterChip(
+                                selected = step.duplicateIgnoreLeadingWhitespace,
+                                onClick = {
+                                    onUpdateStep(step.copy(duplicateIgnoreLeadingWhitespace = !step.duplicateIgnoreLeadingWhitespace))
+                                },
+                                label = { Text(stringResource(R.string.tf_ignore_leading_ws)) }
                             )
                         }
-                        FilterChip(
-                            selected = step.duplicateCaseSensitive,
-                            onClick = { onUpdateStep(step.copy(duplicateCaseSensitive = !step.duplicateCaseSensitive)) },
-                            label = { Text(stringResource(R.string.opt_case_sensitive)) }
-                        )
-                        FilterChip(
-                            selected = step.duplicateIgnoreLeadingWhitespace,
-                            onClick = {
-                                onUpdateStep(
-                                    step.copy(duplicateIgnoreLeadingWhitespace = !step.duplicateIgnoreLeadingWhitespace)
-                                )
-                            },
-                            label = { Text(stringResource(R.string.tf_ignore_leading_ws)) }
-                        )
                     }
                 }
 
                 TextOperationType.SORT_LINES -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NativeExposedDropdownField(
+                            label = stringResource(step.operationType.titleRes),
+                            selectedText = step.sortDirection.label,
+                            options = SortDirection.entries,
+                            optionLabel = { it.label },
+                            onSelect = { onUpdateStep(step.copy(sortDirection = it)) }
+                        )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SortDirection.entries.forEach { dir ->
-                                FilterChip(
-                                    selected = step.sortDirection == dir,
-                                    onClick = { onUpdateStep(step.copy(sortDirection = dir)) },
-                                    label = { Text(dir.label) }
-                                )
-                            }
                             FilterChip(
                                 selected = step.sortCaseSensitive,
                                 onClick = { onUpdateStep(step.copy(sortCaseSensitive = !step.sortCaseSensitive)) },
@@ -1143,14 +1191,22 @@ private fun TextFactoryStepCard(
                 }
 
                 TextOperationType.PREFIX_SUFFIX_LINES -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            PrefixSuffixAction.entries.forEach { act ->
-                                FilterChip(
-                                    selected = step.prefixSuffixAction == act,
-                                    onClick = { onUpdateStep(step.copy(prefixSuffixAction = act)) },
-                                    label = { Text(act.label) }
-                                )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val actions = PrefixSuffixAction.entries
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SingleChoiceSegmentedButtonRow {
+                                actions.forEachIndexed { idx, act ->
+                                    SegmentedButton(
+                                        selected = step.prefixSuffixAction == act,
+                                        onClick = { onUpdateStep(step.copy(prefixSuffixAction = act)) },
+                                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = actions.size)
+                                    ) {
+                                        Text(act.label, fontSize = 11.5.sp)
+                                    }
+                                }
                             }
                             FilterChip(
                                 selected = step.skipBlankLines,
@@ -1178,15 +1234,13 @@ private fun TextFactoryStepCard(
                 }
 
                 TextOperationType.CHANGE_CASE -> {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CaseTransformMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = step.caseMode == mode,
-                                onClick = { onUpdateStep(step.copy(caseMode = mode)) },
-                                label = { Text(mode.label) }
-                            )
-                        }
-                    }
+                    NativeExposedDropdownField(
+                        label = stringResource(step.operationType.titleRes),
+                        selectedText = step.caseMode.label,
+                        options = CaseTransformMode.entries,
+                        optionLabel = { it.label },
+                        onSelect = { onUpdateStep(step.copy(caseMode = it)) }
+                    )
                 }
 
                 TextOperationType.STRIP_TRAILING_WHITESPACE -> {
@@ -1200,47 +1254,71 @@ private fun TextFactoryStepCard(
                 }
 
                 TextOperationType.ENTAB_DETAB -> {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TabConversionMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = step.tabConversionMode == mode,
-                                onClick = { onUpdateStep(step.copy(tabConversionMode = mode)) },
-                                label = { Text(mode.label) }
-                            )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val modes = TabConversionMode.entries
+                        SingleChoiceSegmentedButtonRow {
+                            modes.forEachIndexed { idx, mode ->
+                                SegmentedButton(
+                                    selected = step.tabConversionMode == mode,
+                                    onClick = { onUpdateStep(step.copy(tabConversionMode = mode)) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size)
+                                ) {
+                                    Text(mode.label, fontSize = 11.5.sp)
+                                }
+                            }
                         }
-                        listOf(2, 4, 8).forEach { w ->
-                            FilterChip(
-                                selected = step.tabWidth == w,
-                                onClick = { onUpdateStep(step.copy(tabWidth = w)) },
-                                label = { Text("$w spaces") }
-                            )
+                        val widths = listOf(2, 4, 8)
+                        SingleChoiceSegmentedButtonRow {
+                            widths.forEachIndexed { idx, w ->
+                                SegmentedButton(
+                                    selected = step.tabWidth == w,
+                                    onClick = { onUpdateStep(step.copy(tabWidth = w)) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = widths.size)
+                                ) {
+                                    Text("$w")
+                                }
+                            }
                         }
                     }
                 }
 
                 TextOperationType.HARD_WRAP_UNWRAP -> {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        WrapTransformMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = step.wrapMode == mode,
-                                onClick = { onUpdateStep(step.copy(wrapMode = mode)) },
-                                label = { Text(mode.label) }
-                            )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val modes = WrapTransformMode.entries
+                        SingleChoiceSegmentedButtonRow {
+                            modes.forEachIndexed { idx, mode ->
+                                SegmentedButton(
+                                    selected = step.wrapMode == mode,
+                                    onClick = { onUpdateStep(step.copy(wrapMode = mode)) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size)
+                                ) {
+                                    Text(mode.label, fontSize = 11.5.sp)
+                                }
+                            }
                         }
                         if (step.wrapMode == WrapTransformMode.HARD_WRAP) {
-                            listOf(72, 80, 100, 120).forEach { col ->
-                                FilterChip(
-                                    selected = step.wrapColumnWidth == col,
-                                    onClick = { onUpdateStep(step.copy(wrapColumnWidth = col)) },
-                                    label = { Text("Col $col") }
-                                )
+                            val cols = listOf(72, 80, 100, 120)
+                            SingleChoiceSegmentedButtonRow {
+                                cols.forEachIndexed { idx, col ->
+                                    SegmentedButton(
+                                        selected = step.wrapColumnWidth == col,
+                                        onClick = { onUpdateStep(step.copy(wrapColumnWidth = col)) },
+                                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = cols.size)
+                                    ) {
+                                        Text("$col")
+                                    }
+                                }
                             }
                         } else {
                             FilterChip(
                                 selected = step.wrapPreserveParagraphs,
-                                onClick = {
-                                    onUpdateStep(step.copy(wrapPreserveParagraphs = !step.wrapPreserveParagraphs))
-                                },
+                                onClick = { onUpdateStep(step.copy(wrapPreserveParagraphs = !step.wrapPreserveParagraphs)) },
                                 label = { Text(stringResource(R.string.tf_preserve_paragraphs)) }
                             )
                         }
@@ -1248,22 +1326,16 @@ private fun TextFactoryStepCard(
                 }
 
                 TextOperationType.ADD_REMOVE_LINE_NUMBERS -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LineNumberAction.entries.forEach { act ->
-                                FilterChip(
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val actions = LineNumberAction.entries
+                        SingleChoiceSegmentedButtonRow {
+                            actions.forEachIndexed { idx, act ->
+                                SegmentedButton(
                                     selected = step.lineNumberAction == act,
                                     onClick = { onUpdateStep(step.copy(lineNumberAction = act)) },
-                                    label = { Text(act.label) }
-                                )
-                            }
-                            if (step.lineNumberAction == LineNumberAction.ADD_NUMBERS) {
-                                listOf(0 to "0", 2 to "00", 3 to "000", 4 to "0000").forEach { (pad, lbl) ->
-                                    FilterChip(
-                                        selected = step.lineNumberZeroPadWidth == pad,
-                                        onClick = { onUpdateStep(step.copy(lineNumberZeroPadWidth = pad)) },
-                                        label = { Text(lbl) }
-                                    )
+                                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = actions.size)
+                                ) {
+                                    Text(act.label, fontSize = 11.5.sp)
                                 }
                             }
                         }
@@ -1302,13 +1374,16 @@ private fun TextFactoryStepCard(
                 }
 
                 TextOperationType.EDUCATE_STRAIGHTEN_QUOTES -> {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        QuoteTransformMode.entries.forEach { mode ->
-                            FilterChip(
+                    val modes = QuoteTransformMode.entries
+                    SingleChoiceSegmentedButtonRow {
+                        modes.forEachIndexed { idx, mode ->
+                            SegmentedButton(
                                 selected = step.quoteMode == mode,
                                 onClick = { onUpdateStep(step.copy(quoteMode = mode)) },
-                                label = { Text(mode.label) }
-                            )
+                                shape = SegmentedButtonDefaults.itemShape(index = idx, count = modes.size)
+                            ) {
+                                Text(mode.label, fontSize = 11.5.sp)
+                            }
                         }
                     }
                 }
@@ -1318,16 +1393,12 @@ private fun TextFactoryStepCard(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = step.canonizeCaseSensitive,
-                                onClick = {
-                                    onUpdateStep(step.copy(canonizeCaseSensitive = !step.canonizeCaseSensitive))
-                                },
+                                onClick = { onUpdateStep(step.copy(canonizeCaseSensitive = !step.canonizeCaseSensitive)) },
                                 label = { Text(stringResource(R.string.opt_case_sensitive)) }
                             )
                             FilterChip(
                                 selected = step.canonizeWholeWords,
-                                onClick = {
-                                    onUpdateStep(step.copy(canonizeWholeWords = !step.canonizeWholeWords))
-                                },
+                                onClick = { onUpdateStep(step.copy(canonizeWholeWords = !step.canonizeWholeWords)) },
                                 label = { Text(stringResource(R.string.opt_match_words)) }
                             )
                         }
@@ -1344,15 +1415,15 @@ private fun TextFactoryStepCard(
                 }
 
                 TextOperationType.PROCESS_LINES_CONTAINING -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NativeExposedDropdownField(
+                            label = stringResource(step.operationType.titleRes),
+                            selectedText = step.matchingLinesAction.label,
+                            options = MatchingLinesAction.entries,
+                            optionLabel = { it.label },
+                            onSelect = { onUpdateStep(step.copy(matchingLinesAction = it)) }
+                        )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            MatchingLinesAction.entries.forEach { act ->
-                                FilterChip(
-                                    selected = step.matchingLinesAction == act,
-                                    onClick = { onUpdateStep(step.copy(matchingLinesAction = act)) },
-                                    label = { Text(act.label) }
-                                )
-                            }
                             FilterChip(
                                 selected = step.matchingUseRegex,
                                 onClick = { onUpdateStep(step.copy(matchingUseRegex = !step.matchingUseRegex)) },
@@ -1360,9 +1431,7 @@ private fun TextFactoryStepCard(
                             )
                             FilterChip(
                                 selected = step.matchingCaseSensitive,
-                                onClick = {
-                                    onUpdateStep(step.copy(matchingCaseSensitive = !step.matchingCaseSensitive))
-                                },
+                                onClick = { onUpdateStep(step.copy(matchingCaseSensitive = !step.matchingCaseSensitive)) },
                                 label = { Text(stringResource(R.string.opt_case_sensitive)) }
                             )
                         }
@@ -1377,32 +1446,40 @@ private fun TextFactoryStepCard(
                 }
 
                 TextOperationType.CONVERT_LINE_ENDINGS -> {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LineEnding.entries.forEach { le ->
-                            FilterChip(
+                    val endings = LineEnding.entries
+                    SingleChoiceSegmentedButtonRow {
+                        endings.forEachIndexed { idx, le ->
+                            SegmentedButton(
                                 selected = step.targetLineEnding == le,
                                 onClick = { onUpdateStep(step.copy(targetLineEnding = le)) },
-                                label = { Text(le.displayName) }
-                            )
+                                shape = SegmentedButtonDefaults.itemShape(index = idx, count = endings.size)
+                            ) {
+                                Text(le.displayName, fontSize = 11.5.sp)
+                            }
                         }
                     }
                 }
 
                 TextOperationType.FORMAT_PRETTIFY -> {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FormatTarget.entries.forEach { target ->
-                            FilterChip(
-                                selected = step.formatTarget == target,
-                                onClick = { onUpdateStep(step.copy(formatTarget = target)) },
-                                label = { Text(target.label) }
-                            )
-                        }
-                        listOf(2, 4, 8).forEach { sp ->
-                            FilterChip(
-                                selected = step.formatIndentSpaces == sp,
-                                onClick = { onUpdateStep(step.copy(formatIndentSpaces = sp)) },
-                                label = { Text("$sp spaces") }
-                            )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NativeExposedDropdownField(
+                            label = stringResource(step.operationType.titleRes),
+                            selectedText = step.formatTarget.label,
+                            options = FormatTarget.entries,
+                            optionLabel = { it.label },
+                            onSelect = { onUpdateStep(step.copy(formatTarget = it)) }
+                        )
+                        val indents = listOf(2, 4, 8)
+                        SingleChoiceSegmentedButtonRow {
+                            indents.forEachIndexed { idx, sp ->
+                                SegmentedButton(
+                                    selected = step.formatIndentSpaces == sp,
+                                    onClick = { onUpdateStep(step.copy(formatIndentSpaces = sp)) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = idx, count = indents.size)
+                                ) {
+                                    Text("$sp spaces", fontSize = 11.5.sp)
+                                }
+                            }
                         }
                     }
                 }
@@ -1483,8 +1560,6 @@ private fun SideBySideDiffBody(
     onDismiss: () -> Unit
 ) {
     val palette = GravityEditThemeDefaults.syntaxPalette
-    var leftDropdownExpanded by remember { mutableStateOf(false) }
-    var rightDropdownExpanded by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -1525,69 +1600,33 @@ private fun SideBySideDiffBody(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Left & Right Document Pickers + Swap Button
+        // Native Material 3 ExposedDropdownMenuBox Left & Right Document Pickers + Swap IconButton
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(modifier = Modifier.weight(1f)) {
-                OutlinedButton(
-                    onClick = { leftDropdownExpanded = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "${stringResource(R.string.diff_left_doc)}: ${diffResult?.leftTitle ?: ""}",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                DropdownMenu(
-                    expanded = leftDropdownExpanded,
-                    onDismissRequest = { leftDropdownExpanded = false }
-                ) {
-                    documents.forEach { doc ->
-                        DropdownMenuItem(
-                            text = { Text(doc.title) },
-                            onClick = {
-                                leftDropdownExpanded = false
-                                onSelectLeftDoc(doc.id)
-                            }
-                        )
-                    }
-                }
+            NativeExposedDropdownField(
+                label = stringResource(R.string.diff_left_doc),
+                selectedText = diffResult?.leftTitle ?: "",
+                options = documents,
+                optionLabel = { it.title },
+                onSelect = { onSelectLeftDoc(it.id) },
+                modifier = Modifier.weight(1f)
+            )
+
+            FilledTonalIconButton(onClick = onSwapDocs) {
+                Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null)
             }
 
-            OutlinedButton(onClick = onSwapDocs) {
-                Text("⇄")
-            }
-
-            Box(modifier = Modifier.weight(1f)) {
-                OutlinedButton(
-                    onClick = { rightDropdownExpanded = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = "${stringResource(R.string.diff_right_doc)}: ${diffResult?.rightTitle ?: ""}",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                DropdownMenu(
-                    expanded = rightDropdownExpanded,
-                    onDismissRequest = { rightDropdownExpanded = false }
-                ) {
-                    documents.forEach { doc ->
-                        DropdownMenuItem(
-                            text = { Text(doc.title) },
-                            onClick = {
-                                rightDropdownExpanded = false
-                                onSelectRightDoc(doc.id)
-                            }
-                        )
-                    }
-                }
-            }
+            NativeExposedDropdownField(
+                label = stringResource(R.string.diff_right_doc),
+                selectedText = diffResult?.rightTitle ?: "",
+                options = documents,
+                optionLabel = { it.title },
+                onSelect = { onSelectRightDoc(it.id) },
+                modifier = Modifier.weight(1f)
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -1597,7 +1636,7 @@ private fun SideBySideDiffBody(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
             ) {
                 items(diffResult.rows, key = { it.rowIndex }) { row ->
                     DiffComparisonRowItem(
@@ -1638,7 +1677,6 @@ private fun DiffComparisonRowItem(
             .border(0.25.dp, palette.pageGuideColor.copy(alpha = 0.4f)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left Side
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -1668,7 +1706,6 @@ private fun DiffComparisonRowItem(
             }
         }
 
-        // Center Directional Merge Actions (← / →)
         Row(
             modifier = Modifier
                 .width(56.dp)
@@ -1702,7 +1739,6 @@ private fun DiffComparisonRowItem(
             }
         }
 
-        // Right Side
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -1815,10 +1851,7 @@ fun ClippingsModal(
             Spacer(modifier = Modifier.height(8.dp))
 
             if (showCreateForm) {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1876,6 +1909,7 @@ fun ClippingsModal(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 label = { Text(stringResource(R.string.clippings_search_hint)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -1890,10 +1924,7 @@ fun ClippingsModal(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(filtered, key = { it.id }) { clipping ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(12.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1938,7 +1969,7 @@ fun ClippingsModal(
                             Spacer(modifier = Modifier.height(6.dp))
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                shape = RoundedCornerShape(6.dp),
+                                shape = MaterialTheme.shapes.extraSmall,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
@@ -1988,7 +2019,7 @@ fun ClippingsModal(
 }
 
 // =========================================================================
-// 5. GO TO LINE DIALOG (Ctrl+G)
+// 5. GO TO LINE NATIVE MATERIAL 3 ALERTDIALOG (Ctrl+G)
 // =========================================================================
 
 @Composable
@@ -2002,8 +2033,6 @@ fun GoToLineDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = GravityEditThemeDefaults.dialogShape,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = { Text(stringResource(R.string.go_to_line_title)) },
         text = {
             OutlinedTextField(
@@ -2011,7 +2040,6 @@ fun GoToLineDialog(
                 onValueChange = { inputText = it.filter { ch -> ch.isDigit() } },
                 label = { Text(stringResource(R.string.go_to_line_hint, maxLineCount)) },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number,
                     imeAction = ImeAction.Done
@@ -2030,8 +2058,7 @@ fun GoToLineDialog(
                 onClick = {
                     val parsed = inputText.toIntOrNull() ?: currentLine
                     onGoToLine(parsed)
-                },
-                shape = GravityEditThemeDefaults.pillShape
+                }
             ) {
                 Text(stringResource(R.string.action_go))
             }
@@ -2045,10 +2072,10 @@ fun GoToLineDialog(
 }
 
 // =========================================================================
-// 6. SETTINGS, MATERIAL 3 EXPRESSIVE THEMES & 6-LANGUAGE LOCALIZATION MODAL
+// 6. SETTINGS MODAL (NATIVE SEGMENTED BUTTONS, EXPOSED DROPDOWN & LISTITEMS)
 // =========================================================================
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsModal(
     themeMode: GravityThemeMode,
@@ -2077,12 +2104,37 @@ fun SettingsModal(
     isCompactMobile: Boolean = false
 ) {
     val content: @Composable () -> Unit = {
+        val themeItems = listOf(
+            GravityThemeMode.DYNAMIC to stringResource(R.string.theme_dynamic),
+            GravityThemeMode.LIGHT to stringResource(R.string.theme_light),
+            GravityThemeMode.DARK to stringResource(R.string.theme_dark),
+            GravityThemeMode.AMOLED to stringResource(R.string.theme_amoled)
+        )
+
+        val localeItems = listOf(
+            "system" to stringResource(R.string.lang_system),
+            "en" to stringResource(R.string.lang_en),
+            "de" to stringResource(R.string.lang_de),
+            "es" to stringResource(R.string.lang_es),
+            "it" to stringResource(R.string.lang_it),
+            "fr" to stringResource(R.string.lang_fr),
+            "el" to stringResource(R.string.lang_el)
+        )
+        val activeLocalePair = localeItems.firstOrNull { (tag, _) ->
+            if (tag == "system") {
+                appLocaleTag.equals("system", ignoreCase = true) || appLocaleTag.isBlank()
+            } else {
+                appLocaleTag.startsWith(tag, ignoreCase = true) ||
+                    (tag == "el" && appLocaleTag.startsWith("gr", ignoreCase = true))
+            }
+        } ?: localeItems.first()
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(20.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2098,81 +2150,40 @@ fun SettingsModal(
                 }
             }
 
-            // 1. Material 3 Expressive Color Schemes (Dynamic, Light, Dark, AMOLED Pitch Black)
+            // 1. Native SingleChoiceSegmentedButtonRow for Color Scheme
             Text(
                 text = stringResource(R.string.settings_theme_section),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                val themeItems = listOf(
-                    GravityThemeMode.DYNAMIC to R.string.theme_dynamic,
-                    GravityThemeMode.LIGHT to R.string.theme_light,
-                    GravityThemeMode.DARK to R.string.theme_dark,
-                    GravityThemeMode.AMOLED to R.string.theme_amoled
-                )
-                themeItems.forEach { (mode, labelRes) ->
-                    FilterChip(
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                themeItems.forEachIndexed { idx, (mode, label) ->
+                    SegmentedButton(
                         selected = themeMode == mode,
                         onClick = { onSelectTheme(mode) },
-                        shape = GravityEditThemeDefaults.pillShape,
-                        leadingIcon = if (themeMode == mode) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null,
-                        label = { Text(stringResource(labelRes)) }
-                    )
-                }
-            }
-
-            HorizontalDivider()
-
-            // 2. Runtime 6-Language Localization Switcher
-            Text(
-                text = stringResource(R.string.settings_language_section),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                val locales = listOf(
-                    "system" to R.string.lang_system,
-                    "en" to R.string.lang_en,
-                    "de" to R.string.lang_de,
-                    "es" to R.string.lang_es,
-                    "it" to R.string.lang_it,
-                    "fr" to R.string.lang_fr,
-                    "el" to R.string.lang_el
-                )
-                locales.forEach { (tag, labelRes) ->
-                    val isSelected = if (tag == "system") {
-                        appLocaleTag.equals("system", ignoreCase = true) || appLocaleTag.isBlank()
-                    } else {
-                        appLocaleTag.startsWith(tag, ignoreCase = true) ||
-                            (tag == "el" && appLocaleTag.startsWith("gr", ignoreCase = true))
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = themeItems.size)
+                    ) {
+                        Text(label, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onSelectLanguage(tag) },
-                        shape = GravityEditThemeDefaults.pillShape,
-                        leadingIcon = if (isSelected) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null,
-                        label = { Text(stringResource(labelRes)) }
-                    )
                 }
             }
 
+            // 2. Native ExposedDropdownMenuBox for 6-Language Localization
+            NativeExposedDropdownField(
+                label = stringResource(R.string.settings_language_section),
+                selectedText = activeLocalePair.second,
+                options = localeItems,
+                optionLabel = { it.second },
+                onSelect = { onSelectLanguage(it.first) },
+                modifier = Modifier.fillMaxWidth()
+            )
+
             HorizontalDivider()
 
-            // 3. Editor Typography & Canvas Behavior
+            // 3. Editor Typography & Behavior
             Text(
                 text = stringResource(R.string.settings_editor_section),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
 
@@ -2196,13 +2207,17 @@ fun SettingsModal(
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f)
                 )
-                listOf(2, 4, 8).forEach { w ->
-                    FilterChip(
-                        selected = tabWidth == w,
-                        onClick = { onTabWidthChange(w) },
-                        shape = GravityEditThemeDefaults.pillShape,
-                        label = { Text("$w") }
-                    )
+                val tabWidths = listOf(2, 4, 8)
+                SingleChoiceSegmentedButtonRow {
+                    tabWidths.forEachIndexed { idx, w ->
+                        SegmentedButton(
+                            selected = tabWidth == w,
+                            onClick = { onTabWidthChange(w) },
+                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = tabWidths.size)
+                        ) {
+                            Text("$w")
+                        }
+                    }
                 }
             }
 
@@ -2234,10 +2249,10 @@ fun SettingsModal(
 
             HorizontalDivider()
 
-            // 4. App Updates (Google Play Protect & Play Store Policy Compliant)
+            // 4. App Updates
             Text(
                 text = stringResource(R.string.settings_updates_section, installedVersionName),
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
             SettingSwitchRow(
@@ -2253,8 +2268,7 @@ fun SettingsModal(
                     onClick = {
                         onDismiss()
                         onOpenUpdateModal()
-                    },
-                    shape = GravityEditThemeDefaults.pillShape
+                    }
                 ) {
                     Text(stringResource(R.string.settings_open_update_center))
                 }
@@ -2298,14 +2312,11 @@ private fun SettingSwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(text = label, style = MaterialTheme.typography.bodyMedium)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
+    ListItem(
+        headlineContent = { Text(text = label, style = MaterialTheme.typography.bodyMedium) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = onCheckedChange) },
+        modifier = Modifier.clickable { onCheckedChange(!checked) }
+    )
 }
 
 // =========================================================================
@@ -2378,39 +2389,23 @@ fun PowerShellDiagnosticsModal(
                 }
             }
 
-            // Severity Filter Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                FilterChip(
-                    selected = selectedSeverityFilter == null,
-                    onClick = { selectedSeverityFilter = null },
-                    label = { Text(stringResource(R.string.diag_filter_all, diagnostics.size)) }
-                )
-                FilterChip(
-                    selected = selectedSeverityFilter == DiagnosticSeverity.ERROR,
-                    onClick = {
-                        selectedSeverityFilter = if (selectedSeverityFilter == DiagnosticSeverity.ERROR) null else DiagnosticSeverity.ERROR
-                    },
-                    label = { Text(stringResource(R.string.diag_filter_errors, errorCount)) }
-                )
-                FilterChip(
-                    selected = selectedSeverityFilter == DiagnosticSeverity.WARNING,
-                    onClick = {
-                        selectedSeverityFilter = if (selectedSeverityFilter == DiagnosticSeverity.WARNING) null else DiagnosticSeverity.WARNING
-                    },
-                    label = { Text(stringResource(R.string.diag_filter_warnings, warnCount)) }
-                )
-                FilterChip(
-                    selected = selectedSeverityFilter == DiagnosticSeverity.INFO,
-                    onClick = {
-                        selectedSeverityFilter = if (selectedSeverityFilter == DiagnosticSeverity.INFO) null else DiagnosticSeverity.INFO
-                    },
-                    label = { Text(stringResource(R.string.diag_filter_info, infoCount)) }
-                )
+            // Native SingleChoiceSegmentedButtonRow for Severity Filter
+            val filterOptions = listOf(
+                null to stringResource(R.string.diag_filter_all, diagnostics.size),
+                DiagnosticSeverity.ERROR to stringResource(R.string.diag_filter_errors, errorCount),
+                DiagnosticSeverity.WARNING to stringResource(R.string.diag_filter_warnings, warnCount),
+                DiagnosticSeverity.INFO to stringResource(R.string.diag_filter_info, infoCount)
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                filterOptions.forEachIndexed { idx, (sev, label) ->
+                    SegmentedButton(
+                        selected = selectedSeverityFilter == sev,
+                        onClick = { selectedSeverityFilter = sev },
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = filterOptions.size)
+                    ) {
+                        Text(label, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
             }
 
             HorizontalDivider()
@@ -2433,7 +2428,7 @@ fun PowerShellDiagnosticsModal(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 200.dp, max = 440.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(filteredDiagnostics, key = { it.id }) { diag ->
                         val badgeColor = when (diag.severity) {
@@ -2441,75 +2436,46 @@ fun PowerShellDiagnosticsModal(
                             DiagnosticSeverity.WARNING -> palette.operatorToken
                             DiagnosticSeverity.INFO -> palette.cmdlet
                         }
-                        Card(
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ),
+                        OutlinedCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(CardDefaults.shape)
                                 .clickable {
                                     onJumpToLine(diag.lineNumber)
                                     onDismiss()
                                 }
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(4.dp),
-                                    color = badgeColor.copy(alpha = 0.18f),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, badgeColor.copy(alpha = 0.6f))
-                                ) {
+                            ListItem(
+                                leadingContent = {
                                     Text(
                                         text = diag.severity.badge,
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = badgeColor,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        color = badgeColor
                                     )
-                                }
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            text = diag.ruleId,
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        Text(
-                                            text = "Ln ${diag.lineNumber}, Col ${diag.column}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                },
+                                headlineContent = {
                                     Text(
-                                        text = diag.message,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        text = "${diag.ruleId} • Ln ${diag.lineNumber}, Col ${diag.column}",
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
-                                }
-
-                                if (diag.quickFixLabel != null) {
-                                    OutlinedButton(
-                                        onClick = { onApplyQuickFix(diag) },
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(diag.quickFixLabel, fontSize = 11.sp)
+                                },
+                                supportingContent = {
+                                    Text(diag.message, style = MaterialTheme.typography.bodySmall)
+                                },
+                                trailingContent = diag.quickFixLabel?.let { fixLbl ->
+                                    {
+                                        OutlinedButton(
+                                            onClick = { onApplyQuickFix(diag) },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(fixLbl, fontSize = 11.sp)
+                                        }
                                     }
                                 }
-                            }
+                            )
                         }
                     }
                 }
@@ -2518,10 +2484,9 @@ fun PowerShellDiagnosticsModal(
     }
 
     if (isCompactMobile) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = onDismiss,
-            sheetState = sheetState,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = GravityEditThemeDefaults.sheetShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
@@ -2547,7 +2512,7 @@ fun PowerShellDiagnosticsModal(
 }
 
 // =========================================================================
-// 8. KEYBOARD-DRIVEN COMMAND PALETTE (CTRL+SHIFT+P / CTRL+P)
+// 8. KEYBOARD-DRIVEN COMMAND PALETTE (NATIVE OUTLINEDTEXTFIELD + LISTITEM)
 // =========================================================================
 
 private data class CommandPaletteEntry(
@@ -2580,7 +2545,6 @@ fun CommandPaletteModal(
     val allEntries = remember(documents, astSymbols, clippings) {
         val list = ArrayList<CommandPaletteEntry>()
 
-        // 1. Open Documents
         documents.forEach { doc ->
             list.add(
                 CommandPaletteEntry(
@@ -2597,7 +2561,6 @@ fun CommandPaletteModal(
             )
         }
 
-        // 2. AST Symbols in Active Document
         astSymbols.forEach { sym ->
             list.add(
                 CommandPaletteEntry(
@@ -2614,7 +2577,6 @@ fun CommandPaletteModal(
             )
         }
 
-        // 3. All 14 BBEdit Text Factory Quick Transforms
         TextOperationType.entries.forEach { opType ->
             list.add(
                 CommandPaletteEntry(
@@ -2629,7 +2591,6 @@ fun CommandPaletteModal(
             )
         }
 
-        // 4. Workspace Modals & Tools (Complete Coverage)
         list.add(
             CommandPaletteEntry(
                 id = "tool_newdoc",
@@ -2734,7 +2695,7 @@ fun CommandPaletteModal(
             CommandPaletteEntry(
                 id = "tool_settings",
                 categoryBadge = "PREFS",
-                title = "Open Preferences & Material 3 Expressive Appearance",
+                title = "Open Preferences & Material 3 Appearance",
                 subtitle = "Configure themes, 6 UI languages, font size, tab width, soft wrap, and guides",
                 action = {
                     onDismiss()
@@ -2747,7 +2708,7 @@ fun CommandPaletteModal(
                 id = "tool_update",
                 categoryBadge = "UPDATE",
                 title = "App: Check for Updates (Google Play Protect Verified)",
-                subtitle = "Check GitHub Releases / Google Play channel with SHA-256 verification & System PackageInstaller",
+                subtitle = "Check GitHub Releases / Google Play channel with SHA-256 verification",
                 action = {
                     onDismiss()
                     onOpenToolModal("update")
@@ -2755,7 +2716,6 @@ fun CommandPaletteModal(
             )
         )
 
-        // 5. PowerShell Clippings
         clippings.forEach { clip ->
             list.add(
                 CommandPaletteEntry(
@@ -2771,14 +2731,13 @@ fun CommandPaletteModal(
             )
         }
 
-        // 6. Theme & Runtime 6-Language Localization
         GravityThemeMode.entries.forEach { mode ->
             list.add(
                 CommandPaletteEntry(
                     id = "theme_${mode.name}",
                     categoryBadge = "THEME",
                     title = "Switch Editor Theme: ${mode.name}",
-                    subtitle = "Material 3 Expressive Color Scheme",
+                    subtitle = "Material 3 Color Scheme",
                     action = {
                         onSelectTheme(mode)
                         onDismiss()
@@ -2850,16 +2809,12 @@ fun CommandPaletteModal(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = {
-                    Text(stringResource(R.string.palette_search_hint))
-                },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                placeholder = { Text(stringResource(R.string.palette_search_hint)) },
                 singleLine = true,
-                shape = GravityEditThemeDefaults.pillShape,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(
-                    onDone = {
-                        filteredEntries.firstOrNull()?.action?.invoke()
-                    }
+                    onDone = { filteredEntries.firstOrNull()?.action?.invoke() }
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -2867,76 +2822,54 @@ fun CommandPaletteModal(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 220.dp, max = 420.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .heightIn(min = 220.dp, max = 420.dp)
             ) {
                 items(filteredEntries, key = { it.id }) { item ->
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { item.action() }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Surface(
-                                shape = GravityEditThemeDefaults.pillShape,
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
+                    ListItem(
+                        overlineContent = {
+                            Text(
+                                text = item.categoryBadge,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        headlineContent = {
+                            Text(
+                                text = item.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        supportingContent = {
+                            Text(
+                                text = item.subtitle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        trailingContent = item.shortcutHint?.let { hint ->
+                            {
                                 Text(
-                                    text = item.categoryBadge,
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                            }
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.title,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = item.subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            if (item.shortcutHint != null) {
-                                Text(
-                                    text = item.shortcutHint,
+                                    text = hint,
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        }
-                    }
+                        },
+                        modifier = Modifier.clickable { item.action() }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 }
             }
         }
     }
 
     if (isCompactMobile) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = onDismiss,
-            sheetState = sheetState,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = GravityEditThemeDefaults.sheetShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
@@ -2962,7 +2895,7 @@ fun CommandPaletteModal(
 }
 
 // =========================================================================
-// 9. NEW DOCUMENT & FILE TYPE / EXTENSION SELECTOR DIALOG (+ / CTRL+N)
+// 9. NEW DOCUMENT DIALOG (NATIVE EXPOSED DROPDOWNS + SEGMENTED BUTTONS)
 // =========================================================================
 
 private data class FileTypePreset(
@@ -2989,7 +2922,7 @@ private val NEW_DOCUMENT_FILE_TYPE_PRESETS: List<FileTypePreset> = listOf(
     FileTypePreset("css", "CSS (.css)", "css", SyntaxLanguage.HTML_CSS, "CSS")
 )
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewDocumentDialog(
     isCompactMobile: Boolean,
@@ -3032,7 +2965,6 @@ fun NewDocumentDialog(
             text = updatedText,
             selection = TextRange(0, base.length)
         )
-        runCatching { nameFocusRequester.requestFocus() }
     }
 
     fun submitCreate() {
@@ -3058,7 +2990,7 @@ fun NewDocumentDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(18.dp),
+                .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -3083,7 +3015,6 @@ fun NewDocumentDialog(
                 }
             }
 
-            // 1. File Name Input (auto-selects name on focus/click and syncs extension & syntax language)
             OutlinedTextField(
                 value = fileNameField,
                 onValueChange = { updated ->
@@ -3112,106 +3043,61 @@ fun NewDocumentDialog(
                     }
             )
 
-            // 2. File Type & Extension Selector Grid
-            Text(
-                text = stringResource(R.string.status_language),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary
+            // Native Material 3 ExposedDropdownMenuBox for File Type & Extension
+            NativeExposedDropdownField(
+                label = stringResource(R.string.status_language),
+                selectedText = selectedPreset.label,
+                options = NEW_DOCUMENT_FILE_TYPE_PRESETS,
+                optionLabel = { it.label },
+                onSelect = { selectPreset(it) },
+                modifier = Modifier.fillMaxWidth()
             )
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                NEW_DOCUMENT_FILE_TYPE_PRESETS.forEach { preset ->
-                    val isSelected = selectedPreset.id == preset.id
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { selectPreset(preset) },
-                        leadingIcon = if (isSelected) {
-                            { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(15.dp)) }
-                        } else null,
-                        label = { Text(preset.label, fontSize = 12.sp) }
-                    )
-                }
-            }
+            // Native Material 3 ExposedDropdownMenuBox for Encoding
+            NativeExposedDropdownField(
+                label = stringResource(R.string.status_encoding),
+                selectedText = selectedEncoding.displayName,
+                options = DocumentEncoding.entries,
+                optionLabel = { it.displayName },
+                onSelect = { selectedEncoding = it },
+                modifier = Modifier.fillMaxWidth()
+            )
 
-            HorizontalDivider()
-
-            // 3. Encoding & Line Ending Selection
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = stringResource(R.string.status_encoding),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+            // Native Material 3 SingleChoiceSegmentedButtonRow for Line Ending
+            Text(
+                text = stringResource(R.string.status_line_ending),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            val endings = LineEnding.entries
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                endings.forEachIndexed { idx, le ->
+                    SegmentedButton(
+                        selected = selectedLineEnding == le,
+                        onClick = { selectedLineEnding = le },
+                        shape = SegmentedButtonDefaults.itemShape(index = idx, count = endings.size)
                     ) {
-                        DocumentEncoding.entries.forEach { enc ->
-                            FilterChip(
-                                selected = selectedEncoding == enc,
-                                onClick = { selectedEncoding = enc },
-                                label = { Text(enc.displayName, fontSize = 11.sp) }
-                            )
-                        }
-                    }
-                }
-
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = stringResource(R.string.status_line_ending),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        LineEnding.entries.forEach { le ->
-                            FilterChip(
-                                selected = selectedLineEnding == le,
-                                onClick = { selectedLineEnding = le },
-                                label = { Text(le.badge, fontSize = 11.sp) }
-                            )
-                        }
+                        Text(le.badge)
                     }
                 }
             }
 
-            // 4. Optional Starter Boilerplate Switch
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable { useStarterTemplate = !useStarterTemplate }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.new_doc_starter_template, selectedPreset.extension),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
+            // Native Material 3 ListItem + Switch for Starter Template
+            ListItem(
+                headlineContent = {
+                    Text(stringResource(R.string.new_doc_starter_template, selectedPreset.extension))
+                },
+                supportingContent = {
+                    Text(stringResource(R.string.new_doc_starter_subtitle, selectedPreset.language.displayName))
+                },
+                trailingContent = {
+                    Switch(
+                        checked = useStarterTemplate,
+                        onCheckedChange = { useStarterTemplate = it }
                     )
-                    Text(
-                        text = stringResource(R.string.new_doc_starter_subtitle, selectedPreset.language.displayName),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = useStarterTemplate,
-                    onCheckedChange = { useStarterTemplate = it }
-                )
-            }
+                },
+                modifier = Modifier.clickable { useStarterTemplate = !useStarterTemplate }
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -3232,10 +3118,9 @@ fun NewDocumentDialog(
     }
 
     if (isCompactMobile) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = onDismiss,
-            sheetState = sheetState,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = GravityEditThemeDefaults.sheetShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
@@ -3251,7 +3136,7 @@ fun NewDocumentDialog(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 tonalElevation = 6.dp,
                 modifier = Modifier
-                    .width(680.dp)
+                    .width(560.dp)
                     .padding(16.dp)
             ) {
                 content()
@@ -3314,14 +3199,7 @@ fun AppUpdateModal(
                 }
             }
 
-            // 1. Distribution Channel & Play Protect Security Card
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -3336,19 +3214,13 @@ fun AppUpdateModal(
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
-                        Surface(
-                            shape = GravityEditThemeDefaults.pillShape,
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Text(
-                                text = "PLAY PROTECT VERIFIED",
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
+                        Text(
+                            text = "PLAY PROTECT VERIFIED",
+                            fontFamily = JetBrainsMonoFontFamily,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                     Text(
                         text = distributionChannel.displayName,
@@ -3363,14 +3235,7 @@ fun AppUpdateModal(
                 }
             }
 
-            // 2. Installed vs. Latest Version Status Card
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -3462,16 +3327,13 @@ fun AppUpdateModal(
                 }
             }
 
-            // 3. Release Notes Preview (if available)
             if (latestRelease != null && latestRelease.releaseNotes.isNotBlank()) {
                 Text(
                     text = "Release Notes (${latestRelease.releaseTitle})",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary
                 )
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                OutlinedCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 60.dp, max = 140.dp)
@@ -3489,7 +3351,6 @@ fun AppUpdateModal(
 
             HorizontalDivider()
 
-            // 4. Auto-Update Preferences
             SettingSwitchRow(
                 label = stringResource(R.string.settings_auto_check_updates),
                 checked = autoCheckOnStartup,
@@ -3501,7 +3362,6 @@ fun AppUpdateModal(
                 onCheckedChange = onIncludePreReleasesChange
             )
 
-            // 5. Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -3514,7 +3374,6 @@ fun AppUpdateModal(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = onCheckNow,
-                        shape = GravityEditThemeDefaults.pillShape,
                         enabled = updateStatus != AppUpdateCheckStatus.CHECKING &&
                             updateStatus != AppUpdateCheckStatus.DOWNLOADING
                     ) {
@@ -3523,7 +3382,6 @@ fun AppUpdateModal(
 
                     Button(
                         onClick = onDownloadAndInstall,
-                        shape = GravityEditThemeDefaults.pillShape,
                         enabled = updateStatus != AppUpdateCheckStatus.DOWNLOADING
                     ) {
                         Text(
@@ -3545,10 +3403,9 @@ fun AppUpdateModal(
     }
 
     if (isCompactMobile) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = onDismiss,
-            sheetState = sheetState,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             shape = GravityEditThemeDefaults.sheetShape,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
@@ -3564,7 +3421,7 @@ fun AppUpdateModal(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 tonalElevation = 6.dp,
                 modifier = Modifier
-                    .width(680.dp)
+                    .width(640.dp)
                     .padding(16.dp)
             ) {
                 content()
@@ -3574,10 +3431,10 @@ fun AppUpdateModal(
 }
 
 // =========================================================================
-// 9. BBEDIT COLUMN / RECTANGULAR BLOCK EDIT MODAL
+// 11. BBEDIT COLUMN / RECTANGULAR BLOCK EDIT MODAL
 // =========================================================================
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ColumnBlockEditModal(
     isCompactMobile: Boolean,
@@ -3668,15 +3525,15 @@ fun ColumnBlockEditModal(
                 )
             }
 
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                ColumnEditAction.entries.forEach { act ->
-                    FilterChip(
-                        selected = selectedAction == act,
-                        onClick = { selectedAction = act },
-                        label = { Text(act.label, fontSize = 11.5.sp) }
-                    )
-                }
-            }
+            // Native Material 3 ExposedDropdownMenuBox for Column Block Action
+            NativeExposedDropdownField(
+                label = stringResource(R.string.col_edit_title),
+                selectedText = selectedAction.label,
+                options = ColumnEditAction.entries,
+                optionLabel = { it.label },
+                onSelect = { selectedAction = it },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             if (selectedAction == ColumnEditAction.INSERT_AT_COLUMN || selectedAction == ColumnEditAction.REPLACE_BLOCK) {
                 OutlinedTextField(
@@ -3720,9 +3577,7 @@ fun ColumnBlockEditModal(
             }
 
             Text(stringResource(R.string.col_slice_preview), style = MaterialTheme.typography.labelMedium)
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                shape = RoundedCornerShape(10.dp),
+            OutlinedCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp, max = 110.dp)
@@ -3786,4 +3641,3 @@ fun ColumnBlockEditModal(
         }
     }
 }
-

@@ -1,3 +1,4 @@
+import AppKit
 import GravityEditCore
 import SwiftUI
 
@@ -60,7 +61,7 @@ public struct SettingsSceneView: View {
                     Button(vm.tr(.copySymlinkCommand)) {
                         vm.copyGravityCLIInstallCommand()
                     }
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
                 }
             }
@@ -75,9 +76,7 @@ public struct SettingsSceneView: View {
 
     private var editorTab: some View {
         Form {
-            HStack {
-                Text(vm.trf(.fontSizeFormat, vm.fontSize))
-                Spacer()
+            LabeledContent(vm.trf(.fontSizeFormat, vm.fontSize)) {
                 Slider(value: $vm.fontSize, in: 9...32, step: 0.5)
                     .frame(width: 200)
             }
@@ -87,6 +86,7 @@ public struct SettingsSceneView: View {
                 Text(vm.tr(.spaces4Standard)).tag(4)
                 Text(vm.tr(.spaces8)).tag(8)
             }
+            .pickerStyle(.segmented)
 
             Toggle(vm.tr(.softWrap), isOn: $vm.softWrap)
             Toggle(vm.tr(.lineNumbers), isOn: $vm.showLineNumbers)
@@ -129,7 +129,7 @@ public struct SettingsSceneView: View {
                         NSApplication.shared.windows.first(where: { $0.canBecomeMain })?.makeKeyAndOrderFront(nil)
                         updateManager.openSoftwareUpdateCenter()
                     }
-                    .liquidGlassButton(prominent: true)
+                    .buttonStyle(.borderedProminent)
                 }
             }
         }

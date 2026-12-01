@@ -598,7 +598,7 @@ public struct MacCodeEditorView: View {
                 onFocusGained: onFocusGained
             )
 
-            // Floating Liquid Glass Inline PowerShell Auto-Completion Card (Overlay Layer per HIG)
+            // Native macOS Inline PowerShell Auto-Completion Popover Panel
             if !completions.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
@@ -613,7 +613,10 @@ public struct MacCodeEditorView: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
 
+                    Divider()
+
                     ForEach(Array(completions.enumerated()), id: \.element.id) { idx, item in
+                        let isSelected = (idx == selectedCompletionIndex)
                         Button {
                             selectedCompletionIndex = idx
                             completionAcceptNonce = UUID()
@@ -621,22 +624,27 @@ public struct MacCodeEditorView: View {
                             HStack(spacing: 8) {
                                 Text(item.kind.badge)
                                     .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(isSelected ? .white : Color.accentColor)
                                     .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
-                                    .background(Color.accentColor.opacity(0.18), in: Capsule())
+                                    .padding(.vertical, 1)
+                                    .background(
+                                        (isSelected ? Color.white.opacity(0.22) : Color.accentColor.opacity(0.15)),
+                                        in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                    )
                                 Text(item.label)
                                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(isSelected ? .white : .primary)
                                 Spacer(minLength: 12)
                                 Text(item.detail)
                                     .font(.caption2)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(isSelected ? .white.opacity(0.85) : .secondary)
                                     .lineLimit(1)
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background(
-                                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                    .fill(idx == selectedCompletionIndex ? Color.accentColor.opacity(0.22) : Color.clear)
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(isSelected ? Color.accentColor : Color.clear)
                             )
                             .contentShape(Rectangle())
                         }
@@ -645,8 +653,12 @@ public struct MacCodeEditorView: View {
                 }
                 .frame(maxWidth: 480)
                 .padding(6)
-                .liquidGlassCard(cornerRadius: 12)
-                .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
+                )
+                .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
                 .padding(.leading, 68)
                 .padding(.bottom, 14)
             }

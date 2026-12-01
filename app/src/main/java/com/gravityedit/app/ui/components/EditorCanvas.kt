@@ -991,9 +991,8 @@ private val POWERSHELL_AUX_SYMBOLS: List<String> = listOf(
 )
 
 /**
- * Sticky Material 3 Expressive PowerShell Auxiliary Symbol Row for Android Mobile Mode:
- * Provides one-tap insertion for PowerShell-critical tokens with spring-morphing key pills
- * plus a connected tonal action cluster for Undo, Redo, Indent, and Unindent.
+ * Native Material 3 PowerShell Auxiliary Symbol Row for Android Mobile Mode:
+ * Uses standard Material 3 IconButtons and SuggestionChips with native ripple feedback.
  */
 @Composable
 fun PowerShellAuxiliarySymbolRow(
@@ -1009,8 +1008,7 @@ fun PowerShellAuxiliarySymbolRow(
 ) {
     val auxRowDescription = stringResource(R.string.aux_row_description)
     Surface(
-        tonalElevation = 4.dp,
-        shadowElevation = 4.dp,
+        tonalElevation = 2.dp,
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
             .fillMaxWidth()
@@ -1022,152 +1020,82 @@ fun PowerShellAuxiliarySymbolRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp)
-                    .padding(horizontal = 6.dp),
+                    .height(44.dp)
+                    .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Connected Expressive Action Cluster: Undo, Redo, Indent, Unindent
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    border = androidx.compose.foundation.BorderStroke(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
+                IconButton(
+                    onClick = onUndo,
+                    enabled = canUndo,
+                    modifier = Modifier.size(36.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 1.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = onUndo,
-                            enabled = canUndo,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Undo,
-                                contentDescription = stringResource(R.string.action_undo),
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = onRedo,
-                            enabled = canRedo,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Redo,
-                                contentDescription = stringResource(R.string.action_redo),
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = onIndent,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.FormatIndentIncrease,
-                                contentDescription = stringResource(R.string.action_indent),
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = onUnindent,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.FormatIndentDecrease,
-                                contentDescription = stringResource(R.string.action_unindent),
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Undo,
+                        contentDescription = stringResource(R.string.action_undo),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onRedo,
+                    enabled = canRedo,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Redo,
+                        contentDescription = stringResource(R.string.action_redo),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onIndent,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.FormatIndentIncrease,
+                        contentDescription = stringResource(R.string.action_indent),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onUnindent,
+                    modifier = Modifier.size(36.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.FormatIndentDecrease,
+                        contentDescription = stringResource(R.string.action_unindent),
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
 
-                Spacer(modifier = Modifier.width(6.dp))
+                androidx.compose.material3.VerticalDivider(
+                    modifier = Modifier
+                        .height(22.dp)
+                        .padding(horizontal = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
 
-                // Scrollable Expressive PowerShell Symbol Key Pills with Spring Morphing
                 LazyRow(
                     modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     items(POWERSHELL_AUX_SYMBOLS, key = { it }) { symbol ->
-                        ExpressiveAuxSymbolKey(
-                            symbol = symbol,
-                            onClick = { onInsertToken(symbol) }
+                        androidx.compose.material3.SuggestionChip(
+                            onClick = { onInsertToken(symbol) },
+                            label = {
+                                Text(
+                                    text = symbol,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp
+                                )
+                            },
+                            modifier = Modifier.height(32.dp)
                         )
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ExpressiveAuxSymbolKey(
-    symbol: String,
-    onClick: () -> Unit
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val isHovered by interactionSource.collectIsHoveredAsState()
-    val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 10.dp else 17.dp,
-        animationSpec = GravityExpressiveMotion.spatialFast(),
-        label = "auxSymbolCorner"
-    )
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = GravityExpressiveMotion.spatialFast(),
-        label = "auxSymbolScale"
-    )
-    val keyShape = RoundedCornerShape(cornerRadius)
-
-    Surface(
-        shape = keyShape,
-        color = when {
-            isPressed -> MaterialTheme.colorScheme.primaryContainer
-            isHovered -> MaterialTheme.colorScheme.surfaceContainerHighest
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = when {
-                isPressed -> MaterialTheme.colorScheme.primary
-                isHovered -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                else -> MaterialTheme.colorScheme.outlineVariant
-            }
-        ),
-        modifier = Modifier
-            .height(34.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(keyShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-    ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = symbol,
-                fontFamily = JetBrainsMonoFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                color = if (isPressed) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
-                } else {
-                    MaterialTheme.colorScheme.primary
-                }
-            )
         }
     }
 }

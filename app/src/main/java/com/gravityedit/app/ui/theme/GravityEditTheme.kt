@@ -457,17 +457,6 @@ object GravityEditThemeDefaults {
     val sheetShape: Shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-private val GravityExpressiveRippleConfiguration = RippleConfiguration(
-    rippleAlpha = RippleAlpha(
-        pressedAlpha = 0.10f,
-        focusedAlpha = 0.08f,
-        draggedAlpha = 0.12f,
-        hoveredAlpha = 0.05f
-    )
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GravityEditTheme(
     themeMode: GravityThemeMode = GravityThemeMode.DARK,
@@ -530,13 +519,9 @@ fun GravityEditTheme(
     CompositionLocalProvider(LocalEditorSyntaxPalette provides syntaxPalette) {
         MaterialTheme(
             colorScheme = colorScheme,
-            shapes = GravityExpressiveShapes,
-            typography = GravityTypography
-        ) {
-            CompositionLocalProvider(
-                LocalRippleConfiguration provides GravityExpressiveRippleConfiguration,
-                content = content
-            )
-        }
+            shapes = Shapes(),
+            typography = GravityTypography,
+            content = content
+        )
     }
 }

@@ -832,6 +832,33 @@ final class GravityEditCoreTests: XCTestCase {
             }
         }
     }
+
+    func testNativeMacOSControlsHygiene() throws {
+        let testFileURL = URL(fileURLWithPath: #filePath)
+        let macosRoot = testFileURL
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let macUiDir = macosRoot.appendingPathComponent("Sources/GravityEditMac")
+        guard FileManager.default.fileExists(atPath: macUiDir.path) else { return }
+
+        let enumerator = FileManager.default.enumerator(at: macUiDir, includingPropertiesForKeys: nil)
+        let forbiddenCustomModifiers = [".liquidGlassButton", ".liquidGlassCapsule", ".liquidGlassCard", "LiquidGlassCluster"]
+        var checkedFiles = 0
+
+        while let fileURL = enumerator?.nextObject() as? URL {
+            guard fileURL.pathExtension == "swift" else { continue }
+            checkedFiles += 1
+            let content = try String(contentsOf: fileURL, encoding: .utf8)
+            for forbidden in forbiddenCustomModifiers {
+                XCTAssertFalse(
+                    content.contains(forbidden),
+                    "\(fileURL.lastPathComponent) must use native macOS SwiftUI/AppKit controls instead of \(forbidden)"
+                )
+            }
+        }
+        XCTAssertGreaterThanOrEqual(checkedFiles, 6)
+    }
 }
 
 

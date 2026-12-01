@@ -1,10 +1,10 @@
 cask "gravityedit" do
-  version "1.5.1"
+  version "1.6.0"
   sha256 :no_check
 
   url "https://github.com/petrosvassiliou/GravityEdit/releases/download/v#{version}/GravityEdit-macOS-v#{version}.dmg"
   name "GravityEdit"
-  desc "PowerShell-first BBEdit workbench built natively with SwiftUI Liquid Glass & AppKit"
+  desc "PowerShell-first BBEdit workbench built natively with SwiftUI & AppKit"
   homepage "https://github.com/petrosvassiliou/GravityEdit"
 
   livecheck do

@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,8 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -45,11 +42,22 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -63,12 +71,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.gravityedit.app.R
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +86,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.gravityedit.app.R
 import com.gravityedit.app.domain.engine.PowerShellToolingEngine
 import com.gravityedit.app.domain.engine.RemoteSFTPEngine
 import com.gravityedit.app.domain.engine.StructuredDataGridEngine
@@ -89,13 +96,14 @@ import com.gravityedit.app.domain.model.ParameterFormSpec
 import com.gravityedit.app.domain.model.PesterSuiteResult
 import com.gravityedit.app.domain.model.SftpConnectionProfile
 import com.gravityedit.app.domain.model.SftpRemoteEntry
+import com.gravityedit.app.ui.theme.GravityEditThemeDefaults
 import com.gravityedit.app.ui.theme.JetBrainsMonoFontFamily
 
 // =========================================================================
 // 1. POWERSHELL SHOW-COMMAND PARAMETER FORM MODAL (Ctrl+Shift+I)
 // =========================================================================
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ParameterFormModal(
     specs: List<ParameterFormSpec>,
@@ -104,6 +112,7 @@ fun ParameterFormModal(
 ) {
     val clipboard = LocalClipboardManager.current
     var selectedSpecIdx by remember { mutableIntStateOf(0) }
+    var specDropdownExpanded by remember { mutableStateOf(false) }
     var valuesMap by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var switchesMap by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
 
@@ -136,7 +145,7 @@ fun ParameterFormModal(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = GravityEditThemeDefaults.dialogShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
@@ -183,25 +192,42 @@ fun ParameterFormModal(
                     }
                 } else {
                     if (specs.size > 1) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(bottom = 10.dp)
+                        ExposedDropdownMenuBox(
+                            expanded = specDropdownExpanded,
+                            onExpandedChange = { specDropdownExpanded = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
                         ) {
-                            specs.forEachIndexed { idx, item ->
-                                FilterChip(
-                                    selected = idx == selectedSpecIdx,
-                                    onClick = { selectedSpecIdx = idx },
-                                    label = { Text(item.commandName, fontSize = 12.sp) }
-                                )
+                            OutlinedTextField(
+                                value = activeSpec.commandName,
+                                onValueChange = {},
+                                readOnly = true,
+                                singleLine = true,
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = specDropdownExpanded) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            )
+                            ExposedDropdownMenu(
+                                expanded = specDropdownExpanded,
+                                onDismissRequest = { specDropdownExpanded = false }
+                            ) {
+                                specs.forEachIndexed { idx, item ->
+                                    DropdownMenuItem(
+                                        text = { Text(item.commandName) },
+                                        onClick = {
+                                            selectedSpecIdx = idx
+                                            specDropdownExpanded = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
 
                     if (!activeSpec.synopsis.isNullOrBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        OutlinedCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 10.dp)
@@ -218,7 +244,7 @@ fun ParameterFormModal(
                         modifier = Modifier
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (activeSpec.parameters.isEmpty()) {
                             Text(
@@ -228,87 +254,88 @@ fun ParameterFormModal(
                             )
                         } else {
                             activeSpec.parameters.forEach { param ->
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text(
-                                                text = "-${param.name}",
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 13.sp
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "[${param.typeName}]",
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            if (param.isMandatory) {
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Text(
-                                                    text = stringResource(R.string.v150_mandatory),
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.tertiary
+                                val titleText = buildString {
+                                    append("-${param.name} [${param.typeName}]")
+                                    if (param.isMandatory) append(" • ${stringResource(R.string.v150_mandatory)}")
+                                }
+                                when {
+                                    param.isSwitch -> {
+                                        ListItem(
+                                            headlineContent = {
+                                                Text(titleText, fontFamily = JetBrainsMonoFontFamily, fontSize = 13.sp)
+                                            },
+                                            supportingContent = param.helpMessage?.takeIf { it.isNotBlank() }?.let { help ->
+                                                { Text(help, style = MaterialTheme.typography.bodySmall) }
+                                            },
+                                            trailingContent = {
+                                                Switch(
+                                                    checked = switchesMap[param.name] == true,
+                                                    onCheckedChange = { checked ->
+                                                        switchesMap = switchesMap + (param.name to checked)
+                                                    }
                                                 )
                                             }
-                                        }
-                                        if (!param.helpMessage.isNullOrBlank()) {
-                                            Text(
-                                                text = param.helpMessage,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(top = 2.dp)
+                                        )
+                                    }
+                                    param.validateSetOptions.isNotEmpty() -> {
+                                        var paramExpanded by remember(param.name) { mutableStateOf(false) }
+                                        val selectedVal = valuesMap[param.name].orEmpty()
+                                        ExposedDropdownMenuBox(
+                                            expanded = paramExpanded,
+                                            onExpandedChange = { paramExpanded = it },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            OutlinedTextField(
+                                                value = selectedVal,
+                                                onValueChange = {},
+                                                readOnly = true,
+                                                label = { Text(titleText) },
+                                                supportingText = param.helpMessage?.takeIf { it.isNotBlank() }?.let { help ->
+                                                    { Text(help) }
+                                                },
+                                                singleLine = true,
+                                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = paramExpanded) },
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                                             )
-                                        }
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        when {
-                                            param.isSwitch -> {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    Switch(
-                                                        checked = switchesMap[param.name] == true,
-                                                        onCheckedChange = { checked ->
-                                                            switchesMap = switchesMap + (param.name to checked)
+                                            ExposedDropdownMenu(
+                                                expanded = paramExpanded,
+                                                onDismissRequest = { paramExpanded = false }
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("—") },
+                                                    onClick = {
+                                                        valuesMap = valuesMap + (param.name to "")
+                                                        paramExpanded = false
+                                                    }
+                                                )
+                                                param.validateSetOptions.forEach { opt ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(opt) },
+                                                        onClick = {
+                                                            valuesMap = valuesMap + (param.name to opt)
+                                                            paramExpanded = false
                                                         }
                                                     )
-                                                    Spacer(modifier = Modifier.width(8.dp))
-                                                    Text(stringResource(R.string.v150_include_switch, param.name), style = MaterialTheme.typography.bodySmall)
                                                 }
-                                            }
-                                            param.validateSetOptions.isNotEmpty() -> {
-                                                FlowRow(
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    param.validateSetOptions.forEach { opt ->
-                                                        val isSel = valuesMap[param.name] == opt
-                                                        FilterChip(
-                                                            selected = isSel,
-                                                            onClick = {
-                                                                valuesMap = valuesMap + (param.name to if (isSel) "" else opt)
-                                                            },
-                                                            label = { Text(opt, fontSize = 11.5.sp) }
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                            else -> {
-                                                OutlinedTextField(
-                                                    value = valuesMap[param.name].orEmpty(),
-                                                    onValueChange = { v -> valuesMap = valuesMap + (param.name to v) },
-                                                    placeholder = {
-                                                        Text(param.defaultValue?.let { "Default: $it" } ?: "Enter ${param.typeName}…")
-                                                    },
-                                                    singleLine = true,
-                                                    modifier = Modifier.fillMaxWidth()
-                                                )
                                             }
                                         }
+                                    }
+                                    else -> {
+                                        OutlinedTextField(
+                                            value = valuesMap[param.name].orEmpty(),
+                                            onValueChange = { v -> valuesMap = valuesMap + (param.name to v) },
+                                            label = { Text(titleText) },
+                                            placeholder = {
+                                                Text(param.defaultValue?.let { "Default: $it" } ?: "Enter ${param.typeName}…")
+                                            },
+                                            supportingText = param.helpMessage?.takeIf { it.isNotBlank() }?.let { help ->
+                                                { Text(help) }
+                                            },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
                                     }
                                 }
                             }
@@ -316,11 +343,7 @@ fun ParameterFormModal(
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             text = generatedCommand,
                             fontFamily = JetBrainsMonoFontFamily,
@@ -338,8 +361,8 @@ fun ParameterFormModal(
                         OutlinedButton(
                             onClick = { clipboard.setText(AnnotatedString(generatedCommand)) }
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.action_copy))
                         }
                         Spacer(modifier = Modifier.weight(1f))
@@ -382,7 +405,7 @@ fun QuickHelpModal(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = GravityEditThemeDefaults.dialogShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
@@ -419,8 +442,8 @@ fun QuickHelpModal(
 
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(bottom = 10.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(bottom = 8.dp)
                 ) {
                     catalog.take(7).forEach { topic ->
                         AssistChip(
@@ -428,7 +451,7 @@ fun QuickHelpModal(
                                 queryInput = topic.name
                                 onSearchQuery(topic.name)
                             },
-                            label = { Text(topic.name, fontSize = 11.sp) }
+                            label = { Text(topic.name, fontSize = 11.5.sp) }
                         )
                     }
                 }
@@ -450,16 +473,11 @@ fun QuickHelpModal(
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Text(
-                                text = activeTopic.sourceBadge,
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
+                        Text(
+                            text = activeTopic.sourceBadge,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
 
                     Text(
@@ -476,11 +494,7 @@ fun QuickHelpModal(
                     if (activeTopic.syntax.isNotEmpty()) {
                         Text(stringResource(R.string.v150_syntax_header), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         activeTopic.syntax.forEach { syn ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     text = syn,
                                     fontFamily = JetBrainsMonoFontFamily,
@@ -494,11 +508,7 @@ fun QuickHelpModal(
                     if (activeTopic.examples.isNotEmpty()) {
                         Text(stringResource(R.string.v150_examples_header), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                         activeTopic.examples.forEach { ex ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
+                            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                                 Text(
                                     text = ex,
                                     fontFamily = JetBrainsMonoFontFamily,
@@ -531,7 +541,7 @@ fun PesterRunnerModal(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = GravityEditThemeDefaults.dialogShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
@@ -564,7 +574,7 @@ fun PesterRunnerModal(
                         }
                     }
                     Button(onClick = onReRun, enabled = !isRunning) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(stringResource(R.string.action_run))
                     }
@@ -598,36 +608,40 @@ fun PesterRunnerModal(
                     }
                     else -> {
                         LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.weight(1f, fill = false)
                         ) {
                             items(suiteResult.results, key = { it.id }) { item ->
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainer,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.padding(12.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                                    ListItem(
+                                        leadingContent = {
                                             Icon(
                                                 imageVector = if (item.passed) Icons.Default.CheckCircle else Icons.Default.Error,
                                                 contentDescription = null,
-                                                tint = if (item.passed) Color(0xFF2EA043) else MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.size(18.dp)
+                                                tint = if (item.passed) Color(0xFF2EA043) else MaterialTheme.colorScheme.error
                                             )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = item.itName,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    fontSize = 13.sp
-                                                )
+                                        },
+                                        headlineContent = {
+                                            Text(item.itName, fontWeight = FontWeight.SemiBold)
+                                        },
+                                        supportingContent = {
+                                            Column {
                                                 Text(
                                                     text = listOfNotNull(item.describeBlock, item.contextBlock).joinToString(" › "),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    style = MaterialTheme.typography.labelSmall
                                                 )
+                                                if (!item.failureMessage.isNullOrBlank()) {
+                                                    Text(
+                                                        text = item.failureMessage,
+                                                        fontFamily = JetBrainsMonoFontFamily,
+                                                        fontSize = 11.sp,
+                                                        color = MaterialTheme.colorScheme.error,
+                                                        modifier = Modifier.padding(top = 4.dp)
+                                                    )
+                                                }
                                             }
+                                        },
+                                        trailingContent = {
                                             OutlinedButton(
                                                 onClick = {
                                                     onDismiss()
@@ -637,16 +651,7 @@ fun PesterRunnerModal(
                                                 Text("Ln ${item.lineNumber}", fontSize = 11.sp)
                                             }
                                         }
-                                        if (!item.failureMessage.isNullOrBlank()) {
-                                            Text(
-                                                text = item.failureMessage,
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.padding(top = 6.dp, start = 26.dp)
-                                            )
-                                        }
-                                    }
+                                    )
                                 }
                             }
                         }
@@ -706,7 +711,7 @@ fun SftpBrowserModal(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = GravityEditThemeDefaults.dialogShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
                 .fillMaxWidth(0.94f)
@@ -736,11 +741,12 @@ fun SftpBrowserModal(
                 if (profiles.isNotEmpty()) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.padding(top = 8.dp)
                     ) {
                         profiles.forEach { prof ->
-                            AssistChip(
+                            InputChip(
+                                selected = host == prof.host && username == prof.username,
                                 onClick = {
                                     label = prof.name
                                     host = prof.host
@@ -748,13 +754,13 @@ fun SftpBrowserModal(
                                     username = prof.username
                                     pathInput = prof.initialPath
                                 },
-                                label = { Text("${prof.name} (${prof.username}@${prof.host})", fontSize = 11.sp) },
+                                label = { Text("${prof.name} (${prof.username}@${prof.host})", fontSize = 11.5.sp) },
                                 trailingIcon = {
                                     Icon(
                                         Icons.Default.Close,
                                         contentDescription = stringResource(R.string.action_delete),
                                         modifier = Modifier
-                                            .size(14.dp)
+                                            .size(16.dp)
                                             .clickable { onDeleteProfile(prof.id) }
                                     )
                                 }
@@ -777,7 +783,7 @@ fun SftpBrowserModal(
                         onValueChange = { portText = it },
                         label = { Text(stringResource(R.string.v150_port)) },
                         singleLine = true,
-                        modifier = Modifier.width(84.dp)
+                        modifier = Modifier.width(88.dp)
                     )
                 }
 
@@ -851,7 +857,6 @@ fun SftpBrowserModal(
 
                 Spacer(modifier = Modifier.height(10.dp))
                 HorizontalDivider()
-                Spacer(modifier = Modifier.height(8.dp))
 
                 if (isBusy) {
                     Box(
@@ -871,52 +876,44 @@ fun SftpBrowserModal(
                     )
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.weight(1f, fill = false)
                     ) {
                         items(entries, key = { it.fullPath }) { entry ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable {
-                                        if (entry.isDirectory) {
-                                            pathInput = entry.fullPath
-                                            onBrowseDirectory(currentDraft(), entry.fullPath, sessionPassword.ifEmpty { null }, null)
-                                        } else {
-                                            onOpenRemoteFile(currentDraft(), entry, sessionPassword.ifEmpty { null }, null)
-                                        }
-                                    }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
+                            ListItem(
+                                leadingContent = {
                                     Icon(
                                         imageVector = if (entry.isDirectory) Icons.Default.Folder else Icons.Default.Code,
                                         contentDescription = null,
-                                        tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp)
+                                        tint = if (entry.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                },
+                                headlineContent = {
                                     Text(
                                         text = entry.name,
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontSize = 12.5.sp,
                                         fontWeight = if (entry.isDirectory) FontWeight.Bold else FontWeight.Normal,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
+                                        overflow = TextOverflow.Ellipsis
                                     )
+                                },
+                                trailingContent = {
                                     Text(
                                         text = if (entry.isDirectory) "DIR" else "${entry.sizeBytes} B",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                },
+                                modifier = Modifier.clickable {
+                                    if (entry.isDirectory) {
+                                        pathInput = entry.fullPath
+                                        onBrowseDirectory(currentDraft(), entry.fullPath, sessionPassword.ifEmpty { null }, null)
+                                    } else {
+                                        onOpenRemoteFile(currentDraft(), entry, sessionPassword.ifEmpty { null }, null)
+                                    }
                                 }
-                            }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         }
                     }
                 }
@@ -974,8 +971,8 @@ fun StructuredDataGridCanvas(
                     placeholder = { Text(stringResource(R.string.v150_grid_filter_hint), fontSize = 11.sp) },
                     singleLine = true,
                     modifier = Modifier
-                        .width(180.dp)
-                        .height(46.dp)
+                        .width(190.dp)
+                        .height(48.dp)
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 OutlinedButton(
@@ -984,7 +981,7 @@ fun StructuredDataGridCanvas(
                         onUpdateContent(StructuredDataGridEngine.serializeTable(next))
                     }
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(stringResource(R.string.v150_grid_add_row), fontSize = 11.5.sp)
                 }

@@ -4,7 +4,7 @@ set -euo pipefail
 # Generates a Homebrew Cask formula (gravityedit.rb) for GravityEdit for macOS,
 # installing GravityEdit.app to /Applications and linking the `gravity` CLI binary.
 
-VERSION_RAW="${1:-1.5.1}"
+VERSION_RAW="${1:-1.6.0}"
 VERSION_CLEAN="${VERSION_RAW#v}"
 DMG_SHA256="${2:-:no_check}"
 OUTPUT_PATH="${3:-}"
@@ -22,7 +22,7 @@ ${SHA_LINE}
 
   url "https://github.com/petrosvassiliou/GravityEdit/releases/download/v#{version}/GravityEdit-macOS-v#{version}.dmg"
   name "GravityEdit"
-  desc "PowerShell-first BBEdit workbench built natively with SwiftUI Liquid Glass & AppKit"
+  desc "PowerShell-first BBEdit workbench built natively with SwiftUI & AppKit"
   homepage "https://github.com/petrosvassiliou/GravityEdit"
 
   livecheck do

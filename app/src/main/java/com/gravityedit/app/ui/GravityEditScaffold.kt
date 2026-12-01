@@ -1,7 +1,5 @@
 package com.gravityedit.app.ui
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -30,9 +28,7 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +47,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
@@ -79,22 +76,39 @@ import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material.icons.filled.ViewStream
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
@@ -113,7 +127,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -153,7 +166,6 @@ import com.gravityedit.app.domain.model.SplitViewMode
 import com.gravityedit.app.domain.model.SyntaxLanguage
 import com.gravityedit.app.domain.model.WorkspaceToolPanel
 import com.gravityedit.app.ui.components.AppUpdateModal
-import com.gravityedit.app.ui.components.AssistChip
 import com.gravityedit.app.ui.components.ClippingsModal
 import com.gravityedit.app.ui.components.ColumnBlockEditModal
 import com.gravityedit.app.ui.components.CommandPaletteModal
@@ -162,7 +174,6 @@ import com.gravityedit.app.ui.components.FindReplaceModal
 import com.gravityedit.app.ui.components.GoToLineDialog
 import com.gravityedit.app.ui.components.LiveMarkdownHtmlPreviewPane
 import com.gravityedit.app.ui.components.NewDocumentDialog
-import com.gravityedit.app.ui.components.OutlinedButton
 import com.gravityedit.app.ui.components.ParameterFormModal
 import com.gravityedit.app.ui.components.PesterRunnerModal
 import com.gravityedit.app.ui.components.PowerShellAuxiliarySymbolRow
@@ -174,7 +185,6 @@ import com.gravityedit.app.ui.components.SideBySideDiffModal
 import com.gravityedit.app.ui.components.StructuredDataGridCanvas
 import com.gravityedit.app.ui.components.TextFactoryModal
 import com.gravityedit.app.ui.theme.GravityThemeMode
-import com.gravityedit.app.ui.theme.GravityExpressiveMotion
 import com.gravityedit.app.ui.theme.JetBrainsMonoFontFamily
 import com.gravityedit.app.ui.viewmodel.GravityEditUiEvent
 import com.gravityedit.app.ui.viewmodel.GravityEditUiState
@@ -195,6 +205,7 @@ fun GravityEditScaffold(
     var scrollEventTarget by remember { mutableStateOf<GravityEditUiEvent.ScrollToLine?>(null) }
     var functionMenuExpanded by remember { mutableStateOf(false) }
     val rootFocusRequester = remember { FocusRequester() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -206,7 +217,9 @@ fun GravityEditScaffold(
                 is GravityEditUiEvent.ScrollToLine -> {
                     scrollEventTarget = event
                 }
-                is GravityEditUiEvent.ShowStatusToast -> Unit
+                is GravityEditUiEvent.ShowStatusToast -> {
+                    snackbarHostState.showSnackbar(event.message)
+                }
             }
         }
     }
@@ -243,7 +256,14 @@ fun GravityEditScaffold(
             )
         }
 
-        // Shared Modals & Tool Sheets (Adaptive Expressive 28.dp Dialogs on Desktop / BottomSheets on Mobile)
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 38.dp)
+        )
+
+        // Native Material 3 Dialogs on Expanded / ModalBottomSheets on Compact
         if (uiState.showNewDocumentDialog) {
             NewDocumentDialog(
                 isCompactMobile = !isDesktopExpanded,
@@ -509,26 +529,9 @@ fun GravityEditScaffold(
 }
 
 private fun cleanVersionLabel(rawVersionName: String): String {
-    return rawVersionName.removeSuffix("-debug").ifBlank { "1.2.0" }
+    return rawVersionName.removeSuffix("-debug").ifBlank { "1.6.0" }
 }
 
-/**
- * Hardware Keyboard Shortcut Handler for Googlebook OS & Desktop Keyboards (`Modifier.onPreviewKeyEvent`):
- * - `Ctrl+N`: New Document
- * - `Ctrl+O`: Open File
- * - `Ctrl+S`: Save
- * - `Ctrl+Shift+S`: Save As
- * - `Ctrl+W`: Close Tab
- * - `Ctrl+P` / `Ctrl+Shift+P`: Command Palette & Fuzzy Quick-Open Switcher
- * - `Ctrl+F`: Find/Replace Dialog
- * - `Ctrl+Shift+F`: Multi-File Search
- * - `Ctrl+G`: Go to Line
- * - `Ctrl+J`: Jump to Function (Function Navigator)
- * - `Ctrl+D`: Duplicate Line
- * - `Ctrl+L`: Select Line
- * - `Ctrl+/`: Toggle PowerShell Comment `#`
- * - `Ctrl++` / `Ctrl+-` / `Ctrl+0`: Zoom In / Out / Reset 100%
- */
 private fun handleGlobalHardwareShortcuts(
     event: KeyEvent,
     viewModel: GravityEditViewModel,
@@ -678,7 +681,7 @@ private fun handleGlobalHardwareShortcuts(
 }
 
 // =========================================================================
-// A. GOOGLEBOOK OS DESKTOP / EXPANDED MULTI-PANE EXPRESSIVE LAYOUT
+// A. GOOGLEBOOK OS / DESKTOP EXPANDED NATIVE MATERIAL 3 LAYOUT
 // =========================================================================
 
 @Composable
@@ -690,22 +693,14 @@ private fun GooglebookDesktopLayout(
     onFunctionMenuExpandedChange: (Boolean) -> Unit
 ) {
     val density = LocalDensity.current
-    val railItemColors = NavigationRailItemDefaults.colors(
-        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        selectedTextColor = MaterialTheme.colorScheme.primary,
-        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-    )
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Upper Multi-Pane Workspace Row
         Row(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
         ) {
-            // 1. Leftmost Material 3 Expressive NavigationRail
+            // 1. Native Material 3 NavigationRail
             NavigationRail(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier.fillMaxHeight()
@@ -714,78 +709,76 @@ private fun GooglebookDesktopLayout(
                     selected = uiState.activeToolPanel == WorkspaceToolPanel.DISK_BROWSER && uiState.isLeftSidebarVisible,
                     onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.DISK_BROWSER) },
                     icon = { Icon(Icons.Default.Folder, contentDescription = stringResource(R.string.nav_disk_browser)) },
-                    label = { Text(stringResource(R.string.nav_disk_browser), maxLines = 1, fontSize = 10.sp) },
-                    colors = railItemColors
+                    label = { Text(stringResource(R.string.nav_disk_browser), maxLines = 1, fontSize = 10.sp) }
                 )
                 NavigationRailItem(
                     selected = uiState.activeToolPanel == WorkspaceToolPanel.OPEN_DOCUMENTS && uiState.isLeftSidebarVisible,
                     onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.OPEN_DOCUMENTS) },
                     icon = {
-                        Box {
-                            Icon(Icons.Default.Description, contentDescription = stringResource(R.string.nav_open_documents))
-                            if (uiState.documents.any { it.isDirty }) {
-                                Badge(modifier = Modifier.align(Alignment.TopEnd))
+                        BadgedBox(
+                            badge = {
+                                if (uiState.documents.any { it.isDirty }) {
+                                    Badge()
+                                }
                             }
+                        ) {
+                            Icon(Icons.Default.Description, contentDescription = stringResource(R.string.nav_open_documents))
                         }
                     },
-                    label = { Text(stringResource(R.string.nav_open_documents), maxLines = 1, fontSize = 10.sp) },
-                    colors = railItemColors
+                    label = { Text(stringResource(R.string.nav_open_documents), maxLines = 1, fontSize = 10.sp) }
                 )
                 NavigationRailItem(
                     selected = uiState.showTextFactoryModal,
                     onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.TEXT_FACTORY) },
                     icon = { Icon(Icons.Default.AutoFixHigh, contentDescription = stringResource(R.string.nav_text_factory)) },
-                    label = { Text(stringResource(R.string.nav_text_factory), maxLines = 1, fontSize = 10.sp) },
-                    colors = railItemColors
+                    label = { Text(stringResource(R.string.nav_text_factory), maxLines = 1, fontSize = 10.sp) }
                 )
                 NavigationRailItem(
                     selected = uiState.showFindReplaceModal,
                     onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.FIND_REPLACE) },
                     icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.nav_find_replace)) },
-                    label = { Text(stringResource(R.string.nav_find_replace), maxLines = 1, fontSize = 10.sp) },
-                    colors = railItemColors
+                    label = { Text(stringResource(R.string.nav_find_replace), maxLines = 1, fontSize = 10.sp) }
                 )
                 NavigationRailItem(
                     selected = uiState.showDiffModal,
                     onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.DIFF_TOOL) },
                     icon = { Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = stringResource(R.string.nav_diff_tool)) },
-                    label = { Text(stringResource(R.string.nav_diff_tool), maxLines = 1, fontSize = 10.sp) },
-                    colors = railItemColors
+                    label = { Text(stringResource(R.string.nav_diff_tool), maxLines = 1, fontSize = 10.sp) }
                 )
                 NavigationRailItem(
                     selected = uiState.showClippingsModal,
                     onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.CLIPPINGS) },
                     icon = { Icon(Icons.Default.Code, contentDescription = stringResource(R.string.nav_clippings)) },
-                    label = { Text(stringResource(R.string.nav_clippings), maxLines = 1, fontSize = 10.sp) },
-                    colors = railItemColors
+                    label = { Text(stringResource(R.string.nav_clippings), maxLines = 1, fontSize = 10.sp) }
                 )
                 NavigationRailItem(
                     selected = uiState.focusedDocument?.isScratchpad == true,
                     onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.SCRATCHPAD) },
                     icon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = stringResource(R.string.nav_scratchpad)) },
-                    label = { Text(stringResource(R.string.nav_scratchpad), maxLines = 1, fontSize = 10.sp) },
-                    colors = railItemColors
+                    label = { Text(stringResource(R.string.nav_scratchpad), maxLines = 1, fontSize = 10.sp) }
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 NavigationRailItem(
                     selected = uiState.showSettingsDialog,
                     onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.SETTINGS) },
                     icon = {
-                        Box {
-                            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings))
-                            if (uiState.updateCheckStatus == AppUpdateCheckStatus.UPDATE_AVAILABLE) {
-                                Badge(modifier = Modifier.align(Alignment.TopEnd))
+                        BadgedBox(
+                            badge = {
+                                if (uiState.updateCheckStatus == AppUpdateCheckStatus.UPDATE_AVAILABLE) {
+                                    Badge()
+                                }
                             }
+                        ) {
+                            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings))
                         }
                     },
-                    label = { Text(stringResource(R.string.nav_settings), maxLines = 1, fontSize = 10.sp) },
-                    colors = railItemColors
+                    label = { Text(stringResource(R.string.nav_settings), maxLines = 1, fontSize = 10.sp) }
                 )
             }
 
             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // 2. Resizable Left Sidebar (Disk Browser & Open Documents)
+            // 2. Resizable Left Navigation Drawer Panel
             if (uiState.isLeftSidebarVisible) {
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -808,7 +801,6 @@ private fun GooglebookDesktopLayout(
                     )
                 }
 
-                // Interactive Drag-Resize Handle for Googlebook OS Sidebar
                 Box(
                     modifier = Modifier
                         .width(5.dp)
@@ -824,7 +816,7 @@ private fun GooglebookDesktopLayout(
                 )
             }
 
-            // 3. Center Desktop Workspace (Expressive Top Action Bar + Pill Tab Bar + Single/Split Editor)
+            // 3. Center Desktop Workspace (Native TopAppBar + SecondaryScrollableTabRow + Editor)
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -850,8 +842,6 @@ private fun GooglebookDesktopLayout(
                     onSaveTab = viewModel::requestSaveDocument,
                     onNewTab = { viewModel.setNewDocumentDialogVisible(true) }
                 )
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
                 val focusedDesktopDoc = uiState.focusedDocument
                 if (focusedDesktopDoc != null && focusedDesktopDoc.id in uiState.externallyModifiedDocIds) {
@@ -880,7 +870,6 @@ private fun GooglebookDesktopLayout(
                     }
                 }
 
-                // Center Single or Split-View Editor Workspace
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -911,8 +900,7 @@ private fun GooglebookDesktopLayout(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // Full-Width Expressive Bottom Status Bar with Bottom-Left Corner Version Badge
-        ExpressiveBottomStatusBar(
+        NativeBottomStatusBar(
             uiState = uiState,
             isCompactMobile = false,
             onSelectEncoding = viewModel::setDocumentEncoding,
@@ -930,7 +918,7 @@ private fun GooglebookDesktopLayout(
 }
 
 // =========================================================================
-// B. ANDROID MOBILE MODE (COMPACT / PHONE & PORTRAIT TABLET)
+// B. ANDROID MOBILE COMPACT NATIVE MATERIAL 3 LAYOUT
 // =========================================================================
 
 @Composable
@@ -949,8 +937,7 @@ private fun AndroidMobileCompactLayout(
         drawerContent = {
             ModalDrawerSheet(
                 drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
-                modifier = Modifier.width(316.dp)
+                modifier = Modifier.width(320.dp)
             ) {
                 LeftSidebarContent(
                     uiState = uiState,
@@ -1007,7 +994,6 @@ private fun AndroidMobileCompactLayout(
                 .fillMaxSize()
                 .imePadding()
         ) {
-            // Expressive Mobile Top Bar with Drawer Toggle, Function Navigator Pill, Quick Actions & Overflow Menu
             MobileTopActionBar(
                 uiState = uiState,
                 viewModel = viewModel,
@@ -1018,7 +1004,6 @@ private fun AndroidMobileCompactLayout(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // Unified Material 3 Expressive Multi-Document Pill Tab Bar (with Long-Press Context Menu + Rename)
             MultiDocumentTabBar(
                 documents = uiState.documents,
                 activeDocumentId = uiState.focusedDocument?.id ?: uiState.activeDocumentId,
@@ -1031,9 +1016,6 @@ private fun AndroidMobileCompactLayout(
                 onNewTab = { viewModel.setNewDocumentDialogVisible(true) }
             )
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // Center Virtualized Editor Canvas
             val activeDoc = uiState.focusedDocument
             if (activeDoc != null && activeDoc.id in uiState.externallyModifiedDocIds) {
                 ExternalModificationBanner(
@@ -1159,7 +1141,6 @@ private fun AndroidMobileCompactLayout(
                 )
             }
 
-            // Sticky PowerShell Auxiliary Symbol Row (positioned above the Bottom Status Bar)
             PowerShellAuxiliarySymbolRow(
                 canUndo = uiState.focusedDocument?.undoStack?.isNotEmpty() == true,
                 canRedo = uiState.focusedDocument?.redoStack?.isNotEmpty() == true,
@@ -1173,8 +1154,7 @@ private fun AndroidMobileCompactLayout(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // Full-Width Expressive Bottom Status Bar with Pinned Bottom-Left Version Number
-            ExpressiveBottomStatusBar(
+            NativeBottomStatusBar(
                 uiState = uiState,
                 isCompactMobile = true,
                 onSelectEncoding = viewModel::setDocumentEncoding,
@@ -1193,7 +1173,7 @@ private fun AndroidMobileCompactLayout(
 }
 
 // =========================================================================
-// SHARED EXPRESSIVE SUBCOMPONENTS: SIDEBAR, TOP BARS, OVERFLOW MENU, TAB BAR & STATUS BAR
+// NATIVE MATERIAL 3 DRAWER, TOP APP BARS, TAB ROW & STATUS BAR
 // =========================================================================
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -1223,9 +1203,11 @@ private fun LeftSidebarContent(
             .fillMaxSize()
             .padding(12.dp)
     ) {
-        // Section 1: Currently Open Documents & Persistent Scratchpad
+        // Section 1: Open Documents using Native Material 3 NavigationDrawerItem
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1234,19 +1216,19 @@ private fun LeftSidebarContent(
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = onSwitchToScratchpad, modifier = Modifier.size(30.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                IconButton(onClick = onSwitchToScratchpad, modifier = Modifier.size(32.dp)) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Notes,
                         contentDescription = stringResource(R.string.nav_scratchpad),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-                FilledTonalIconButton(onClick = onNewDocument, modifier = Modifier.size(30.dp)) {
+                FilledTonalIconButton(onClick = onNewDocument, modifier = Modifier.size(32.dp)) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = stringResource(R.string.action_new_file),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -1254,45 +1236,19 @@ private fun LeftSidebarContent(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             uiState.documents.forEach { doc ->
                 val isSelected = doc.id == uiState.focusedDocument?.id
                 var docMenuExpanded by remember { mutableStateOf(false) }
 
                 Box {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainer
+                    NavigationDrawerItem(
+                        selected = isSelected,
+                        onClick = {
+                            editingSidebarDocId = null
+                            onSelectDocument(doc.id)
                         },
-                        border = if (isSelected) {
-                            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-                        } else {
-                            null
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .combinedClickable(
-                                onClick = {
-                                    editingSidebarDocId = null
-                                    onSelectDocument(doc.id)
-                                },
-                                onDoubleClick = {
-                                    if (!doc.isScratchpad) {
-                                        onSelectDocument(doc.id)
-                                        editingSidebarDocId = doc.id
-                                    }
-                                },
-                                onLongClick = { docMenuExpanded = true }
-                            )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        icon = {
                             Icon(
                                 imageVector = if (doc.isScratchpad) {
                                     Icons.AutoMirrored.Filled.Notes
@@ -1300,56 +1256,68 @@ private fun LeftSidebarContent(
                                     Icons.AutoMirrored.Filled.InsertDriveFile
                                 },
                                 contentDescription = null,
-                                modifier = Modifier.size(15.dp),
-                                tint = if (isSelected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        label = {
+                            InlineEditableDocumentTitle(
+                                title = doc.title,
+                                isEditing = editingSidebarDocId == doc.id,
+                                isSelected = isSelected,
+                                onStartEditing = {
+                                    if (!doc.isScratchpad) {
+                                        onSelectDocument(doc.id)
+                                        editingSidebarDocId = doc.id
+                                    } else {
+                                        onSelectDocument(doc.id)
+                                    }
+                                },
+                                onCommitRename = { newName ->
+                                    editingSidebarDocId = null
+                                    onRenameDocument(doc.id, newName)
+                                },
+                                onCancelRename = {
+                                    editingSidebarDocId = null
                                 }
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(modifier = Modifier.weight(1f)) {
-                                InlineEditableDocumentTitle(
-                                    title = doc.title,
-                                    isEditing = editingSidebarDocId == doc.id,
-                                    isSelected = isSelected,
-                                    onStartEditing = {
-                                        if (!doc.isScratchpad) {
-                                            onSelectDocument(doc.id)
-                                            editingSidebarDocId = doc.id
-                                        } else {
-                                            onSelectDocument(doc.id)
-                                        }
-                                    },
-                                    onCommitRename = { newName ->
-                                        editingSidebarDocId = null
-                                        onRenameDocument(doc.id, newName)
-                                    },
-                                    onCancelRename = {
-                                        editingSidebarDocId = null
+                        },
+                        badge = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (doc.isDirty) {
+                                    Badge()
+                                }
+                                IconButton(
+                                    onClick = { docMenuExpanded = true },
+                                    modifier = Modifier.size(24.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.MoreVert,
+                                        contentDescription = stringResource(R.string.action_more_options),
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                                if (!doc.isScratchpad && uiState.documents.size > 1) {
+                                    IconButton(
+                                        onClick = { onCloseDocument(doc.id) },
+                                        modifier = Modifier.size(24.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = stringResource(R.string.action_close_tab),
+                                            modifier = Modifier.size(15.dp)
+                                        )
                                     }
-                                )
+                                }
                             }
-                            if (doc.isDirty) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                            }
-                            if (!doc.isScratchpad && uiState.documents.size > 1) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.action_close_tab),
-                                    modifier = Modifier
-                                        .size(15.dp)
-                                        .clip(CircleShape)
-                                        .clickable { onCloseDocument(doc.id) }
-                                )
-                            }
-                        }
-                    }
+                        },
+                        colors = NavigationDrawerItemDefaults.colors(
+                            unselectedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                        ),
+                        modifier = Modifier.height(44.dp)
+                    )
 
                     DropdownMenu(
                         expanded = docMenuExpanded,
@@ -1394,78 +1362,72 @@ private fun LeftSidebarContent(
         }
 
         if (showMobileToolShortcuts && onOpenMobileTool != null) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(modifier = Modifier.height(8.dp))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 AssistChip(
                     onClick = { onOpenMobileTool(WorkspaceToolPanel.TEXT_FACTORY) },
-                    leadingIcon = { Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                    label = { Text(stringResource(R.string.nav_text_factory), fontSize = 11.5.sp) },
-                    shape = CircleShape
+                    leadingIcon = { Icon(Icons.Default.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(stringResource(R.string.nav_text_factory), fontSize = 11.5.sp) }
                 )
                 AssistChip(
                     onClick = { onOpenMobileTool(WorkspaceToolPanel.DIFF_TOOL) },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                    label = { Text(stringResource(R.string.nav_diff_tool), fontSize = 11.5.sp) },
-                    shape = CircleShape
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(stringResource(R.string.nav_diff_tool), fontSize = 11.5.sp) }
                 )
                 AssistChip(
                     onClick = { onOpenMobileTool(WorkspaceToolPanel.CLIPPINGS) },
-                    leadingIcon = { Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                    label = { Text(stringResource(R.string.nav_clippings), fontSize = 11.5.sp) },
-                    shape = CircleShape
+                    leadingIcon = { Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(stringResource(R.string.nav_clippings), fontSize = 11.5.sp) }
                 )
                 AssistChip(
                     onClick = { onOpenMobileTool(WorkspaceToolPanel.FIND_REPLACE) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                    label = { Text(stringResource(R.string.nav_find_replace), fontSize = 11.5.sp) },
-                    shape = CircleShape
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(stringResource(R.string.nav_find_replace), fontSize = 11.5.sp) }
                 )
                 if (onOpenDiagnostics != null) {
                     AssistChip(
                         onClick = onOpenDiagnostics,
-                        leadingIcon = { Icon(Icons.Default.BugReport, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                        label = { Text(stringResource(R.string.action_diagnostics), fontSize = 11.5.sp) },
-                        shape = CircleShape
+                        leadingIcon = { Icon(Icons.Default.BugReport, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text(stringResource(R.string.action_diagnostics), fontSize = 11.5.sp) }
                     )
                 }
                 if (onOpenCommandPalette != null) {
                     AssistChip(
                         onClick = onOpenCommandPalette,
-                        leadingIcon = { Icon(Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                        label = { Text(stringResource(R.string.action_command_palette), fontSize = 11.5.sp) },
-                        shape = CircleShape
+                        leadingIcon = { Icon(Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text(stringResource(R.string.action_command_palette), fontSize = 11.5.sp) }
                     )
                 }
                 AssistChip(
                     onClick = { onOpenMobileTool(WorkspaceToolPanel.SETTINGS) },
-                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                    label = { Text(stringResource(R.string.nav_settings), fontSize = 11.5.sp) },
-                    shape = CircleShape
+                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    label = { Text(stringResource(R.string.nav_settings), fontSize = 11.5.sp) }
                 )
                 if (onOpenUpdates != null) {
                     AssistChip(
                         onClick = onOpenUpdates,
-                        leadingIcon = { Icon(Icons.Default.SystemUpdateAlt, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                        label = { Text("v${cleanVersionLabel(uiState.installedVersionName)}", fontSize = 11.5.sp) },
-                        shape = CircleShape
+                        leadingIcon = { Icon(Icons.Default.SystemUpdateAlt, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        label = { Text("v${cleanVersionLabel(uiState.installedVersionName)}", fontSize = 11.5.sp) }
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(modifier = Modifier.height(8.dp))
 
         // Section 2: Disk Browser (SAF Mounted Directory Tree)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1478,18 +1440,18 @@ private fun LeftSidebarContent(
                 modifier = Modifier.weight(1f)
             )
             Row {
-                IconButton(onClick = onRefreshFolder, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = onRefreshFolder, modifier = Modifier.size(32.dp)) {
                     Icon(
                         imageVector = Icons.Default.Refresh,
                         contentDescription = stringResource(R.string.refresh_folder),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
-                IconButton(onClick = onMountFolder, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = onMountFolder, modifier = Modifier.size(32.dp)) {
                     Icon(
                         imageVector = Icons.Default.CreateNewFolder,
                         contentDescription = stringResource(R.string.action_open_folder),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -1499,7 +1461,7 @@ private fun LeftSidebarContent(
 
         if (uiState.diskBrowserNodes.isEmpty()) {
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1508,7 +1470,7 @@ private fun LeftSidebarContent(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(14.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -1517,14 +1479,11 @@ private fun LeftSidebarContent(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = onMountFolder,
-                        shape = CircleShape
-                    ) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(onClick = onMountFolder) {
                         Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_open_folder), fontSize = 12.sp)
+                        Text(stringResource(R.string.action_open_folder))
                     }
                 }
             }
@@ -1536,55 +1495,50 @@ private fun LeftSidebarContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 items(flattenedTree, key = { it.uriString }) { node ->
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(MaterialTheme.shapes.small)
                             .clickable { onToggleDirectoryNode(node) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(
+                            .padding(
                                 start = (node.depth * 14 + 6).dp,
                                 end = 8.dp,
-                                top = 5.dp,
-                                bottom = 5.dp
+                                top = 7.dp,
+                                bottom = 7.dp
                             ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (node.isDirectory) {
-                                Icon(
-                                    imageVector = if (node.isExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Icon(
-                                    imageVector = if (node.isExpanded) Icons.Default.FolderOpen else Icons.Default.Folder,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            } else {
-                                Spacer(modifier = Modifier.width(15.dp))
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.InsertDriveFile,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = node.name,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (node.isDirectory) {
+                            Icon(
+                                imageVector = if (node.isExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Icon(
+                                imageVector = if (node.isExpanded) Icons.Default.FolderOpen else Icons.Default.Folder,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.InsertDriveFile,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(16.dp)
                             )
                         }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = node.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -1606,6 +1560,7 @@ private fun flattenDiskNodes(nodes: List<DiskBrowserNode>): List<DiskBrowserNode
     return result
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MobileTopActionBar(
     uiState: GravityEditUiState,
@@ -1616,57 +1571,38 @@ private fun MobileTopActionBar(
 ) {
     var overflowMenuExpanded by remember { mutableStateOf(false) }
 
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        tonalElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            IconButton(
-                onClick = onOpenDrawer,
-                modifier = Modifier.size(38.dp)
-            ) {
+    TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        navigationIcon = {
+            IconButton(onClick = onOpenDrawer) {
                 Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.nav_disk_browser))
             }
-
-            // Expressive Function Navigator Pill Dropdown
-            Box(modifier = Modifier.weight(1f)) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(34.dp)
-                        .clip(CircleShape)
-                        .clickable { onFunctionMenuExpandedChange(true) }
+        },
+        title = {
+            Box {
+                TextButton(
+                    onClick = { onFunctionMenuExpandedChange(true) },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Functions,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "${stringResource(R.string.function_navigator)} (${uiState.astSymbols.size})",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Functions,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "${uiState.focusedDocument?.title ?: stringResource(R.string.app_name)} (${uiState.astSymbols.size})",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Icon(
+                        imageVector = Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
                 FunctionNavigatorDropdownMenu(
                     expanded = functionMenuExpanded,
@@ -1678,80 +1614,24 @@ private fun MobileTopActionBar(
                     }
                 )
             }
-
-            // Connected Tonal Action Cluster on Mobile
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { viewModel.setNewDocumentDialogVisible(true) },
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.action_new_file),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = viewModel::requestOpenFile,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.FileOpen,
-                            contentDescription = stringResource(R.string.action_open_file),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = viewModel::requestSaveActiveDocument,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Save,
-                            contentDescription = stringResource(R.string.action_save),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = viewModel::runActiveScript,
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Run Script",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = { viewModel.setFindReplaceModalVisible(true, 0) },
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = stringResource(R.string.nav_find_replace),
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+        },
+        actions = {
+            IconButton(onClick = viewModel::requestSaveActiveDocument) {
+                Icon(Icons.Default.Save, contentDescription = stringResource(R.string.action_save))
             }
-
-            // Full Workspace Overflow Menu (exposes 100% of File, Edit, Navigation, Tool & Update actions)
+            IconButton(onClick = viewModel::runActiveScript) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = stringResource(R.string.action_run_powershell),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            IconButton(onClick = { viewModel.setFindReplaceModalVisible(true, 0) }) {
+                Icon(Icons.Default.Search, contentDescription = stringResource(R.string.nav_find_replace))
+            }
             Box {
-                IconButton(
-                    onClick = { overflowMenuExpanded = true },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.action_more_options)
-                    )
+                IconButton(onClick = { overflowMenuExpanded = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.action_more_options))
                 }
                 WorkspaceOverflowDropdownMenu(
                     expanded = overflowMenuExpanded,
@@ -1761,9 +1641,10 @@ private fun MobileTopActionBar(
                 )
             }
         }
-    }
+    )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DesktopTopActionBar(
     uiState: GravityEditUiState,
@@ -1773,177 +1654,143 @@ private fun DesktopTopActionBar(
 ) {
     var overflowMenuExpanded by remember { mutableStateOf(false) }
 
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // 1. Expressive File Tonal Pill Cluster
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { viewModel.setNewDocumentDialogVisible(true) },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.action_new_file), modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(
-                        onClick = viewModel::requestOpenFile,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(Icons.Default.FileOpen, contentDescription = stringResource(R.string.action_open_file), modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(
-                        onClick = viewModel::requestSaveActiveDocument,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(Icons.Default.Save, contentDescription = stringResource(R.string.action_save), modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(
-                        onClick = viewModel::requestSaveAsActiveDocument,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(Icons.Default.SaveAs, contentDescription = stringResource(R.string.action_save_as), modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-
-            // 2. Expressive Undo / Redo Tonal Pill Cluster
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { viewModel.undo() },
-                        enabled = uiState.focusedDocument?.undoStack?.isNotEmpty() == true,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = stringResource(R.string.action_undo), modifier = Modifier.size(18.dp))
-                    }
-                    IconButton(
-                        onClick = { viewModel.redo() },
-                        enabled = uiState.focusedDocument?.redoStack?.isNotEmpty() == true,
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = stringResource(R.string.action_redo), modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-
-            // 3. Expressive AST Function Navigator Pill Dropdown (Ctrl+J)
-            Box {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier
-                        .height(34.dp)
-                        .clip(CircleShape)
-                        .clickable { onFunctionMenuExpandedChange(true) }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Functions,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "${stringResource(R.string.function_navigator)} (${uiState.astSymbols.size})",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                }
-                FunctionNavigatorDropdownMenu(
-                    expanded = functionMenuExpanded,
-                    symbols = uiState.astSymbols,
-                    onDismiss = { onFunctionMenuExpandedChange(false) },
-                    onSelectSymbol = { sym ->
-                        onFunctionMenuExpandedChange(false)
-                        viewModel.jumpToAstSymbol(sym)
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            // 4. Expressive BBEdit Tool Pill Buttons
+    TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        title = {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                ExpressiveToolbarPillButton(
-                    icon = Icons.Default.PlayArrow,
-                    label = "Run",
-                    active = uiState.showRunnerDrawer,
-                    onClick = viewModel::runActiveScript
+                Text(
+                    text = uiState.focusedDocument?.title ?: stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 220.dp)
                 )
-                ExpressiveToolbarPillButton(
-                    icon = Icons.Default.Search,
-                    label = stringResource(R.string.nav_find_replace),
-                    active = uiState.showFindReplaceModal,
-                    onClick = { viewModel.setFindReplaceModalVisible(true, 0) }
-                )
-                ExpressiveToolbarPillButton(
-                    icon = Icons.Default.AutoFixHigh,
-                    label = stringResource(R.string.nav_text_factory),
-                    active = uiState.showTextFactoryModal,
-                    onClick = { viewModel.setTextFactoryModalVisible(true) }
-                )
-                ExpressiveToolbarPillButton(
-                    icon = Icons.AutoMirrored.Filled.CompareArrows,
-                    label = stringResource(R.string.nav_diff_tool),
-                    active = uiState.showDiffModal,
-                    onClick = { viewModel.setDiffModalVisible(true) }
-                )
-                ExpressiveToolbarPillButton(
-                    icon = Icons.Default.Code,
-                    label = stringResource(R.string.nav_clippings),
-                    active = uiState.showClippingsModal,
-                    onClick = { viewModel.setClippingsModalVisible(true) }
-                )
+                Box {
+                    AssistChip(
+                        onClick = { onFunctionMenuExpandedChange(true) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Functions,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = "${stringResource(R.string.function_navigator)} (${uiState.astSymbols.size})",
+                                maxLines = 1
+                            )
+                        }
+                    )
+                    FunctionNavigatorDropdownMenu(
+                        expanded = functionMenuExpanded,
+                        symbols = uiState.astSymbols,
+                        onDismiss = { onFunctionMenuExpandedChange(false) },
+                        onSelectSymbol = { sym ->
+                            onFunctionMenuExpandedChange(false)
+                            viewModel.jumpToAstSymbol(sym)
+                        }
+                    )
+                }
+            }
+        },
+        actions = {
+            IconButton(onClick = { viewModel.setNewDocumentDialogVisible(true) }) {
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.action_new_file))
+            }
+            IconButton(onClick = viewModel::requestOpenFile) {
+                Icon(Icons.Default.FileOpen, contentDescription = stringResource(R.string.action_open_file))
+            }
+            IconButton(onClick = viewModel::requestSaveActiveDocument) {
+                Icon(Icons.Default.Save, contentDescription = stringResource(R.string.action_save))
+            }
+            IconButton(onClick = viewModel::requestSaveAsActiveDocument) {
+                Icon(Icons.Default.SaveAs, contentDescription = stringResource(R.string.action_save_as))
             }
 
-            // 5. Material 3 Expressive Connected Button Group for Split-View Mode
-            ExpressiveSplitModeButtonGroup(
-                currentMode = uiState.splitViewMode,
-                onSelectMode = viewModel::setSplitViewMode
+            VerticalDivider(
+                modifier = Modifier
+                    .height(24.dp)
+                    .padding(horizontal = 4.dp)
             )
 
-            // 6. Complete Workspace Overflow Menu (Edit, Navigation, Linter, Folder & Update Actions)
+            IconButton(
+                onClick = { viewModel.undo() },
+                enabled = uiState.focusedDocument?.undoStack?.isNotEmpty() == true
+            ) {
+                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = stringResource(R.string.action_undo))
+            }
+            IconButton(
+                onClick = { viewModel.redo() },
+                enabled = uiState.focusedDocument?.redoStack?.isNotEmpty() == true
+            ) {
+                Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = stringResource(R.string.action_redo))
+            }
+
+            VerticalDivider(
+                modifier = Modifier
+                    .height(24.dp)
+                    .padding(horizontal = 4.dp)
+            )
+
+            FilledTonalIconButton(onClick = viewModel::runActiveScript) {
+                Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.action_run_powershell))
+            }
+            IconButton(onClick = { viewModel.setFindReplaceModalVisible(true, 0) }) {
+                Icon(Icons.Default.Search, contentDescription = stringResource(R.string.nav_find_replace))
+            }
+            IconButton(onClick = { viewModel.setTextFactoryModalVisible(true) }) {
+                Icon(Icons.Default.AutoFixHigh, contentDescription = stringResource(R.string.nav_text_factory))
+            }
+            IconButton(onClick = { viewModel.setDiffModalVisible(true) }) {
+                Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = stringResource(R.string.nav_diff_tool))
+            }
+            IconButton(onClick = { viewModel.setClippingsModalVisible(true) }) {
+                Icon(Icons.Default.Code, contentDescription = stringResource(R.string.nav_clippings))
+            }
+
+            Spacer(modifier = Modifier.width(6.dp))
+
+            // Native Material 3 SingleChoiceSegmentedButtonRow for Split-View Mode
+            val splitModes = listOf(
+                Triple(SplitViewMode.NONE, Icons.Default.Splitscreen, R.string.split_none),
+                Triple(SplitViewMode.VERTICAL, Icons.Default.ViewColumn, R.string.split_vertical),
+                Triple(SplitViewMode.HORIZONTAL, Icons.Default.ViewStream, R.string.split_horizontal)
+            )
+            SingleChoiceSegmentedButtonRow {
+                splitModes.forEachIndexed { index, (mode, icon, contentDescRes) ->
+                    SegmentedButton(
+                        selected = uiState.splitViewMode == mode,
+                        onClick = { viewModel.setSplitViewMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = splitModes.size),
+                        icon = {}
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = stringResource(contentDescRes),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(4.dp))
+
             Box {
-                IconButton(
-                    onClick = { overflowMenuExpanded = true },
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = stringResource(R.string.action_more_options),
-                        modifier = Modifier.size(19.dp)
-                    )
+                IconButton(onClick = { overflowMenuExpanded = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.action_more_options))
                 }
                 WorkspaceOverflowDropdownMenu(
                     expanded = overflowMenuExpanded,
@@ -1953,143 +1800,7 @@ private fun DesktopTopActionBar(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ExpressiveToolbarPillButton(
-    icon: ImageVector,
-    label: String,
-    active: Boolean,
-    onClick: () -> Unit
-) {
-    val bgColor by animateColorAsState(
-        targetValue = if (active) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        animationSpec = GravityExpressiveMotion.effectsDefault(),
-        label = "toolbarPillBg"
     )
-    val fgColor by animateColorAsState(
-        targetValue = if (active) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        animationSpec = GravityExpressiveMotion.effectsDefault(),
-        label = "toolbarPillFg"
-    )
-
-    Surface(
-        shape = CircleShape,
-        color = bgColor,
-        modifier = Modifier
-            .height(32.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Icon(icon, contentDescription = null, tint = fgColor, modifier = Modifier.size(15.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontSize = 12.sp,
-                color = fgColor,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-/**
- * Authentic Material 3 Expressive Connected Button Group:
- * Outer ends form a generous capsule (`16.dp`), inner seams sit flush (`5.dp`) when unselected,
- * and the selected segment spring-morphs (`GravityExpressiveMotion.spatialFast()`) into a rounded
- * `14.dp` active pill filled with `primaryContainer`.
- */
-@Composable
-private fun ExpressiveSplitModeButtonGroup(
-    currentMode: SplitViewMode,
-    onSelectMode: (SplitViewMode) -> Unit
-) {
-    val modes = listOf(
-        Triple(SplitViewMode.NONE, Icons.Default.Splitscreen, R.string.split_none),
-        Triple(SplitViewMode.VERTICAL, Icons.Default.ViewColumn, R.string.split_vertical),
-        Triple(SplitViewMode.HORIZONTAL, Icons.Default.ViewStream, R.string.split_horizontal)
-    )
-
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        modes.forEachIndexed { index, (mode, icon, contentDescRes) ->
-            val selected = currentMode == mode
-            val targetStartRadius = when {
-                selected -> 14.dp
-                index == 0 -> 16.dp
-                else -> 5.dp
-            }
-            val targetEndRadius = when {
-                selected -> 14.dp
-                index == modes.lastIndex -> 16.dp
-                else -> 5.dp
-            }
-            val startRadius by animateDpAsState(
-                targetValue = targetStartRadius,
-                animationSpec = GravityExpressiveMotion.spatialFast(),
-                label = "splitStartRadius_$index"
-            )
-            val endRadius by animateDpAsState(
-                targetValue = targetEndRadius,
-                animationSpec = GravityExpressiveMotion.spatialFast(),
-                label = "splitEndRadius_$index"
-            )
-            val containerColor by animateColorAsState(
-                targetValue = if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHigh
-                },
-                animationSpec = GravityExpressiveMotion.effectsDefault(),
-                label = "splitContainerColor_$index"
-            )
-            val segmentShape = RoundedCornerShape(
-                topStart = startRadius,
-                bottomStart = startRadius,
-                topEnd = endRadius,
-                bottomEnd = endRadius
-            )
-
-            Surface(
-                shape = segmentShape,
-                color = containerColor,
-                modifier = Modifier
-                    .height(32.dp)
-                    .width(if (selected) 38.dp else 32.dp)
-                    .clip(segmentShape)
-                    .clickable { onSelectMode(mode) }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = stringResource(contentDescRes),
-                        tint = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -2101,10 +1812,8 @@ private fun WorkspaceOverflowDropdownMenu(
 ) {
     DropdownMenu(
         expanded = expanded,
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(18.dp)
+        onDismissRequest = onDismiss
     ) {
-        // File Operations
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
             text = { Text(stringResource(R.string.action_new_file)) },
@@ -2183,7 +1892,6 @@ private fun WorkspaceOverflowDropdownMenu(
 
         HorizontalDivider()
 
-        // Line & Code Editing Actions
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
             text = { Text(stringResource(R.string.action_duplicate_line)) },
@@ -2232,7 +1940,6 @@ private fun WorkspaceOverflowDropdownMenu(
 
         HorizontalDivider()
 
-        // Navigation & Developer Tools
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp)) },
             text = { Text(stringResource(R.string.action_run_powershell)) },
@@ -2392,7 +2099,6 @@ private fun WorkspaceOverflowDropdownMenu(
 
         HorizontalDivider()
 
-        // Settings & App Version / Updates
         DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp)) },
             text = { Text(stringResource(R.string.nav_settings)) },
@@ -2433,8 +2139,7 @@ private fun FunctionNavigatorDropdownMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        modifier = Modifier.heightIn(max = 420.dp),
-        shape = RoundedCornerShape(18.dp)
+        modifier = Modifier.heightIn(max = 420.dp)
     ) {
         if (symbols.isEmpty()) {
             DropdownMenuItem(
@@ -2450,7 +2155,7 @@ private fun FunctionNavigatorDropdownMenu(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Surface(
-                                shape = CircleShape,
+                                shape = MaterialTheme.shapes.extraSmall,
                                 color = MaterialTheme.colorScheme.primaryContainer
                             ) {
                                 Text(
@@ -2459,7 +2164,7 @@ private fun FunctionNavigatorDropdownMenu(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                             Text(
@@ -2485,7 +2190,8 @@ private fun FunctionNavigatorDropdownMenu(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+// Native Material 3 SecondaryScrollableTabRow + Tab
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun MultiDocumentTabBar(
     documents: List<EditorDocument>,
@@ -2502,54 +2208,30 @@ private fun MultiDocumentTabBar(
     var lastTapDocId by remember { mutableStateOf("") }
     var lastTapUptimeMs by remember { mutableStateOf(0L) }
 
+    val selectedIndex = documents.indexOfFirst { it.id == activeDocumentId }.coerceAtLeast(0)
+
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(42.dp)
+        modifier = Modifier.fillMaxWidth()
     ) {
-        LazyRow(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
-            contentPadding = PaddingValues(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            itemsIndexed(documents, key = { _, doc -> doc.id }) { index, doc ->
-                val isSelected = doc.id == activeDocumentId
-                var contextMenuExpanded by remember { mutableStateOf(false) }
+            if (documents.isNotEmpty()) {
+                SecondaryScrollableTabRow(
+                    selectedTabIndex = selectedIndex,
+                    edgePadding = 0.dp,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    documents.forEachIndexed { index, doc ->
+                        val isSelected = doc.id == activeDocumentId
+                        var contextMenuExpanded by remember { mutableStateOf(false) }
 
-                val cornerRadius by animateDpAsState(
-                    targetValue = if (isSelected) 16.dp else 11.dp,
-                    animationSpec = GravityExpressiveMotion.spatialFast(),
-                    label = "tabCornerRadius"
-                )
-                val tabContainerColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                    animationSpec = GravityExpressiveMotion.effectsDefault(),
-                    label = "tabContainerColor"
-                )
-
-                Box {
-                    val tabShape = RoundedCornerShape(cornerRadius)
-                    Surface(
-                        shape = tabShape,
-                        color = tabContainerColor,
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = if (isSelected) {
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
-                            } else {
-                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-                            }
-                        ),
-                        modifier = Modifier
-                            .height(33.dp)
-                            .clip(tabShape)
-                            .combinedClickable(
+                        Box {
+                            Tab(
+                                selected = isSelected,
                                 onClick = {
                                     val nowMs = android.os.SystemClock.uptimeMillis()
                                     val isDoubleTap = (lastTapDocId == doc.id) && ((nowMs - lastTapUptimeMs) <= 320L)
@@ -2565,141 +2247,139 @@ private fun MultiDocumentTabBar(
                                         }
                                     }
                                 },
-                                onLongClick = { contextMenuExpanded = true }
-                            )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (doc.isDirty) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(7.dp)
-                                        .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                )
-                            }
-                            InlineEditableDocumentTitle(
-                                title = doc.title,
-                                isEditing = editingTabDocId == doc.id,
-                                isSelected = isSelected,
-                                onStartEditing = {
-                                    if (!doc.isScratchpad) {
-                                        onSelectTab(doc.id)
-                                        editingTabDocId = doc.id
-                                    }
-                                },
-                                onCommitRename = { newName ->
-                                    editingTabDocId = null
-                                    onRenameTab(doc.id, newName)
-                                },
-                                onCancelRename = {
-                                    editingTabDocId = null
-                                }
-                            )
-                            if (!doc.isScratchpad && documents.size > 1) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.action_close_tab),
-                                    tint = if (isSelected) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                modifier = Modifier.combinedClickable(
+                                    onClick = {
+                                        val nowMs = android.os.SystemClock.uptimeMillis()
+                                        val isDoubleTap = (lastTapDocId == doc.id) && ((nowMs - lastTapUptimeMs) <= 320L)
+                                        lastTapDocId = doc.id
+                                        lastTapUptimeMs = nowMs
+                                        if (isDoubleTap && !doc.isScratchpad) {
+                                            onSelectTab(doc.id)
+                                            editingTabDocId = doc.id
+                                        } else {
+                                            editingTabDocId = null
+                                            if (!isSelected) {
+                                                onSelectTab(doc.id)
+                                            }
+                                        }
                                     },
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .clip(CircleShape)
-                                        .clickable { onCloseTab(doc.id) }
+                                    onLongClick = { contextMenuExpanded = true }
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (doc.isDirty) {
+                                        Badge()
+                                    }
+                                    InlineEditableDocumentTitle(
+                                        title = doc.title,
+                                        isEditing = editingTabDocId == doc.id,
+                                        isSelected = isSelected,
+                                        onStartEditing = {
+                                            if (!doc.isScratchpad) {
+                                                onSelectTab(doc.id)
+                                                editingTabDocId = doc.id
+                                            }
+                                        },
+                                        onCommitRename = { newName ->
+                                            editingTabDocId = null
+                                            onRenameTab(doc.id, newName)
+                                        },
+                                        onCancelRename = {
+                                            editingTabDocId = null
+                                        }
+                                    )
+                                    if (!doc.isScratchpad && documents.size > 1) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = stringResource(R.string.action_close_tab),
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .clip(CircleShape)
+                                                .clickable { onCloseTab(doc.id) }
+                                        )
+                                    }
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = contextMenuExpanded,
+                                onDismissRequest = { contextMenuExpanded = false }
+                            ) {
+                                if (!doc.isScratchpad) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_rename_document)) },
+                                        onClick = {
+                                            contextMenuExpanded = false
+                                            onSelectTab(doc.id)
+                                            editingTabDocId = doc.id
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_save)) },
+                                    onClick = {
+                                        contextMenuExpanded = false
+                                        onSaveTab(doc.id)
+                                    }
+                                )
+                                if (index > 0) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_move_tab_left)) },
+                                        onClick = {
+                                            contextMenuExpanded = false
+                                            onMoveTab(index, index - 1)
+                                        }
+                                    )
+                                }
+                                if (index < documents.lastIndex) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_move_tab_right)) },
+                                        onClick = {
+                                            contextMenuExpanded = false
+                                            onMoveTab(index, index + 1)
+                                        }
+                                    )
+                                }
+                                if (!doc.isScratchpad && documents.size > 1) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_close_tab)) },
+                                        onClick = {
+                                            contextMenuExpanded = false
+                                            onCloseTab(doc.id)
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_close_other_tabs)) },
+                                    onClick = {
+                                        contextMenuExpanded = false
+                                        onCloseOtherTabs(doc.id)
+                                    }
                                 )
                             }
                         }
-                    }
-
-                    // Localized Tab Context Menu (Rename, Save without focus hijack, Move Left/Right, Close, Close Others)
-                    DropdownMenu(
-                        expanded = contextMenuExpanded,
-                        onDismissRequest = { contextMenuExpanded = false },
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        if (!doc.isScratchpad) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_rename_document)) },
-                                onClick = {
-                                    contextMenuExpanded = false
-                                    onSelectTab(doc.id)
-                                    editingTabDocId = doc.id
-                                }
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_save)) },
-                            onClick = {
-                                contextMenuExpanded = false
-                                onSaveTab(doc.id)
-                            }
-                        )
-                        if (index > 0) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_move_tab_left)) },
-                                onClick = {
-                                    contextMenuExpanded = false
-                                    onMoveTab(index, index - 1)
-                                }
-                            )
-                        }
-                        if (index < documents.lastIndex) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_move_tab_right)) },
-                                onClick = {
-                                    contextMenuExpanded = false
-                                    onMoveTab(index, index + 1)
-                                }
-                            )
-                        }
-                        if (!doc.isScratchpad && documents.size > 1) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_close_tab)) },
-                                onClick = {
-                                    contextMenuExpanded = false
-                                    onCloseTab(doc.id)
-                                }
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_close_other_tabs)) },
-                            onClick = {
-                                contextMenuExpanded = false
-                                onCloseOtherTabs(doc.id)
-                            }
-                        )
                     }
                 }
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
             }
 
-            // Expressive Trailing '+' Pill Button (opens File Type & Extension Selector Dialog)
-            item {
-                FilledTonalIconButton(
-                    onClick = onNewTab,
-                    modifier = Modifier.size(31.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = stringResource(R.string.action_new_file),
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
+            VerticalDivider(modifier = Modifier.height(24.dp))
+
+            IconButton(onClick = onNewTab) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = stringResource(R.string.action_new_file)
+                )
             }
         }
     }
 }
 
-/**
- * Inline-editable document title component.
- * Double-clicking or choosing Rename enters inline rename mode with the filename stem
- * immediately selected (`0 until dotIdx`) so the user can type a new name without
- * accidentally overwriting the file extension, and press Enter or click away to commit.
- */
 @Composable
 private fun InlineEditableDocumentTitle(
     title: String,
@@ -2746,12 +2426,12 @@ private fun InlineEditableDocumentTitle(
                 .width(150.dp)
                 .background(
                     MaterialTheme.colorScheme.surfaceContainerLowest,
-                    RoundedCornerShape(8.dp)
+                    MaterialTheme.shapes.extraSmall
                 )
                 .border(
                     1.dp,
                     MaterialTheme.colorScheme.primary,
-                    RoundedCornerShape(8.dp)
+                    MaterialTheme.shapes.extraSmall
                 )
                 .padding(horizontal = 8.dp, vertical = 2.dp)
                 .focusRequester(focusRequester)
@@ -2784,15 +2464,14 @@ private fun InlineEditableDocumentTitle(
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             color = if (isSelected) {
-                MaterialTheme.colorScheme.onPrimaryContainer
+                MaterialTheme.colorScheme.primary
             } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
         )
     }
 }
@@ -2828,15 +2507,23 @@ private fun ContextualV150InspectorBar(
             }
             Spacer(modifier = Modifier.weight(1f))
             if (canGrid) {
-                AssistChip(
+                FilterChip(
+                    selected = isGridActive,
                     onClick = onToggleGrid,
-                    label = { Text(if (isGridActive) "Code View (Ctrl+⇧+G)" else "Data Grid (Ctrl+⇧+G)", fontSize = 11.sp) }
+                    leadingIcon = if (isGridActive) {
+                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    } else null,
+                    label = { Text(stringResource(R.string.action_toggle_data_grid), fontSize = 11.5.sp) }
                 )
             }
             if (canPreview) {
-                AssistChip(
+                FilterChip(
+                    selected = isPreviewActive,
                     onClick = onTogglePreview,
-                    label = { Text(if (isPreviewActive) "Hide Preview" else "Live Preview (Ctrl+Alt+P)", fontSize = 11.sp) }
+                    leadingIcon = if (isPreviewActive) {
+                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    } else null,
+                    label = { Text(stringResource(R.string.action_toggle_live_preview), fontSize = 11.5.sp) }
                 )
             }
         }
@@ -3147,17 +2834,8 @@ private fun AdaptiveEditorSplitWorkspace(
     }
 }
 
-/**
- * Full-width Material 3 Expressive Bottom Status Bar.
- *
- * **Bottom-Left Corner Guarantee:**
- * The installed version pill (`v1.2.0`) is permanently anchored at index `0` at the true
- * bottom-left corner of the screen (`x = 0, y = bottom`) in both Googlebook OS Desktop mode
- * and Android Compact Mobile mode. On compact mobile, the version pill stays pinned on the left
- * while the remaining status telemetry & pickers scroll horizontally to its right.
- */
 @Composable
-private fun ExpressiveBottomStatusBar(
+private fun NativeBottomStatusBar(
     uiState: GravityEditUiState,
     onSelectEncoding: (DocumentEncoding) -> Unit,
     onSelectLineEnding: (LineEnding) -> Unit,
@@ -3181,61 +2859,41 @@ private fun ExpressiveBottomStatusBar(
     var languageMenuExpanded by remember { mutableStateOf(false) }
 
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 3.dp,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 2.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .height(30.dp)
+            .height(32.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 6.dp, end = 8.dp),
+                .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 0. PINNED BOTTOM-LEFT CORNER VERSION PILL (always visible, never scrolled away)
-            Surface(
-                shape = CircleShape,
-                color = if (updateAvailable) {
-                    MaterialTheme.colorScheme.primaryContainer
-                } else {
-                    MaterialTheme.colorScheme.secondaryContainer
-                },
-                border = BorderStroke(
-                    width = 1.dp,
+            // 0. PINNED BOTTOM-LEFT CORNER VERSION BUTTON
+            TextButton(
+                onClick = onOpenUpdateModal,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier
+                    .height(26.dp)
+                    .semantics { contentDescription = "$checkUpdatesLabel v$versionClean" }
+            ) {
+                Text(
+                    text = if (updateAvailable) {
+                        "v$versionClean • ⬆ ${uiState.latestReleaseInfo?.tagName ?: "Update"}"
+                    } else {
+                        "v$versionClean"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
                     color = if (updateAvailable) {
                         MaterialTheme.colorScheme.primary
                     } else {
-                        MaterialTheme.colorScheme.outlineVariant
-                    }
-                ),
-                modifier = Modifier
-                    .height(22.dp)
-                    .semantics { contentDescription = "$checkUpdatesLabel v$versionClean" }
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpenUpdateModal)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = if (updateAvailable) {
-                            "v$versionClean • ⬆ ${uiState.latestReleaseInfo?.tagName ?: "Update"}"
-                        } else {
-                            "v$versionClean"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (updateAvailable) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        },
-                        maxLines = 1
-                    )
-                }
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1
+                )
             }
 
             if (doc != null) {
@@ -3245,7 +2903,7 @@ private fun ExpressiveBottomStatusBar(
                 VerticalDivider(
                     modifier = Modifier
                         .height(16.dp)
-                        .padding(horizontal = 6.dp),
+                        .padding(horizontal = 4.dp),
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
 
@@ -3260,75 +2918,47 @@ private fun ExpressiveBottomStatusBar(
                 Row(
                     modifier = telemetryModifier,
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Cursor Line:Col Pill (Clickable -> Go to Line Dialog)
-                    StatusInteractivePill(
+                    StatusTextAction(
                         text = stringResource(R.string.status_cursor_pos, lineNum, colNum),
                         emphasized = true,
                         onClick = onOpenGoToLine
                     )
 
                     if (uiState.gitStatusSummary != null) {
-                        StatusInteractivePill(
+                        StatusTextAction(
                             text = "⎇ ${uiState.gitStatusSummary.branchName}",
                             emphasized = false,
                             onClick = onCompareBaseline
                         )
                     } else if (uiState.activeGutterChanges.isNotEmpty()) {
-                        StatusInteractivePill(
+                        StatusTextAction(
                             text = "± ${uiState.activeGutterChanges.size} ln",
                             emphasized = false,
                             onClick = onCompareBaseline
                         )
                     }
 
-                    // PSScriptAnalyzer Live Diagnostics Status Pill
                     if (doc.language == SyntaxLanguage.POWERSHELL) {
                         val diagCount = uiState.diagnostics.size
-                        Surface(
-                            shape = CircleShape,
-                            color = if (diagCount == 0) {
-                                MaterialTheme.colorScheme.surfaceContainer
-                            } else {
-                                MaterialTheme.colorScheme.tertiaryContainer
-                            },
-                            modifier = Modifier
-                                .height(22.dp)
-                                .clip(CircleShape)
-                                .clickable(onClick = onOpenDiagnostics)
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = if (diagCount == 0) "✓ 0 Issues" else "⚠ $diagCount Issues",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (diagCount == 0) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onTertiaryContainer
-                                    },
-                                    maxLines = 1
-                                )
-                            }
-                        }
+                        StatusTextAction(
+                            text = if (diagCount == 0) "✓ 0" else "⚠ $diagCount",
+                            emphasized = diagCount > 0,
+                            onClick = onOpenDiagnostics
+                        )
                     }
 
-                    // Command Palette Quick Trigger Pill
-                    StatusInteractivePill(
-                        text = "⌘ Ctrl+P",
+                    StatusTextAction(
+                        text = "Ctrl+P",
                         emphasized = false,
                         onClick = onOpenCommandPalette
                     )
 
                     if (doc.bookmarkedLines.isNotEmpty()) {
                         Text(
-                            text = "🔖 ${doc.bookmarkedLines.size}",
+                            text = "🔖 ${doc.bookmarkedLines.count()}",
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -3337,7 +2967,6 @@ private fun ExpressiveBottomStatusBar(
                         Text(
                             text = stringResource(R.string.badge_fast_viewport),
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.tertiary
                         )
                     }
@@ -3346,12 +2975,10 @@ private fun ExpressiveBottomStatusBar(
                         Text(
                             text = stringResource(R.string.badge_live_tail),
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
 
-                    // Selection or Document Stats
                     Text(
                         text = if (selStats.hasSelection) {
                             stringResource(
@@ -3368,45 +2995,27 @@ private fun ExpressiveBottomStatusBar(
                         maxLines = 1
                     )
 
-                    if (isCompactMobile) {
-                        if (uiState.statusBannerMessage != null) {
-                            Text(
-                                text = "• ${uiState.statusBannerMessage}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                maxLines = 1
-                            )
-                        }
-                    } else {
-                        if (uiState.statusBannerMessage != null) {
-                            Text(
-                                text = "• ${uiState.statusBannerMessage}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.tertiary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                        } else {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+                    if (!isCompactMobile) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
 
-                    // Interactive Encoding Picker Pill
+                    // Encoding Dropdown
                     Box {
-                        StatusInteractivePill(
+                        StatusTextAction(
                             text = doc.encoding.displayName,
                             emphasized = false,
                             onClick = { encodingMenuExpanded = true }
                         )
                         DropdownMenu(
                             expanded = encodingMenuExpanded,
-                            onDismissRequest = { encodingMenuExpanded = false },
-                            shape = RoundedCornerShape(16.dp)
+                            onDismissRequest = { encodingMenuExpanded = false }
                         ) {
                             DocumentEncoding.entries.forEach { enc ->
                                 DropdownMenuItem(
                                     text = { Text(enc.displayName) },
+                                    trailingIcon = if (enc == doc.encoding) {
+                                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else null,
                                     onClick = {
                                         encodingMenuExpanded = false
                                         onSelectEncoding(enc)
@@ -3416,21 +3025,23 @@ private fun ExpressiveBottomStatusBar(
                         }
                     }
 
-                    // Interactive Line Ending Picker Pill (LF, CRLF, CR)
+                    // Line Ending Dropdown
                     Box {
-                        StatusInteractivePill(
+                        StatusTextAction(
                             text = doc.lineEnding.badge,
                             emphasized = false,
                             onClick = { lineEndingMenuExpanded = true }
                         )
                         DropdownMenu(
                             expanded = lineEndingMenuExpanded,
-                            onDismissRequest = { lineEndingMenuExpanded = false },
-                            shape = RoundedCornerShape(16.dp)
+                            onDismissRequest = { lineEndingMenuExpanded = false }
                         ) {
                             LineEnding.entries.forEach { le ->
                                 DropdownMenuItem(
                                     text = { Text(le.displayName) },
+                                    trailingIcon = if (le == doc.lineEnding) {
+                                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else null,
                                     onClick = {
                                         lineEndingMenuExpanded = false
                                         onSelectLineEnding(le)
@@ -3440,21 +3051,23 @@ private fun ExpressiveBottomStatusBar(
                         }
                     }
 
-                    // Interactive Syntax Language Selector Pill
+                    // Syntax Language Dropdown
                     Box {
-                        StatusInteractivePill(
+                        StatusTextAction(
                             text = doc.language.displayName,
                             emphasized = true,
                             onClick = { languageMenuExpanded = true }
                         )
                         DropdownMenu(
                             expanded = languageMenuExpanded,
-                            onDismissRequest = { languageMenuExpanded = false },
-                            shape = RoundedCornerShape(16.dp)
+                            onDismissRequest = { languageMenuExpanded = false }
                         ) {
                             SyntaxLanguage.entries.forEach { lang ->
                                 DropdownMenuItem(
                                     text = { Text(lang.displayName) },
+                                    trailingIcon = if (lang == doc.language) {
+                                        { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else null,
                                     onClick = {
                                         languageMenuExpanded = false
                                         onSelectLanguage(lang)
@@ -3464,40 +3077,31 @@ private fun ExpressiveBottomStatusBar(
                         }
                     }
 
-                    // Expressive Connected Zoom Pill (- / 100% / +)
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.height(22.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                    // Native IconButtons + TextButton Zoom Control
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { onAdjustZoom(-10) },
+                            modifier = Modifier.size(24.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ZoomOut,
                                 contentDescription = stringResource(R.string.cd_zoom_out),
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clip(CircleShape)
-                                    .clickable { onAdjustZoom(-10) }
+                                modifier = Modifier.size(15.dp)
                             )
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = stringResource(R.string.status_zoom, uiState.zoomPercent),
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .clickable(onClick = onResetZoom)
-                            )
-                            Spacer(modifier = Modifier.width(5.dp))
+                        }
+                        StatusTextAction(
+                            text = stringResource(R.string.status_zoom, uiState.zoomPercent),
+                            emphasized = false,
+                            onClick = onResetZoom
+                        )
+                        IconButton(
+                            onClick = { onAdjustZoom(10) },
+                            modifier = Modifier.size(24.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.ZoomIn,
                                 contentDescription = stringResource(R.string.cd_zoom_in),
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clip(CircleShape)
-                                    .clickable { onAdjustZoom(10) }
+                                modifier = Modifier.size(15.dp)
                             )
                         }
                     }
@@ -3508,35 +3112,27 @@ private fun ExpressiveBottomStatusBar(
 }
 
 @Composable
-private fun StatusInteractivePill(
+private fun StatusTextAction(
     text: String,
     emphasized: Boolean,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier
-            .height(22.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
+    TextButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+        modifier = Modifier.height(26.dp)
     ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Medium,
-                color = if (emphasized) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                maxLines = 1
-            )
-        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = if (emphasized) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (emphasized) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1
+        )
     }
 }
 
@@ -3563,10 +3159,10 @@ private fun ExternalModificationBanner(
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 modifier = Modifier.weight(1f)
             )
-            OutlinedButton(onClick = onReload, shape = CircleShape) {
+            FilledTonalButton(onClick = onReload) {
                 Text(stringResource(R.string.action_reload), fontSize = 11.5.sp)
             }
-            OutlinedButton(onClick = onKeepEdits, shape = CircleShape) {
+            OutlinedButton(onClick = onKeepEdits) {
                 Text(stringResource(R.string.action_keep_mine), fontSize = 11.5.sp)
             }
         }
@@ -3588,10 +3184,10 @@ private fun AndroidScriptRunnerDrawer(
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 4.dp,
+        tonalElevation = 2.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .height(176.dp)
+            .height(180.dp)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
@@ -3624,24 +3220,21 @@ private fun AndroidScriptRunnerDrawer(
                 AssistChip(
                     onClick = viewModel::runSelectionOrCurrentLine,
                     leadingIcon = { Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                    label = { Text(stringResource(R.string.runner_run_line), fontSize = 11.sp) },
-                    shape = CircleShape
+                    label = { Text(stringResource(R.string.runner_run_line), fontSize = 11.sp) }
                 )
                 AssistChip(
                     onClick = viewModel::evaluateWorksheetInline,
                     leadingIcon = { Icon(Icons.Default.Terminal, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                    label = { Text(stringResource(R.string.runner_worksheet), fontSize = 11.sp) },
-                    shape = CircleShape
+                    label = { Text(stringResource(R.string.runner_worksheet), fontSize = 11.sp) }
                 )
                 AssistChip(
                     onClick = viewModel::shareActiveScriptToExternalTerminal,
                     leadingIcon = { Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                    label = { Text(stringResource(R.string.runner_share), fontSize = 11.sp) },
-                    shape = CircleShape
+                    label = { Text(stringResource(R.string.runner_share), fontSize = 11.sp) }
                 )
                 IconButton(
                     onClick = { viewModel.setRunnerDrawerVisible(false) },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(30.dp)
                 ) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cd_close_output), modifier = Modifier.size(16.dp))
                 }

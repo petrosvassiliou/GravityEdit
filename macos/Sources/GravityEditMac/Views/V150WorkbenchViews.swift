@@ -34,7 +34,6 @@ public struct ParameterFormSheetView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            // Header
             HStack(spacing: 10) {
                 Image(systemName: "slider.horizontal.below.rectangle")
                     .font(.title3)
@@ -49,92 +48,65 @@ public struct ParameterFormSheetView: View {
                 Spacer()
                 Button(vm.tr(.done)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
             }
             .padding(16)
             .background(.bar)
 
-            Divider().opacity(0.35)
+            Divider()
 
             if vm.parameterFormSpecs.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "curlybraces.square")
-                        .font(.system(size: 34))
-                        .foregroundStyle(.secondary)
-                    Text(vm.tr(.showCommandEmptyTitle))
-                        .font(.callout.weight(.medium))
-                    Text(vm.tr(.showCommandEmptyHint))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 420)
-                }
+                ContentUnavailableView(
+                    vm.tr(.showCommandEmptyTitle),
+                    systemImage: "curlybraces.square",
+                    description: Text(vm.tr(.showCommandEmptyHint))
+                )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(24)
             } else if let spec = activeSpec {
                 VStack(alignment: .leading, spacing: 12) {
-                    if vm.parameterFormSpecs.count > 1 {
-                        HStack {
-                            Text("Command / Function:")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            Picker("", selection: $selectedSpecIndex) {
+                    Form {
+                        if vm.parameterFormSpecs.count > 1 {
+                            Picker("Command:", selection: $selectedSpecIndex) {
                                 ForEach(Array(vm.parameterFormSpecs.enumerated()), id: \.offset) { idx, item in
                                     Text(item.isFunction ? "fn \(item.commandName)" : "script \(item.commandName)")
                                         .tag(idx)
                                 }
                             }
-                            .labelsHidden()
-                            .frame(maxWidth: 320)
                             .onChange(of: selectedSpecIndex) { _, _ in
                                 seedDefaults(for: activeSpec)
                             }
-                            Spacer()
                         }
-                    }
 
-                    if let synopsis = spec.synopsis, !synopsis.isEmpty {
-                        Text(synopsis)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .liquidGlassCard(cornerRadius: 10)
-                    }
+                        if let synopsis = spec.synopsis, !synopsis.isEmpty {
+                            Section(vm.tr(.synopsisHeader)) {
+                                Text(synopsis)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
 
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 10) {
+                        Section(vm.tr(.parametersHeader)) {
                             if spec.parameters.isEmpty {
                                 Text("“\(spec.commandName)” takes no declared parameters.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
-                                    .padding(.vertical, 12)
                             } else {
                                 ForEach(spec.parameters) { param in
                                     parameterRow(param)
                                 }
                             }
                         }
-                        .padding(.vertical, 4)
                     }
+                    .formStyle(.grouped)
 
-                    Divider().opacity(0.35)
-
-                    // Live Command Preview
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(vm.tr(.synthesizedCommand))
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(.secondary)
+                    GroupBox(vm.tr(.synthesizedCommand)) {
                         Text(generatedCommand)
                             .font(.system(size: 12, weight: .medium, design: .monospaced))
                             .textSelection(.enabled)
-                            .padding(10)
+                            .padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-                            )
+                            .background(Color(nsColor: .textBackgroundColor))
                     }
 
                     HStack(spacing: 10) {
@@ -144,7 +116,7 @@ public struct ParameterFormSheetView: View {
                         } label: {
                             Label(vm.tr(.copy), systemImage: "doc.on.doc")
                         }
-                        .liquidGlassButton()
+                        .buttonStyle(.bordered)
 
                         Spacer()
 
@@ -153,7 +125,7 @@ public struct ParameterFormSheetView: View {
                         } label: {
                             Label(vm.tr(.insertIntoScript), systemImage: "text.insert")
                         }
-                        .liquidGlassButton()
+                        .buttonStyle(.bordered)
 
                         Button {
                             vm.applyGeneratedParameterCommand(generatedCommand, executeImmediately: true)
@@ -161,7 +133,7 @@ public struct ParameterFormSheetView: View {
                             Label(vm.tr(.runNow), systemImage: "play.fill")
                         }
                         .keyboardShortcut(.defaultAction)
-                        .liquidGlassButton(prominent: true)
+                        .buttonStyle(.borderedProminent)
                     }
                 }
                 .padding(16)
@@ -175,57 +147,34 @@ public struct ParameterFormSheetView: View {
 
     @ViewBuilder
     private func parameterRow(_ param: ParameterFieldSpec) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
-                Text("-\(param.name)")
-                    .font(.system(size: 12.5, weight: .semibold, design: .monospaced))
-                Text("[\(param.typeName)]")
-                    .font(.system(size: 10.5, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                if param.isMandatory {
-                    Text(vm.tr(.mandatoryBadge))
-                        .font(.system(size: 9.5, weight: .bold))
-                        .foregroundStyle(.orange)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 1)
-                        .background(Color.orange.opacity(0.15), in: Capsule())
-                }
-                Spacer()
-            }
-
-            if let help = param.helpMessage, !help.isEmpty {
-                Text(help)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-            }
-
-            if param.isSwitch {
-                Toggle(
-                    "Include -\(param.name) switch",
-                    isOn: Binding(
-                        get: { switchStates[param.name] ?? false },
-                        set: { switchStates[param.name] = $0 }
-                    )
+        let labelTitle = param.isMandatory ? "-\(param.name) * [\(param.typeName)]" : "-\(param.name) [\(param.typeName)]"
+        if param.isSwitch {
+            Toggle(
+                labelTitle,
+                isOn: Binding(
+                    get: { switchStates[param.name] ?? false },
+                    set: { switchStates[param.name] = $0 }
                 )
-                .toggleStyle(.switch)
-                .controlSize(.small)
-            } else if !param.validateSetOptions.isEmpty {
-                Picker(
-                    "",
-                    selection: Binding(
-                        get: { fieldValues[param.name] ?? (param.defaultValue ?? param.validateSetOptions.first ?? "") },
-                        set: { fieldValues[param.name] = $0 }
-                    )
-                ) {
-                    Text("(Omit)").tag("")
-                    ForEach(param.validateSetOptions, id: \.self) { opt in
-                        Text(opt).tag(opt)
-                    }
+            )
+            .help(param.helpMessage ?? "")
+        } else if !param.validateSetOptions.isEmpty {
+            Picker(
+                labelTitle,
+                selection: Binding(
+                    get: { fieldValues[param.name] ?? (param.defaultValue ?? param.validateSetOptions.first ?? "") },
+                    set: { fieldValues[param.name] = $0 }
+                )
+            ) {
+                Text("(Omit)").tag("")
+                ForEach(param.validateSetOptions, id: \.self) { opt in
+                    Text(opt).tag(opt)
                 }
-                .labelsHidden()
-            } else {
+            }
+            .help(param.helpMessage ?? "")
+        } else {
+            LabeledContent(labelTitle) {
                 TextField(
-                    param.defaultValue.map { "Default: \($0)" } ?? "Enter \(param.typeName) value…",
+                    param.defaultValue.map { "Default: \($0)" } ?? "Enter \(param.typeName)…",
                     text: Binding(
                         get: { fieldValues[param.name] ?? "" },
                         set: { fieldValues[param.name] = $0 }
@@ -234,9 +183,8 @@ public struct ParameterFormSheetView: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: 12, design: .monospaced))
             }
+            .help(param.helpMessage ?? "")
         }
-        .padding(10)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 
     private func seedDefaults(for spec: ParameterFormSpec?) {
@@ -289,43 +237,50 @@ public struct QuickHelpSheetView: View {
                     vm.searchQuickHelp(query: searchInput.isEmpty ? vm.activeHelpTopic.name : searchInput, preferLivePwsh: true)
                 }
                 .controlSize(.small)
-                .liquidGlassButton()
+                .buttonStyle(.bordered)
                 Button(vm.tr(.done)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .liquidGlassButton()
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
             }
             .padding(14)
             .background(.bar)
 
-            Divider().opacity(0.35)
+            Divider()
 
             HSplitView {
                 // Left Cmdlet Catalog
-                VStack(spacing: 8) {
+                VStack(spacing: 6) {
                     TextField(vm.tr(.searchCmdletPlaceholder), text: $searchInput)
                         .textFieldStyle(.roundedBorder)
+                        .controlSize(.small)
                         .onSubmit {
                             vm.searchQuickHelp(query: searchInput, preferLivePwsh: false)
                         }
                         .padding(.horizontal, 10)
-                        .padding(.top, 10)
+                        .padding(.top, 8)
 
-                    List(filteredCatalog) { item in
-                        Button {
-                            searchInput = item.name
-                            vm.activeHelpTopic = item
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.name)
-                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                Text(item.moduleName)
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                    List(
+                        filteredCatalog,
+                        selection: Binding(
+                            get: { vm.activeHelpTopic.id },
+                            set: { newId in
+                                if let found = filteredCatalog.first(where: { $0.id == newId }) {
+                                    searchInput = found.name
+                                    vm.activeHelpTopic = found
+                                }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        )
+                    ) { item in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.name)
+                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            Text(item.moduleName)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
                         }
-                        .buttonStyle(.plain)
+                        .tag(item.id)
                     }
                     .listStyle(.sidebar)
                 }
@@ -341,88 +296,84 @@ public struct QuickHelpSheetView: View {
                             Spacer()
                             Text(topic.sourceBadge)
                                 .font(.caption2.weight(.semibold))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .liquidGlassCapsule()
+                                .foregroundStyle(.secondary)
                         }
 
                         Text("Module: \(topic.moduleName)")
                             .font(.caption)
                             .foregroundStyle(.secondary)
 
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(vm.tr(.synopsisHeader))
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(.secondary)
+                        GroupBox(vm.tr(.synopsisHeader)) {
                             Text(topic.synopsis)
                                 .font(.body)
                                 .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(4)
                         }
 
                         if !topic.syntax.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(vm.tr(.syntaxHeader))
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(.secondary)
-                                ForEach(topic.syntax, id: \.self) { syn in
-                                    Text(syn)
-                                        .font(.system(size: 11.5, design: .monospaced))
-                                        .textSelection(.enabled)
-                                        .padding(10)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                            GroupBox(vm.tr(.syntaxHeader)) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    ForEach(topic.syntax, id: \.self) { syn in
+                                        Text(syn)
+                                            .font(.system(size: 11.5, design: .monospaced))
+                                            .textSelection(.enabled)
+                                            .padding(8)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .background(Color(nsColor: .textBackgroundColor))
+                                    }
                                 }
+                                .padding(2)
                             }
                         }
 
                         if !topic.parameters.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(vm.tr(.parametersHeader))
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(.secondary)
-                                ForEach(topic.parameters) { p in
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        HStack {
-                                            Text("-\(p.name) <\(p.typeName)>")
-                                                .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                                            if p.isMandatory {
-                                                Text(vm.tr(.mandatoryBadge))
-                                                    .font(.caption2.weight(.bold))
-                                                    .foregroundStyle(.orange)
+                            GroupBox(vm.tr(.parametersHeader)) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    ForEach(topic.parameters) { p in
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            HStack {
+                                                Text("-\(p.name) <\(p.typeName)>")
+                                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                                if p.isMandatory {
+                                                    Text(vm.tr(.mandatoryBadge))
+                                                        .font(.caption2.weight(.bold))
+                                                        .foregroundStyle(.orange)
+                                                }
                                             }
+                                            Text(p.description)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
                                         }
-                                        Text(p.description)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.vertical, 2)
                                     }
-                                    .padding(8)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 7))
                                 }
+                                .padding(4)
                             }
                         }
 
                         if !topic.examples.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(vm.tr(.examplesHeader))
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(.secondary)
-                                ForEach(topic.examples, id: \.self) { ex in
-                                    HStack {
-                                        Text(ex)
-                                            .font(.system(size: 11.5, design: .monospaced))
-                                            .textSelection(.enabled)
-                                        Spacer()
-                                        Button(vm.tr(.copy)) {
-                                            NSPasteboard.general.clearContents()
-                                            NSPasteboard.general.setString(ex, forType: .string)
+                            GroupBox(vm.tr(.examplesHeader)) {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    ForEach(topic.examples, id: \.self) { ex in
+                                        HStack {
+                                            Text(ex)
+                                                .font(.system(size: 11.5, design: .monospaced))
+                                                .textSelection(.enabled)
+                                            Spacer()
+                                            Button(vm.tr(.copy)) {
+                                                NSPasteboard.general.clearContents()
+                                                NSPasteboard.general.setString(ex, forType: .string)
+                                            }
+                                            .controlSize(.mini)
+                                            .buttonStyle(.bordered)
                                         }
-                                        .controlSize(.mini)
-                                        .liquidGlassButton()
+                                        .padding(6)
+                                        .background(Color(nsColor: .textBackgroundColor))
                                     }
-                                    .padding(9)
-                                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
                                 }
+                                .padding(2)
                             }
                         }
                     }
@@ -473,16 +424,16 @@ public struct PesterRunnerSheetView: View {
                     Label(vm.isRunningPester ? vm.tr(.runningEllipsis) : vm.tr(.rerunTests), systemImage: "arrow.clockwise")
                 }
                 .disabled(vm.isRunningPester)
-                .liquidGlassButton(prominent: true)
+                .buttonStyle(.borderedProminent)
 
                 Button(vm.tr(.close)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
             }
             .padding(14)
             .background(.bar)
 
-            Divider().opacity(0.35)
+            Divider()
 
             if vm.isRunningPester {
                 VStack(spacing: 10) {
@@ -494,19 +445,12 @@ public struct PesterRunnerSheetView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let suite = vm.lastPesterSuiteResult {
                 if suite.results.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "doc.text.magnifyingglass")
-                            .font(.system(size: 32))
-                            .foregroundStyle(.secondary)
-                        Text(suite.rawOutput)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                        Text("Example: Describe 'Math' { It 'adds numbers' { (2 + 2) | Should -Be 4 } }")
-                            .font(.system(size: 11.5, design: .monospaced))
-                            .foregroundStyle(.tertiary)
-                    }
+                    ContentUnavailableView(
+                        suite.rawOutput,
+                        systemImage: "doc.text.magnifyingglass",
+                        description: Text("Describe 'Math' { It 'adds numbers' { (2 + 2) | Should -Be 4 } }")
+                    )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .padding(20)
                 } else {
                     List(suite.results) { item in
                         VStack(alignment: .leading, spacing: 4) {
@@ -540,6 +484,7 @@ public struct PesterRunnerSheetView: View {
                         }
                         .padding(.vertical, 3)
                     }
+                    .listStyle(.inset(alternatesRowBackgrounds: true))
                 }
             } else {
                 Spacer()
@@ -596,16 +541,16 @@ public struct SFTPBrowserSheetView: View {
                 Spacer()
                 Button(vm.tr(.close)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
             }
             .padding(14)
             .background(.bar)
 
-            Divider().opacity(0.35)
+            Divider()
 
             HSplitView {
                 // Saved SFTP Bookmarks Sidebar
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Text(vm.tr(.savedBookmarks))
                             .font(.caption.weight(.semibold))
@@ -615,12 +560,15 @@ public struct SFTPBrowserSheetView: View {
                             guard !host.trimmingCharacters(in: .whitespaces).isEmpty else { return }
                             vm.saveSftpProfile(activeProfileDraft)
                         } label: {
-                            Image(systemName: "plus.circle")
+                            Image(systemName: "plus")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.borderless)
+                        .controlSize(.small)
                     }
                     .padding(.horizontal, 12)
-                    .padding(.top, 10)
+                    .padding(.vertical, 8)
+
+                    Divider()
 
                     if vm.sftpProfiles.isEmpty {
                         Text(vm.tr(.sftpNoBookmarksHint))
@@ -637,11 +585,12 @@ public struct SFTPBrowserSheetView: View {
                                     } label: {
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(prof.name)
-                                                .font(.system(size: 12, weight: .semibold))
+                                                .font(.system(size: 12, weight: .medium))
                                             Text("\(prof.username)@\(prof.host):\(prof.port)")
                                                 .font(.caption2)
                                                 .foregroundStyle(.secondary)
                                         }
+                                        .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                     Spacer()
@@ -649,10 +598,10 @@ public struct SFTPBrowserSheetView: View {
                                         vm.deleteSftpProfile(id: prof.id)
                                     } label: {
                                         Image(systemName: "trash")
-                                            .font(.caption2)
                                             .foregroundStyle(.secondary)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(.borderless)
+                                    .controlSize(.mini)
                                 }
                             }
                         }
@@ -661,40 +610,43 @@ public struct SFTPBrowserSheetView: View {
                 }
                 .frame(minWidth: 195, maxWidth: 230)
 
-                // Connection Form + Remote Directory Listing
+                // Connection GroupBox + Remote Directory Listing
                 VStack(alignment: .leading, spacing: 10) {
-                    Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
-                        GridRow {
-                            Text(vm.tr(.hostLabel))
-                                .font(.caption.weight(.semibold))
-                            TextField("server.example.com", text: $host)
-                                .textFieldStyle(.roundedBorder)
-                            Text(vm.tr(.portLabel))
-                                .font(.caption.weight(.semibold))
-                            TextField("22", text: $portText)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(width: 64)
+                    GroupBox {
+                        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
+                            GridRow {
+                                Text(vm.tr(.hostLabel))
+                                    .font(.caption.weight(.semibold))
+                                TextField("server.example.com", text: $host)
+                                    .textFieldStyle(.roundedBorder)
+                                Text(vm.tr(.portLabel))
+                                    .font(.caption.weight(.semibold))
+                                TextField("22", text: $portText)
+                                    .textFieldStyle(.roundedBorder)
+                                    .frame(width: 64)
+                            }
+                            GridRow {
+                                Text(vm.tr(.userLabel))
+                                    .font(.caption.weight(.semibold))
+                                TextField("deploy", text: $username)
+                                    .textFieldStyle(.roundedBorder)
+                                Text(vm.tr(.bookmarkLabel))
+                                    .font(.caption.weight(.semibold))
+                                TextField("Prod", text: $profileName)
+                                    .textFieldStyle(.roundedBorder)
+                            }
+                            GridRow {
+                                Text(vm.tr(.sshKeyLabel))
+                                    .font(.caption.weight(.semibold))
+                                TextField("~/.ssh/id_ed25519", text: $keyFilePath)
+                                    .textFieldStyle(.roundedBorder)
+                                Text(vm.tr(.passwordLabel))
+                                    .font(.caption.weight(.semibold))
+                                SecureField("••••••", text: $sessionPassword)
+                                    .textFieldStyle(.roundedBorder)
+                            }
                         }
-                        GridRow {
-                            Text(vm.tr(.userLabel))
-                                .font(.caption.weight(.semibold))
-                            TextField("deploy", text: $username)
-                                .textFieldStyle(.roundedBorder)
-                            Text(vm.tr(.bookmarkLabel))
-                                .font(.caption.weight(.semibold))
-                            TextField("Prod", text: $profileName)
-                                .textFieldStyle(.roundedBorder)
-                        }
-                        GridRow {
-                            Text(vm.tr(.sshKeyLabel))
-                                .font(.caption.weight(.semibold))
-                            TextField("~/.ssh/id_ed25519", text: $keyFilePath)
-                                .textFieldStyle(.roundedBorder)
-                            Text(vm.tr(.passwordLabel))
-                                .font(.caption.weight(.semibold))
-                            SecureField("••••••", text: $sessionPassword)
-                                .textFieldStyle(.roundedBorder)
-                        }
+                        .padding(4)
                     }
 
                     HStack(spacing: 8) {
@@ -706,7 +658,7 @@ public struct SFTPBrowserSheetView: View {
                             Image(systemName: "arrow.up")
                         }
                         .disabled(currentRemotePath == "/" || isLoadingDir)
-                        .liquidGlassButton()
+                        .buttonStyle(.bordered)
 
                         TextField("/var/www", text: $currentRemotePath)
                             .textFieldStyle(.roundedBorder)
@@ -721,7 +673,7 @@ public struct SFTPBrowserSheetView: View {
                             Label(isLoadingDir ? vm.tr(.connectingEllipsis) : vm.tr(.browseAction), systemImage: "arrow.clockwise")
                         }
                         .disabled(host.trimmingCharacters(in: .whitespaces).isEmpty || isLoadingDir)
-                        .liquidGlassButton(prominent: true)
+                        .buttonStyle(.borderedProminent)
                     }
 
                     if let err = vm.sftpErrorMessage {
@@ -740,14 +692,11 @@ public struct SFTPBrowserSheetView: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else if entries.isEmpty {
-                        VStack(spacing: 8) {
-                            Image(systemName: "externaldrive.connected.to.line.below")
-                                .font(.system(size: 28))
-                                .foregroundStyle(.secondary)
-                            Text(vm.tr(.sftpEmptyBrowseHint))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+                        ContentUnavailableView(
+                            vm.tr(.sftpSheetTitle),
+                            systemImage: "externaldrive.connected.to.line.below",
+                            description: Text(vm.tr(.sftpEmptyBrowseHint))
+                        )
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         List(entries) { entry in
@@ -781,6 +730,7 @@ public struct SFTPBrowserSheetView: View {
                                 .buttonStyle(.bordered)
                             }
                         }
+                        .listStyle(.inset(alternatesRowBackgrounds: true))
                     }
                 }
                 .padding(14)
@@ -830,7 +780,7 @@ public struct SFTPBrowserSheetView: View {
     }
 }
 
-// MARK: - 5. Structured CSV / TSV / JSON Data Grid Inspector (⌃⇧G)
+// MARK: - 5. Native macOS Structured CSV / TSV / JSON Data Grid Inspector (⌃⇧G)
 
 public struct StructuredDataGridView: View {
     public let document: EditorDocument
@@ -876,30 +826,21 @@ public struct StructuredDataGridView: View {
     public var body: some View {
         let table = parsedTable
         let visibleRows = StructuredDataGridEngine.filterRows(table, query: filterQuery)
+        let altColors = NSColor.alternatingContentBackgroundColors
 
         VStack(spacing: 0) {
-            // Grid Toolbar
+            // Native macOS Grid Bar
             HStack(spacing: 10) {
-                Image(systemName: "tablecells.fill")
-                    .foregroundStyle(Color.accentColor)
-                Text(formatBadge)
+                Label(formatBadge, systemImage: "tablecells")
                     .font(.caption.weight(.semibold))
                 Text("• \(table.rows.count) rows × \(table.headers.count) cols")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
 
-                HStack(spacing: 5) {
-                    Image(systemName: "line.3.horizontal.decrease.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    TextField(LocalizationCatalog.tr(.filterRowsPlaceholder, language: language), text: $filterQuery)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 12))
-                        .frame(width: 180)
-                }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .liquidGlassCapsule()
+                TextField(LocalizationCatalog.tr(.filterRowsPlaceholder, language: language), text: $filterQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .controlSize(.small)
+                    .frame(width: 190)
 
                 Spacer()
 
@@ -908,31 +849,33 @@ public struct StructuredDataGridView: View {
                     onUpdateContent(StructuredDataGridEngine.serializeTable(next))
                 } label: {
                     Label(LocalizationCatalog.tr(.addRowAction, language: language), systemImage: "plus")
-                        .font(.caption.weight(.semibold))
                 }
                 .controlSize(.small)
-                .liquidGlassButton()
+                .buttonStyle(.bordered)
 
                 Button {
                     onExitGrid()
                 } label: {
                     Label(LocalizationCatalog.tr(.codeViewAction, language: language), systemImage: "chevron.left.forwardslash.chevron.right")
-                        .font(.caption.weight(.semibold))
                 }
                 .controlSize(.small)
-                .liquidGlassButton(prominent: true)
+                .buttonStyle(.borderedProminent)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 7)
+            .padding(.vertical, 6)
             .background(.bar)
 
-            Divider().opacity(0.35)
+            Divider()
 
-            // Crisp Tabular Content Area
+            // Native macOS Alternating-Row Tabular Content Area
             ScrollView([.horizontal, .vertical]) {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     Section {
-                        ForEach(visibleRows, id: \.originalRowIndex) { item in
+                        ForEach(Array(visibleRows.enumerated()), id: \.element.originalRowIndex) { displayIdx, item in
+                            let rowBg = altColors.isEmpty
+                                ? Color(nsColor: .textBackgroundColor)
+                                : Color(nsColor: altColors[displayIdx % altColors.count])
+
                             HStack(spacing: 0) {
                                 Text("\(item.originalRowIndex + 1)")
                                     .font(.system(size: 11, design: .monospaced))
@@ -964,7 +907,7 @@ public struct StructuredDataGridView: View {
                                     .frame(width: 175, alignment: .leading)
                                     .overlay(alignment: .trailing) {
                                         Rectangle()
-                                            .fill(Color.primary.opacity(0.08))
+                                            .fill(Color(nsColor: .gridColor))
                                             .frame(width: 1)
                                     }
                                 }
@@ -974,15 +917,16 @@ public struct StructuredDataGridView: View {
                                     onUpdateContent(StructuredDataGridEngine.serializeTable(updated))
                                 } label: {
                                     Image(systemName: "trash")
-                                        .font(.caption2)
                                         .foregroundStyle(.secondary)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.borderless)
+                                .controlSize(.mini)
                                 .padding(.horizontal, 10)
                             }
+                            .background(rowBg)
                             .overlay(alignment: .bottom) {
                                 Rectangle()
-                                    .fill(Color.primary.opacity(0.07))
+                                    .fill(Color(nsColor: .gridColor))
                                     .frame(height: 1)
                             }
                         }
@@ -1007,7 +951,7 @@ public struct StructuredDataGridView: View {
                                 } label: {
                                     HStack(spacing: 4) {
                                         Text(header)
-                                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                                             .lineLimit(1)
                                         if sortColumnIndex == colIdx {
                                             Image(systemName: sortAscending ? "chevron.up" : "chevron.down")
@@ -1024,7 +968,7 @@ public struct StructuredDataGridView: View {
                                 .buttonStyle(.plain)
                                 .overlay(alignment: .trailing) {
                                     Rectangle()
-                                        .fill(Color.primary.opacity(0.12))
+                                        .fill(Color(nsColor: .separatorColor))
                                         .frame(width: 1)
                                 }
                             }
@@ -1032,14 +976,12 @@ public struct StructuredDataGridView: View {
                         }
                         .background(.bar)
                         .overlay(alignment: .bottom) {
-                            Rectangle()
-                                .fill(Color.primary.opacity(0.15))
-                                .frame(height: 1)
+                            Divider()
                         }
                     }
                 }
             }
-            .background(Color(nsColor: .textBackgroundColor))
+            .background(Color(nsColor: .controlBackgroundColor))
         }
     }
 }

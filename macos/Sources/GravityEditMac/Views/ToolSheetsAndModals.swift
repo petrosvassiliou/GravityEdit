@@ -23,17 +23,14 @@ public struct NewDocumentSheetView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Label(vm.tr(.newDocument), systemImage: "doc.badge.plus")
-                    .font(.title3.weight(.semibold))
+                    .font(.headline)
                 Spacer()
                 Text(previewFileName)
                     .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(Color.accentColor)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .liquidGlassCapsule()
+                    .foregroundStyle(.secondary)
             }
 
             Form {
@@ -66,6 +63,7 @@ public struct NewDocumentSheetView: View {
                         Text(le.displayName).tag(le)
                     }
                 }
+                .pickerStyle(.segmented)
                 Toggle(vm.tr(.populateStarterTemplate), isOn: $includeStarterTemplate)
                     .disabled(selectedLanguage == .plainText)
             }
@@ -75,7 +73,7 @@ public struct NewDocumentSheetView: View {
                 Spacer()
                 Button(vm.tr(.cancel)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
                 Button(vm.trf(.createFileFormat, previewFileName)) {
                     vm.createNewDocument(
                         baseName: baseName,
@@ -87,7 +85,7 @@ public struct NewDocumentSheetView: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .liquidGlassButton(prominent: true)
+                .buttonStyle(.borderedProminent)
             }
         }
         .padding(20)
@@ -123,10 +121,10 @@ public struct FindReplaceSheetView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label(vm.tr(.findReplaceSheetTitle), systemImage: "magnifyingglass.circle.fill")
-                    .font(.title3.weight(.semibold))
+                Label(vm.tr(.findReplaceSheetTitle), systemImage: "magnifyingglass")
+                    .font(.headline)
                 Spacer()
                 Picker("", selection: $activeTab) {
                     ForEach(FindSheetTab.allCases) { tab in
@@ -138,44 +136,45 @@ public struct FindReplaceSheetView: View {
                 .frame(width: 440)
             }
 
-            // Shared Query & Replacement Controls
-            VStack(spacing: 8) {
-                HStack(spacing: 8) {
-                    Text(vm.tr(.findLabel))
-                        .frame(width: 84, alignment: .trailing)
-                        .font(.caption.weight(.semibold))
-                    TextField(vm.tr(.findPlaceholder), text: $vm.searchOptions.query)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(.body, design: .monospaced))
-                        .focused($findFieldFocused)
-                        .onSubmit { vm.findNextMatch(forward: true) }
-                        .onChange(of: vm.searchOptions.query) { _, _ in vm.evaluateDocumentSearch() }
-                }
-                HStack(spacing: 8) {
-                    Text(vm.tr(.replaceLabel))
-                        .frame(width: 84, alignment: .trailing)
-                        .font(.caption.weight(.semibold))
-                    TextField(vm.tr(.replacePlaceholder), text: $vm.searchOptions.replacement)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(.body, design: .monospaced))
-                }
+            // Native GroupBox for Query & Replacement Controls
+            GroupBox {
+                VStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        Text(vm.tr(.findLabel))
+                            .frame(width: 84, alignment: .trailing)
+                            .font(.caption.weight(.semibold))
+                        TextField(vm.tr(.findPlaceholder), text: $vm.searchOptions.query)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(.body, design: .monospaced))
+                            .focused($findFieldFocused)
+                            .onSubmit { vm.findNextMatch(forward: true) }
+                            .onChange(of: vm.searchOptions.query) { _, _ in vm.evaluateDocumentSearch() }
+                    }
+                    HStack(spacing: 8) {
+                        Text(vm.tr(.replaceLabel))
+                            .frame(width: 84, alignment: .trailing)
+                            .font(.caption.weight(.semibold))
+                        TextField(vm.tr(.replacePlaceholder), text: $vm.searchOptions.replacement)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(.body, design: .monospaced))
+                    }
 
-                HStack(spacing: 12) {
-                    Toggle(vm.tr(.optGrepRegex), isOn: $vm.searchOptions.grepRegex)
-                    Toggle(vm.tr(.optCaseSensitive), isOn: $vm.searchOptions.caseSensitive)
-                    Toggle(vm.tr(.optEntireWords), isOn: $vm.searchOptions.matchEntireWords)
-                    Toggle(vm.tr(.optMultiLine), isOn: $vm.searchOptions.multiLine)
-                    Toggle(vm.tr(.optDotMatchesAll), isOn: $vm.searchOptions.dotMatchesAll)
-                    Toggle(vm.tr(.optWrapAround), isOn: $vm.searchOptions.wrapAround)
-                    Toggle(vm.tr(.optSelectionOnly), isOn: $vm.searchOptions.searchInSelectionOnly)
-                    Spacer()
+                    HStack(spacing: 12) {
+                        Toggle(vm.tr(.optGrepRegex), isOn: $vm.searchOptions.grepRegex)
+                        Toggle(vm.tr(.optCaseSensitive), isOn: $vm.searchOptions.caseSensitive)
+                        Toggle(vm.tr(.optEntireWords), isOn: $vm.searchOptions.matchEntireWords)
+                        Toggle(vm.tr(.optMultiLine), isOn: $vm.searchOptions.multiLine)
+                        Toggle(vm.tr(.optDotMatchesAll), isOn: $vm.searchOptions.dotMatchesAll)
+                        Toggle(vm.tr(.optWrapAround), isOn: $vm.searchOptions.wrapAround)
+                        Toggle(vm.tr(.optSelectionOnly), isOn: $vm.searchOptions.searchInSelectionOnly)
+                        Spacer()
+                    }
+                    .toggleStyle(.checkbox)
+                    .controlSize(.small)
+                    .onChange(of: vm.searchOptions) { _, _ in vm.evaluateDocumentSearch() }
                 }
-                .toggleStyle(.checkbox)
-                .font(.caption)
-                .onChange(of: vm.searchOptions) { _, _ in vm.evaluateDocumentSearch() }
+                .padding(6)
             }
-            .padding(12)
-            .liquidGlassCard(cornerRadius: 12)
 
             if let err = vm.searchErrorMessage {
                 Label(err, systemImage: "exclamationmark.triangle.fill")
@@ -202,7 +201,7 @@ public struct FindReplaceSheetView: View {
                 Spacer()
                 Button(vm.tr(.close)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
             }
         }
         .padding(20)
@@ -221,18 +220,18 @@ public struct FindReplaceSheetView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Button(vm.tr(.findPrevious)) { vm.findNextMatch(forward: false) }
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
                 Button(vm.tr(.findNext)) { vm.findNextMatch(forward: true) }
-                    .liquidGlassButton(prominent: true)
+                    .buttonStyle(.borderedProminent)
                 Button(vm.tr(.replaceOne)) { vm.replaceCurrentMatch() }
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
                 Button(vm.tr(.replaceAll)) { vm.replaceAllInDocument() }
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
                 Spacer()
                 Button(vm.tr(.extractMatchesToNewDoc)) {
                     vm.extractMatchesToNewDocument()
                 }
-                .liquidGlassButton()
+                .buttonStyle(.bordered)
             }
 
             List(vm.documentMatches) { match in
@@ -251,15 +250,14 @@ public struct FindReplaceSheetView: View {
                         if !match.captureGroups.isEmpty {
                             Text("\(match.captureGroups.count) grp")
                                 .font(.caption2)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.secondary.opacity(0.15), in: Capsule())
+                                .foregroundStyle(.secondary)
                         }
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .listStyle(.inset(alternatesRowBackgrounds: true))
         }
     }
 
@@ -274,7 +272,7 @@ public struct FindReplaceSheetView: View {
                     .lineLimit(1)
                 Spacer()
                 Button(vm.tr(.mountFolder)) { vm.mountProjectFolderWithPanel() }
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
                 TextField("*.ps1;*.swift", text: $vm.searchOptions.fileFilter)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 140)
@@ -282,23 +280,23 @@ public struct FindReplaceSheetView: View {
                     vm.showMultiFileReplacePreview = false
                     vm.runMultiFileSearch()
                 }
-                .liquidGlassButton(prominent: true)
+                .buttonStyle(.borderedProminent)
 
                 Button(vm.tr(.previewReplace)) {
                     vm.previewMultiFileReplace()
                 }
-                .liquidGlassButton()
+                .buttonStyle(.bordered)
                 .disabled(vm.searchOptions.query.isEmpty || vm.mountedFolderURL == nil)
 
                 if vm.showMultiFileReplacePreview {
                     Button(vm.trf(.applySelectedCount, vm.multiFileReplacePreviews.filter(\.isSelected).count)) {
                         vm.commitPreviewedMultiFileReplace()
                     }
-                    .liquidGlassButton(prominent: true)
+                    .buttonStyle(.borderedProminent)
                     .disabled(!vm.multiFileReplacePreviews.contains(where: \.isSelected))
                 } else {
                     Button(vm.tr(.replaceAllNow)) { vm.runMultiFileReplaceAll() }
-                        .liquidGlassButton()
+                        .buttonStyle(.bordered)
                         .disabled(vm.multiFileMatches.isEmpty)
                 }
             }
@@ -329,13 +327,14 @@ public struct FindReplaceSheetView: View {
                                 )
                             )
                             .labelsHidden()
+                            .toggleStyle(.checkbox)
                             Text("\(preview.relativePath) (\(preview.replacementCount) replacement\(preview.replacementCount == 1 ? "" : "s"))")
                                 .font(.caption.weight(.semibold))
                             Spacer()
                         }
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .listStyle(.inset)
             } else {
                 List(vm.multiFileMatches) { fileResult in
                     Section("\(fileResult.relativePath) (\(fileResult.totalMatches))") {
@@ -353,27 +352,31 @@ public struct FindReplaceSheetView: View {
                                     Text(m.linePreview)
                                         .font(.system(size: 11.5, design: .monospaced))
                                         .lineLimit(1)
+                                    Spacer()
                                 }
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .listStyle(.inset)
             }
         }
     }
 
     private var regexPlaygroundTab: some View {
         let eval = FindReplaceEngine.evaluatePlayground(sampleText: playgroundSample, options: vm.searchOptions)
-        return HStack(spacing: 12) {
+        return HSplitView {
             VStack(alignment: .leading, spacing: 4) {
                 Text(vm.tr(.sampleInputText))
                     .font(.caption.weight(.semibold))
                 TextEditor(text: $playgroundSample)
                     .font(.system(size: 12, design: .monospaced))
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .border(Color(nsColor: .separatorColor), width: 1)
             }
+            .padding(.trailing, 6)
+
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(vm.trf(.liveReplacementOutput, eval.matches.count, eval.executionTimeMicros))
@@ -383,11 +386,14 @@ public struct FindReplaceSheetView: View {
                 ScrollView {
                     Text(eval.replacementPreview)
                         .font(.system(size: 12, design: .monospaced))
+                        .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(8)
                 }
-                .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                .background(Color(nsColor: .textBackgroundColor))
+                .border(Color(nsColor: .separatorColor), width: 1)
             }
+            .padding(.leading, 6)
         }
     }
 }
@@ -406,7 +412,7 @@ public struct TextFactorySheetView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Label(vm.tr(.textFactoryPipelineTitle), systemImage: "wand.and.stars")
-                    .font(.title3.weight(.semibold))
+                    .font(.headline)
                 Spacer()
 
                 Menu {
@@ -436,7 +442,6 @@ public struct TextFactorySheetView: View {
                 } label: {
                     Label(vm.tr(.presets), systemImage: "tray.full")
                 }
-                .liquidGlassButton()
 
                 Picker(vm.tr(.scopeLabel), selection: $vm.textFactoryScope) {
                     ForEach(TextFactoryScope.allCases) { scope in
@@ -458,32 +463,34 @@ public struct TextFactorySheetView: View {
                 } label: {
                     Label(vm.tr(.addOperation), systemImage: "plus")
                 }
-                .liquidGlassButton()
             }
 
             if showSavePresetBar {
-                HStack(spacing: 8) {
-                    Text(vm.tr(.presetNameLabel))
-                        .font(.caption.weight(.semibold))
-                    TextField("Clean Logs", text: $presetNameDraft)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 240)
-                    Button(vm.tr(.savePreset)) {
-                        vm.saveCurrentPipelineAsPreset(name: presetNameDraft)
-                        presetNameDraft = ""
-                        showSavePresetBar = false
+                GroupBox {
+                    HStack(spacing: 8) {
+                        Text(vm.tr(.presetNameLabel))
+                            .font(.caption.weight(.semibold))
+                        TextField("Clean Logs", text: $presetNameDraft)
+                            .textFieldStyle(.roundedBorder)
+                            .controlSize(.small)
+                            .frame(width: 240)
+                        Button(vm.tr(.savePreset)) {
+                            vm.saveCurrentPipelineAsPreset(name: presetNameDraft)
+                            presetNameDraft = ""
+                            showSavePresetBar = false
+                        }
+                        .disabled(presetNameDraft.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        Button(vm.tr(.cancel)) {
+                            showSavePresetBar = false
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        Spacer()
                     }
-                    .disabled(presetNameDraft.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .liquidGlassButton(prominent: true)
-                    .controlSize(.small)
-                    Button(vm.tr(.cancel)) {
-                        showSavePresetBar = false
-                    }
-                    .controlSize(.small)
-                    Spacer()
+                    .padding(4)
                 }
-                .padding(8)
-                .liquidGlassCard(cornerRadius: 8)
             }
 
             HSplitView {
@@ -493,11 +500,12 @@ public struct TextFactorySheetView: View {
                         HStack(spacing: 8) {
                             Toggle("", isOn: $step.enabled)
                                 .labelsHidden()
+                                .toggleStyle(.checkbox)
                             Image(systemName: step.operationType.sfSymbol)
                                 .foregroundStyle(Color.accentColor)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(step.operationType.localizedTitle(in: vm.appLanguage))
-                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .font(.system(size: 12.5, weight: .medium))
                                 Text(step.configurationSummary)
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
@@ -508,28 +516,28 @@ public struct TextFactorySheetView: View {
                                 vm.moveTextFactoryStep(id: step.id, delta: -1)
                             } label: {
                                 Image(systemName: "chevron.up")
-                                    .font(.caption2)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.borderless)
+                            .controlSize(.mini)
                             .help(vm.tr(.moveStepUp))
 
                             Button {
                                 vm.moveTextFactoryStep(id: step.id, delta: 1)
                             } label: {
                                 Image(systemName: "chevron.down")
-                                    .font(.caption2)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.borderless)
+                            .controlSize(.mini)
                             .help(vm.tr(.moveStepDown))
 
                             Button {
                                 vm.textFactorySteps.removeAll { $0.id == step.id }
                             } label: {
                                 Image(systemName: "trash")
-                                    .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.borderless)
+                            .controlSize(.mini)
                         }
                         .tag(step.id)
                     }
@@ -537,6 +545,7 @@ public struct TextFactorySheetView: View {
                         vm.textFactorySteps.move(fromOffsets: indices, toOffset: newOffset)
                     }
                 }
+                .listStyle(.inset)
                 .frame(minWidth: 280, idealWidth: 320)
 
                 // Right: Step Configuration Inspector
@@ -547,15 +556,18 @@ public struct TextFactorySheetView: View {
                     } else if !vm.textFactorySteps.isEmpty {
                         stepConfigurationForm(step: $vm.textFactorySteps[0])
                     } else {
-                        Text(vm.tr(.textFactoryEmptyHint))
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        ContentUnavailableView(
+                            vm.tr(.textFactory),
+                            systemImage: "wand.and.stars",
+                            description: Text(vm.tr(.textFactoryEmptyHint))
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
                 .frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
-                .padding(12)
             }
             .frame(height: 390)
+            .border(Color(nsColor: .separatorColor), width: 1)
 
             HStack {
                 Text("\(vm.tr(.scopeLabel)) \(vm.textFactoryScope.localizedTitle(in: vm.appLanguage))")
@@ -564,13 +576,13 @@ public struct TextFactorySheetView: View {
                 Spacer()
                 Button(vm.tr(.cancel)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
                 Button(vm.tr(.runPipeline)) {
                     vm.runFullTextFactoryPipeline()
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .liquidGlassButton(prominent: true)
+                .buttonStyle(.borderedProminent)
             }
         }
         .padding(20)
@@ -686,6 +698,7 @@ public struct TextFactorySheetView: View {
                     Picker("Target Line Ending:", selection: step.targetLineEnding) {
                         ForEach(LineEnding.allCases) { Text($0.displayName).tag($0) }
                     }
+                    .pickerStyle(.segmented)
 
                 case .formatPrettify:
                     Picker("Format Target:", selection: step.formatTarget) {
@@ -708,8 +721,8 @@ public struct DiffToolSheetView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                Label(vm.tr(.diffSheetTitle), systemImage: "arrow.left.arrow.right.square.fill")
-                    .font(.title3.weight(.semibold))
+                Label(vm.tr(.diffSheetTitle), systemImage: "arrow.left.arrow.right.square")
+                    .font(.headline)
                 Spacer()
                 if let diff = vm.currentDiffResult {
                     HStack(spacing: 8) {
@@ -721,9 +734,6 @@ public struct DiffToolSheetView: View {
                             .foregroundStyle(.orange)
                     }
                     .font(.caption.monospacedDigit().weight(.bold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .liquidGlassCapsule()
                 }
             }
 
@@ -738,7 +748,7 @@ public struct DiffToolSheetView: View {
                 } label: {
                     Label(vm.tr(.swap), systemImage: "arrow.left.arrow.right")
                 }
-                .liquidGlassButton()
+                .buttonStyle(.bordered)
 
                 Picker(vm.tr(.rightLabel), selection: $vm.diffRightDocumentId) {
                     ForEach(vm.documents) { doc in Text(doc.title).tag(doc.id) }
@@ -748,13 +758,10 @@ public struct DiffToolSheetView: View {
 
             if let diff = vm.currentDiffResult {
                 if diff.isIdentical {
-                    VStack(spacing: 10) {
-                        Image(systemName: "checkmark.seal.fill")
-                            .font(.system(size: 36))
-                            .foregroundStyle(.green)
-                        Text(vm.tr(.diffIdenticalMessage))
-                            .font(.callout)
-                    }
+                    ContentUnavailableView(
+                        vm.tr(.diffIdenticalMessage),
+                        systemImage: "checkmark.seal.fill"
+                    )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(diff.rows) { row in
@@ -802,7 +809,8 @@ public struct DiffToolSheetView: View {
                                 .background(diffRowTint(row.changeType, isLeft: false))
                         }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .listStyle(.inset)
+                    .border(Color(nsColor: .separatorColor), width: 1)
                 }
             }
 
@@ -810,7 +818,7 @@ public struct DiffToolSheetView: View {
                 Spacer()
                 Button(vm.tr(.done)) { dismiss() }
                     .keyboardShortcut(.defaultAction)
-                    .liquidGlassButton(prominent: true)
+                    .buttonStyle(.borderedProminent)
             }
         }
         .padding(20)
@@ -862,14 +870,14 @@ public struct ClippingsSheetView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Label(vm.tr(.clippingsSheetTitle), systemImage: "text.badge.plus")
-                    .font(.title3.weight(.semibold))
+                    .font(.headline)
                 Spacer()
                 Button {
                     isCreatingCustom.toggle()
                 } label: {
                     Label(isCreatingCustom ? vm.tr(.browseLibrary) : vm.tr(.newCustomClipping), systemImage: isCreatingCustom ? "list.bullet" : "plus")
                 }
-                .liquidGlassButton()
+                .buttonStyle(.bordered)
             }
 
             if isCreatingCustom {
@@ -897,7 +905,7 @@ public struct ClippingsSheetView: View {
                             newName = ""; newPrefix = ""; newDesc = ""; newBody = "#SELECTION##INSERTION#"
                         }
                         .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .liquidGlassButton(prominent: true)
+                        .buttonStyle(.borderedProminent)
                     }
                 }
                 .formStyle(.grouped)
@@ -913,18 +921,17 @@ public struct ClippingsSheetView: View {
                     )) { clip in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(clip.name).font(.system(size: 12.5, weight: .semibold))
+                                Text(clip.name).font(.system(size: 12.5, weight: .medium))
                                 Text(clip.category.displayName).font(.caption2).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text(clip.triggerPrefix)
                                 .font(.caption2.monospaced())
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Color.accentColor.opacity(0.15), in: Capsule())
+                                .foregroundStyle(.secondary)
                         }
                         .tag(clip.id)
                     }
+                    .listStyle(.inset)
                     .frame(minWidth: 260)
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -937,6 +944,7 @@ public struct ClippingsSheetView: View {
                                         vm.deleteCustomClipping(id: clip.id)
                                         selectedClipping = nil
                                     }
+                                    .buttonStyle(.bordered)
                                     .controlSize(.small)
                                 }
                             }
@@ -944,10 +952,12 @@ public struct ClippingsSheetView: View {
                             ScrollView {
                                 Text(clip.templateBody)
                                     .font(.system(size: 11.5, design: .monospaced))
+                                    .textSelection(.enabled)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(10)
                             }
-                            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                            .background(Color(nsColor: .textBackgroundColor))
+                            .border(Color(nsColor: .separatorColor), width: 1)
 
                             HStack {
                                 Spacer()
@@ -955,21 +965,22 @@ public struct ClippingsSheetView: View {
                                     vm.insertClipping(clip)
                                     dismiss()
                                 }
-                                .liquidGlassButton(prominent: true)
+                                .buttonStyle(.borderedProminent)
                             }
                         }
                     }
-                    .padding(10)
+                    .padding(12)
                     .frame(minWidth: 340, maxWidth: .infinity)
                 }
                 .frame(height: 360)
+                .border(Color(nsColor: .separatorColor), width: 1)
             }
 
             HStack {
                 Spacer()
                 Button(vm.tr(.close)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
             }
         }
         .padding(20)
@@ -994,38 +1005,35 @@ public struct DiagnosticsSheetView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label(vm.tr(.diagnostics), systemImage: "checkmark.shield.fill")
-                    .font(.title3.weight(.semibold))
+                Label(vm.tr(.diagnostics), systemImage: "checkmark.shield")
+                    .font(.headline)
                 Spacer()
                 if vm.focusedDiagnostics.contains(where: { $0.quickFixTarget != nil }) {
                     Button(vm.tr(.quickFixAll)) {
                         vm.applyAllQuickFixes()
                     }
-                    .liquidGlassButton(prominent: true)
+                    .buttonStyle(.borderedProminent)
                 }
             }
 
             if !vm.liveScriptAnalyzer {
-                VStack(spacing: 10) {
-                    Image(systemName: "pause.circle.fill")
-                        .font(.system(size: 36))
-                        .foregroundStyle(.secondary)
+                ContentUnavailableView {
+                    Label(vm.tr(.diagnostics), systemImage: "pause.circle")
+                } description: {
                     Text(vm.tr(.lintingPausedMessage))
-                        .font(.callout)
+                } actions: {
                     Button(vm.tr(.enableLiveLinting)) {
                         vm.liveScriptAnalyzer = true
                     }
-                    .liquidGlassButton(prominent: true)
+                    .buttonStyle(.borderedProminent)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if vm.focusedDiagnostics.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 36))
-                        .foregroundStyle(.green)
-                    Text(vm.tr(.cleanScriptDetail))
-                        .font(.callout)
-                }
+                ContentUnavailableView(
+                    vm.tr(.cleanScript),
+                    systemImage: "checkmark.seal.fill",
+                    description: Text(vm.tr(.cleanScriptDetail))
+                )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(vm.focusedDiagnostics) { diag in
@@ -1034,9 +1042,7 @@ public struct DiagnosticsSheetView: View {
                         Text(diag.severity.badge)
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .foregroundStyle(sevColor)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(sevColor.opacity(0.18), in: Capsule())
+                            .frame(width: 42, alignment: .leading)
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(diag.ruleId)  •  \(vm.trf(.cursorLnColFormat, diag.lineNumber, diag.column))")
@@ -1050,26 +1056,27 @@ public struct DiagnosticsSheetView: View {
                             vm.jumpToDiagnostic(diag)
                             dismiss()
                         }
-                        .liquidGlassButton()
+                        .buttonStyle(.bordered)
                         .controlSize(.small)
 
                         if let fixLabel = diag.quickFixLabel {
                             Button(fixLabel) {
                                 vm.applyQuickFix(diag)
                             }
-                            .liquidGlassButton(prominent: true)
+                            .buttonStyle(.borderedProminent)
                             .controlSize(.small)
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 3)
                 }
+                .listStyle(.inset(alternatesRowBackgrounds: true))
             }
 
             HStack {
                 Spacer()
                 Button(vm.tr(.close)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
             }
         }
         .padding(20)
@@ -1077,14 +1084,15 @@ public struct DiagnosticsSheetView: View {
     }
 }
 
-// MARK: - 7. Floating Liquid Glass Command Palette Overlay (⇧⌘P)
+// MARK: - 7. Native macOS Command Palette Sheet (⇧⌘P)
 
 public struct CommandPaletteOverlayView: View {
     @ObservedObject var vm: WorkspaceViewModel
     @ObservedObject var updateManager: SparkleUpdateManager
+    @Environment(\.dismiss) private var dismiss
 
     @State private var query: String = ""
-    @State private var selectedIndex: Int = 0
+    @State private var selectedItemId: String? = nil
     @FocusState private var searchFocused: Bool
 
     public var body: some View {
@@ -1095,114 +1103,86 @@ public struct CommandPaletteOverlayView: View {
                 $0.title.localizedCaseInsensitiveContains(query) ||
                 $0.subtitle.localizedCaseInsensitiveContains(query)
             }
-        let clampedIndex = filtered.isEmpty ? 0 : min(max(0, selectedIndex), filtered.count - 1)
+        let activeId = selectedItemId ?? filtered.first?.id
 
-        VStack(spacing: 8) {
-            HStack(spacing: 10) {
-                Image(systemName: "command")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                TextField(vm.tr(.commandPalettePlaceholder), text: $query)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 15))
-                    .focused($searchFocused)
-                    .onChange(of: query) { _, _ in selectedIndex = 0 }
-                    .onKeyPress(.downArrow) {
-                        if !filtered.isEmpty {
-                            selectedIndex = (clampedIndex + 1) % filtered.count
-                        }
-                        return .handled
-                    }
-                    .onKeyPress(.upArrow) {
-                        if !filtered.isEmpty {
-                            selectedIndex = (clampedIndex - 1 + filtered.count) % filtered.count
-                        }
-                        return .handled
-                    }
-                    .onExitCommand {
-                        vm.showCommandPalette = false
-                    }
-                    .onSubmit {
-                        if !filtered.isEmpty {
-                            let target = filtered[clampedIndex]
-                            vm.showCommandPalette = false
-                            target.action()
-                        }
-                    }
-                Button("Esc") {
-                    vm.showCommandPalette = false
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Label(vm.tr(.commandPalette), systemImage: "command.square")
+                    .font(.headline)
+                Spacer()
+                Button(vm.tr(.close)) {
+                    dismiss()
                 }
                 .keyboardShortcut(.cancelAction)
-                .font(.caption2.monospaced())
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
 
-            Divider().opacity(0.3)
-
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(spacing: 3) {
-                        ForEach(Array(filtered.enumerated()), id: \.element.id) { idx, item in
-                            let isSelected = (idx == clampedIndex)
-                            Button {
-                                vm.showCommandPalette = false
-                                item.action()
-                            } label: {
-                                HStack(spacing: 10) {
-                                    Image(systemName: item.sfSymbol)
-                                        .frame(width: 22)
-                                        .foregroundStyle(Color.accentColor)
-                                    VStack(alignment: .leading, spacing: 1) {
-                                        Text(item.title)
-                                            .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                                        Text(item.subtitle)
-                                            .font(.caption2)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if !item.shortcutHint.isEmpty {
-                                        Text(item.shortcutHint)
-                                            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                                            .foregroundStyle(.secondary)
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 5))
-                                    }
-                                }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(isSelected ? Color.accentColor.opacity(0.18) : Color.clear)
-                                )
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .id(item.id)
-                        }
-                    }
-                    .padding(.horizontal, 6)
-                    .padding(.bottom, 8)
+            TextField(vm.tr(.commandPalettePlaceholder), text: $query)
+                .textFieldStyle(.roundedBorder)
+                .focused($searchFocused)
+                .onChange(of: query) { _, _ in
+                    selectedItemId = filtered.first?.id
                 }
-                .onChange(of: clampedIndex) { _, newIdx in
-                    if filtered.indices.contains(newIdx) {
-                        proxy.scrollTo(filtered[newIdx].id, anchor: .center)
+                .onKeyPress(.downArrow) {
+                    guard !filtered.isEmpty else { return .handled }
+                    let currentIdx = filtered.firstIndex(where: { $0.id == activeId }) ?? 0
+                    let nextIdx = (currentIdx + 1) % filtered.count
+                    selectedItemId = filtered[nextIdx].id
+                    return .handled
+                }
+                .onKeyPress(.upArrow) {
+                    guard !filtered.isEmpty else { return .handled }
+                    let currentIdx = filtered.firstIndex(where: { $0.id == activeId }) ?? 0
+                    let prevIdx = (currentIdx - 1 + filtered.count) % filtered.count
+                    selectedItemId = filtered[prevIdx].id
+                    return .handled
+                }
+                .onSubmit {
+                    if let target = filtered.first(where: { $0.id == activeId }) ?? filtered.first {
+                        dismiss()
+                        target.action()
                     }
                 }
+
+            List(filtered, selection: $selectedItemId) { item in
+                HStack(spacing: 10) {
+                    Image(systemName: item.sfSymbol)
+                        .frame(width: 20)
+                        .foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.title)
+                            .font(.system(size: 13, weight: .medium))
+                        Text(item.subtitle)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if !item.shortcutHint.isEmpty {
+                        Text(item.shortcutHint)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .tag(item.id)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    dismiss()
+                    item.action()
+                }
             }
-            .frame(maxHeight: 320)
+            .listStyle(.inset)
         }
-        .frame(width: 560)
-        .liquidGlassCard(cornerRadius: 18)
-        .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
-        .onAppear { searchFocused = true }
+        .padding(16)
+        .frame(width: 580, height: 420)
+        .onAppear {
+            selectedItemId = filtered.first?.id
+            searchFocused = true
+        }
     }
 }
 
-// MARK: - 8. Liquid Glass Software Update Sheet (Sparkle 2 + SHA-256 Self-Updater)
+// MARK: - 8. Native macOS Software Update Sheet (Sparkle 2 + SHA-256 Self-Updater)
 
 public struct SoftwareUpdateSheetView: View {
     @ObservedObject var vm: WorkspaceViewModel
@@ -1216,36 +1196,26 @@ public struct SoftwareUpdateSheetView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.blue, Color.cyan.opacity(0.85)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 54, height: 54)
-                    Image(systemName: "terminal.fill")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundStyle(.white)
-                }
+        VStack(alignment: .leading, spacing: 14) {
+            GroupBox {
+                HStack(spacing: 14) {
+                    Image(nsImage: NSApplication.shared.applicationIconImage)
+                        .resizable()
+                        .frame(width: 48, height: 48)
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(vm.tr(.softwareUpdateTitle))
-                        .font(.title3.weight(.semibold))
-                    Text("\(vm.tr(.versionLabel)): v\(MacAutoUpdateEngine.currentAppVersion) (Build \(MacAutoUpdateEngine.currentBuildNumber)) • Sparkle 2 + SHA-256")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(vm.tr(.softwareUpdateTitle))
+                            .font(.headline)
+                        Text("\(vm.tr(.versionLabel)): v\(MacAutoUpdateEngine.currentAppVersion) (Build \(MacAutoUpdateEngine.currentBuildNumber)) • Sparkle 2 + SHA-256")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
                 }
-                Spacer()
+                .padding(6)
             }
-            .padding(14)
-            .liquidGlassCard(cornerRadius: 16)
 
-            // Lifecycle Status Card
+            // Lifecycle Status Section
             Group {
                 switch updateManager.state {
                 case .idle:
@@ -1271,7 +1241,7 @@ public struct SoftwareUpdateSheetView: View {
 
                 case .updateAvailable(let release):
                     VStack(alignment: .leading, spacing: 8) {
-                        Label("\(vm.tr(.updateAvailable)): v\(release.versionString)", systemImage: "sparkles")
+                        Label("\(vm.tr(.updateAvailable)): v\(release.versionString)", systemImage: "arrow.down.circle.fill")
                             .font(.headline)
                             .foregroundStyle(Color.accentColor)
                         releaseNotesBox(release.releaseNotes)
@@ -1303,7 +1273,7 @@ public struct SoftwareUpdateSheetView: View {
                         Button(vm.tr(.installAndRelaunch)) {
                             updateManager.performAtomicSwapAndRelaunch(stagedBundleURL: stagedURL)
                         }
-                        .liquidGlassButton(prominent: true)
+                        .buttonStyle(.borderedProminent)
                     }
 
                 case .failed(let message):
@@ -1326,13 +1296,13 @@ public struct SoftwareUpdateSheetView: View {
                 Toggle(vm.tr(.autoDownloadUpdates), isOn: $updateManager.automaticallyDownloadsUpdates)
             }
             .toggleStyle(.checkbox)
-            .font(.caption)
+            .controlSize(.small)
 
             HStack {
                 Button(vm.tr(.viewGitHubReleases)) {
                     NSWorkspace.shared.open(MacAutoUpdateEngine.releasesPageURL)
                 }
-                .liquidGlassButton()
+                .buttonStyle(.bordered)
 
                 Spacer()
 
@@ -1340,18 +1310,18 @@ public struct SoftwareUpdateSheetView: View {
                     Task { await updateManager.checkForUpdates(userInitiated: true) }
                 }
                 .disabled(isBusy)
-                .liquidGlassButton()
+                .buttonStyle(.bordered)
 
                 if case .updateAvailable = updateManager.state {
                     Button(vm.tr(.installAndRelaunch)) {
                         Task { await updateManager.downloadAndInstallInApp() }
                     }
                     .keyboardShortcut(.defaultAction)
-                    .liquidGlassButton(prominent: true)
+                    .buttonStyle(.borderedProminent)
                 } else {
                     Button(vm.tr(.done)) { dismiss() }
                         .keyboardShortcut(.cancelAction)
-                        .liquidGlassButton(prominent: true)
+                        .buttonStyle(.borderedProminent)
                 }
             }
         }
@@ -1363,11 +1333,13 @@ public struct SoftwareUpdateSheetView: View {
         ScrollView {
             Text((try? AttributedString(markdown: notes)) ?? AttributedString(notes))
                 .font(.system(size: 12))
+                .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)
         }
         .frame(maxHeight: 165)
-        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color(nsColor: .textBackgroundColor))
+        .border(Color(nsColor: .separatorColor), width: 1)
     }
 }
 
@@ -1396,7 +1368,7 @@ public struct ColumnBlockEditSheetView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
                 Label(vm.tr(.columnBlockSheetTitle), systemImage: "rectangle.split.3x3")
-                    .font(.title3.weight(.semibold))
+                    .font(.headline)
                 Spacer()
                 Text(vm.tr(.columnBlockTip))
                     .font(.caption2)
@@ -1453,12 +1425,12 @@ public struct ColumnBlockEditSheetView: View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(extractedPreview, forType: .string)
                 }
-                .liquidGlassButton()
+                .buttonStyle(.bordered)
 
                 Spacer()
                 Button(vm.tr(.cancel)) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .liquidGlassButton()
+                    .buttonStyle(.bordered)
                 Button(vm.tr(.applyBlockEdit)) {
                     vm.applyColumnBlockOperation(
                         action: action,
@@ -1470,7 +1442,7 @@ public struct ColumnBlockEditSheetView: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
-                .liquidGlassButton(prominent: true)
+                .buttonStyle(.borderedProminent)
             }
         }
         .padding(20)
