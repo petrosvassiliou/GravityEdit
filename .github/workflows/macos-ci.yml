@@ -63,7 +63,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             REL_VER="${GITHUB_REF#refs/tags/v}"
           else
-            REL_VER="1.7.0"
+            REL_VER="1.8.0"
           fi
           ./macos/scripts/package_app.sh "${REL_VER}"
 
@@ -138,11 +138,11 @@ jobs:
           ZIP_SHA=$(awk '{print $1}' "${ZIP_FILE}.sha256")
 
           cat <<EOF > macos-release-notes.md
-          ### GravityEdit ${TAG_NAME} — Notepad++-Style Text-First Editor, Bookmark Line Filtering & Everyday Formats
-          - **Instant Plain Text Workflow & Hot-Exit Persistence:** \`⌘N\` / \`+\` opens a clean \`Untitled-N.txt\` tab immediately without modal dialogs, \`Welcome.txt\` and \`Scratchpad.txt\` lead first launch, and unsaved tabs & drafts persist automatically across restarts.
-          - **Notepad++ Text-First Toolbar & Context-Aware PowerShell:** Primary toolbar focuses on fast text editing (\`New\`, \`Open\`, \`Save\`, \`Find/Replace\`, \`Word Wrap\` toggle, \`¶\` Whitespace/EOL toggle, \`Text Factory\`, \`Compare / Diff\`), surfacing \`Run\` & \`PSScriptAnalyzer\` buttons automatically only when editing PowerShell (\`.ps1\`/\`.psm1\`/\`.psd1\`).
-          - **Bookmark Line Filtering & Extended Line/Blank Operations:** 1-click **Bookmark Matching Lines** in Find & Replace plus **Copy / Cut / Delete / Keep-Only Bookmarked Lines**, **Invert Bookmarks**, **Move Line Up/Down** (\`⌥↑\` / \`⌥↓\`), **Join Lines** (\`⌘J\`), **Natural Sort**, **Remove Empty / Blank Lines**, **Trim Leading & Trailing**, and **EOL to Space**.
-          - **Everyday File Formats & Log Highlighting:** First-class syntax & outline support for \`Log Files\` (\`.log\` timestamp & \`ERROR\`/\`WARN\`/\`INFO\` coloring), \`INI / Config / TOML\`, \`SQL\`, \`JavaScript / TypeScript\`, and \`C / C++ / C#\`.
+          ### GravityEdit ${TAG_NAME} — Complete Notepad++ Suite: Style Tokens (1–5), Inline Find, Open-Tabs Search, Macro Recorder, Document Map, Tab Protection & Hex/Hash Inspector
+          - **Multi-Color Style Token Highlighting (Styles 1–5) & Compact Inline Find/Replace Bar (\`⌘F\`):** Mark all occurrences of any token or selection simultaneously in up to 5 persistent highlight colors (\`⌃1\`–\`⌃5\`) and search/replace right above the editor without blocking text (with \`⌥⌘F\` for full multi-tab PCRE Find & Regex Playground).
+          - **Find & Replace Across All Open Tabs:** Search and batch-replace across every open document in memory — including unsaved \`Untitled-N.txt\` tabs and \`Scratchpad.txt\` — while automatically honoring \`Read-Only\` tab locks.
+          - **Notepad++ Macro Recorder & Multi-Run (\`⌃⇧R\` / \`⌃⇧P\`):** Record editing, bookmark, regex, and text-transform steps live (\`● REC\`), replay once, run \`N\` times or **Until End of File**, and save custom macros alongside built-in log/cleanup macros.
+          - **Document Map Minimap (\`⌃⇧M\`), Tab Protection & Converter/Hash/Hex Inspector (\`⌃⇧H\`):** Right-edge interactive Document Map with bookmark/match/token/diff markers, **Pin Tab**, **Read-Only Mode**, **Tab Color Tags**, and a built-in **MD5 / SHA-1 / SHA-256 / SHA-512, Unix Epoch ↔ ISO-8601, Base/ASCII/Hex, JSON/XML Minify & 16-Byte Hex Dump Inspector** — localized across \`EN\`, \`DE\`, \`ES\`, \`IT\`, \`FR\`, and \`GR\`.
 
           ### macOS Cryptographic Digests
           - **DMG Installer:** \`GravityEdit-macOS-${TAG_NAME}.dmg\` (\`${DMG_SHA}\`)

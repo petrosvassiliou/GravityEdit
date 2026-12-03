@@ -445,6 +445,41 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case powerShellToolsMenu
     case toggleWordWrapToolbar
     case toggleShowSymbolsToolbar
+
+    // v1.8.0 Style Tokens, Inline Find Bar, Open-Tabs Search, Macros, Document Map, Tab Protection & Hex/Hash Tools
+    case inlineFindBarMenu
+    case advancedFindSheetMenu
+    case styleTokensMenu
+    case markStyleFormat
+    case clearStyleFormat
+    case clearAllStyles
+    case tabOpenTabsSearch
+    case searchOpenTabsBtn
+    case replaceOpenTabsBtn
+    case matchesAcrossOpenTabsFormat
+    case menuMacro
+    case startRecordingMacro
+    case stopRecordingMacro
+    case playRecordedMacro
+    case runMacroMultipleTimes
+    case saveCurrentMacroMenu
+    case macroSheetTitle
+    case macroRepeatCountLabel
+    case macroRunUntilEof
+    case macroRecordingBadge
+    case documentMapMenu
+    case readOnlyMode
+    case readOnlyLockedToast
+    case pinTab
+    case unpinTab
+    case closeOtherTabs
+    case tabColorMenu
+    case tabColorNone
+    case converterHashHexMenu
+    case converterSheetTitle
+    case hashesAndConvertersTab
+    case hexInspectorTab
+    case insertHashIntoDoc
 }
 
 public enum LocalizationCatalog {
@@ -807,7 +842,40 @@ public enum LocalizationCatalog {
             .invertBookmarks: "Invert Bookmarks",
             .powerShellToolsMenu: "PowerShell Tools",
             .toggleWordWrapToolbar: "Word Wrap",
-            .toggleShowSymbolsToolbar: "Show Whitespace & EOL"
+            .toggleShowSymbolsToolbar: "Show Whitespace & EOL",
+            .inlineFindBarMenu: "Inline Find & Replace Bar",
+            .advancedFindSheetMenu: "Advanced Find, Multi-File & Regex…",
+            .styleTokensMenu: "Style All Occurrences of Token",
+            .markStyleFormat: "Using Style %d",
+            .clearStyleFormat: "Clear Style %d",
+            .clearAllStyles: "Clear All Styles",
+            .tabOpenTabsSearch: "Open Tabs",
+            .searchOpenTabsBtn: "Find in All Open Tabs",
+            .replaceOpenTabsBtn: "Replace in All Open Tabs",
+            .matchesAcrossOpenTabsFormat: "%d matches across %d open tabs",
+            .menuMacro: "Macro",
+            .startRecordingMacro: "Start Recording",
+            .stopRecordingMacro: "Stop Recording",
+            .playRecordedMacro: "Playback",
+            .runMacroMultipleTimes: "Run a Macro Multiple Times…",
+            .saveCurrentMacroMenu: "Save Current Recorded Macro…",
+            .macroSheetTitle: "Macro Recorder & Multi-Run",
+            .macroRepeatCountLabel: "Run times:",
+            .macroRunUntilEof: "Run until the end of file",
+            .macroRecordingBadge: "REC",
+            .documentMapMenu: "Document Map",
+            .readOnlyMode: "Read-Only",
+            .readOnlyLockedToast: "Document is Read-Only — unlock Read-Only to edit",
+            .pinTab: "Pin Tab",
+            .unpinTab: "Unpin Tab",
+            .closeOtherTabs: "Close Other Tabs",
+            .tabColorMenu: "Tab Color",
+            .tabColorNone: "No Color",
+            .converterHashHexMenu: "Converter, Hash & Hex Inspector…",
+            .converterSheetTitle: "Converter, Hash & Hex Inspector",
+            .hashesAndConvertersTab: "Hashes & Converters",
+            .hexInspectorTab: "Hex / Byte Inspector",
+            .insertHashIntoDoc: "Insert into Document"
         ],
 
         // MARK: - 2. Deutsch (DE)
@@ -1151,7 +1219,40 @@ public enum LocalizationCatalog {
             .invertBookmarks: "Lesezeichen umkehren",
             .powerShellToolsMenu: "PowerShell-Werkzeuge",
             .toggleWordWrapToolbar: "Zeilenumbruch",
-            .toggleShowSymbolsToolbar: "Leerzeichen & Zeilenenden anzeigen"
+            .toggleShowSymbolsToolbar: "Leerzeichen & Zeilenenden anzeigen",
+            .inlineFindBarMenu: "Kompakte Such- & Ersetzen-Leiste",
+            .advancedFindSheetMenu: "Erweiterte Suche, Multi-Datei & Regex…",
+            .styleTokensMenu: "Alle Vorkommen farbig markieren",
+            .markStyleFormat: "Mit Stil %d markieren",
+            .clearStyleFormat: "Stil %d löschen",
+            .clearAllStyles: "Alle Stil-Markierungen löschen",
+            .tabOpenTabsSearch: "Offene Tabs",
+            .searchOpenTabsBtn: "In allen offenen Tabs suchen",
+            .replaceOpenTabsBtn: "In allen offenen Tabs ersetzen",
+            .matchesAcrossOpenTabsFormat: "%d Treffer in %d offenen Tabs",
+            .menuMacro: "Makro",
+            .startRecordingMacro: "Aufzeichnung starten",
+            .stopRecordingMacro: "Aufzeichnung beenden",
+            .playRecordedMacro: "Makro abspielen",
+            .runMacroMultipleTimes: "Makro mehrfach ausführen…",
+            .saveCurrentMacroMenu: "Aufgezeichnetes Makro speichern…",
+            .macroSheetTitle: "Makro-Recorder & Mehrfachausführung",
+            .macroRepeatCountLabel: "Anzahl Durchläufe:",
+            .macroRunUntilEof: "Bis zum Dateiende ausführen",
+            .macroRecordingBadge: "REC",
+            .documentMapMenu: "Dokumentkarte (Minimap)",
+            .readOnlyMode: "Schreibgeschützt",
+            .readOnlyLockedToast: "Dokument ist schreibgeschützt — Schreibschutz zum Bearbeiten aufheben",
+            .pinTab: "Tab anheften",
+            .unpinTab: "Tab lösen",
+            .closeOtherTabs: "Andere Tabs schließen",
+            .tabColorMenu: "Tab-Farbe",
+            .tabColorNone: "Keine Farbe",
+            .converterHashHexMenu: "Konverter, Hash & Hex-Inspektor…",
+            .converterSheetTitle: "Konverter, Hash & Hex-Inspektor",
+            .hashesAndConvertersTab: "Hashes & Konverter",
+            .hexInspectorTab: "Hex- / Byte-Inspektor",
+            .insertHashIntoDoc: "In Dokument einfügen"
         ],
 
         // MARK: - 3. Español (ES)
@@ -1495,7 +1596,40 @@ public enum LocalizationCatalog {
             .invertBookmarks: "Invertir marcadores",
             .powerShellToolsMenu: "Herramientas PowerShell",
             .toggleWordWrapToolbar: "Ajuste de línea",
-            .toggleShowSymbolsToolbar: "Mostrar espacios y saltos"
+            .toggleShowSymbolsToolbar: "Mostrar espacios y saltos",
+            .inlineFindBarMenu: "Barra rápida de buscar y reemplazar",
+            .advancedFindSheetMenu: "Búsqueda avanzada, multiarchivo y Regex…",
+            .styleTokensMenu: "Resaltar todas las apariciones",
+            .markStyleFormat: "Marcar con estilo %d",
+            .clearStyleFormat: "Borrar estilo %d",
+            .clearAllStyles: "Borrar todos los estilos",
+            .tabOpenTabsSearch: "Pestañas abiertas",
+            .searchOpenTabsBtn: "Buscar en pestañas abiertas",
+            .replaceOpenTabsBtn: "Reemplazar en pestañas abiertas",
+            .matchesAcrossOpenTabsFormat: "%d coincidencias en %d pestañas abiertas",
+            .menuMacro: "Macro",
+            .startRecordingMacro: "Iniciar grabación",
+            .stopRecordingMacro: "Detener grabación",
+            .playRecordedMacro: "Reproducir",
+            .runMacroMultipleTimes: "Ejecutar macro varias veces…",
+            .saveCurrentMacroMenu: "Guardar macro grabada…",
+            .macroSheetTitle: "Grabadora y ejecución de macros",
+            .macroRepeatCountLabel: "Repeticiones:",
+            .macroRunUntilEof: "Ejecutar hasta el final del archivo",
+            .macroRecordingBadge: "REC",
+            .documentMapMenu: "Mapa del documento",
+            .readOnlyMode: "Solo lectura",
+            .readOnlyLockedToast: "El documento es de solo lectura — desbloquéelo para editar",
+            .pinTab: "Fijar pestaña",
+            .unpinTab: "Desfijar pestaña",
+            .closeOtherTabs: "Cerrar las demás pestañas",
+            .tabColorMenu: "Color de pestaña",
+            .tabColorNone: "Sin color",
+            .converterHashHexMenu: "Convertidor, Hash e Inspector Hex…",
+            .converterSheetTitle: "Convertidor, Hash e Inspector Hex",
+            .hashesAndConvertersTab: "Hashes y convertidores",
+            .hexInspectorTab: "Inspector Hex / Bytes",
+            .insertHashIntoDoc: "Insertar en el documento"
         ],
 
         // MARK: - 4. Italiano (IT)
@@ -1839,7 +1973,40 @@ public enum LocalizationCatalog {
             .invertBookmarks: "Inverti segnalibri",
             .powerShellToolsMenu: "Strumenti PowerShell",
             .toggleWordWrapToolbar: "A capo automatico",
-            .toggleShowSymbolsToolbar: "Mostra spazi e fine riga"
+            .toggleShowSymbolsToolbar: "Mostra spazi e fine riga",
+            .inlineFindBarMenu: "Barra rapida trova e sostituisci",
+            .advancedFindSheetMenu: "Ricerca avanzata, multi-file e Regex…",
+            .styleTokensMenu: "Evidenzia tutte le occorrenze",
+            .markStyleFormat: "Evidenzia con stile %d",
+            .clearStyleFormat: "Cancella stile %d",
+            .clearAllStyles: "Cancella tutti gli stili",
+            .tabOpenTabsSearch: "Schede aperte",
+            .searchOpenTabsBtn: "Cerca nelle schede aperte",
+            .replaceOpenTabsBtn: "Sostituisci nelle schede aperte",
+            .matchesAcrossOpenTabsFormat: "%d corrispondenze in %d schede aperte",
+            .menuMacro: "Macro",
+            .startRecordingMacro: "Avvia registrazione",
+            .stopRecordingMacro: "Interrompi registrazione",
+            .playRecordedMacro: "Riproduci",
+            .runMacroMultipleTimes: "Esegui macro più volte…",
+            .saveCurrentMacroMenu: "Salva macro registrata…",
+            .macroSheetTitle: "Registratore ed esecuzione macro",
+            .macroRepeatCountLabel: "Ripetizioni:",
+            .macroRunUntilEof: "Esegui fino a fine file",
+            .macroRecordingBadge: "REC",
+            .documentMapMenu: "Mappa del documento",
+            .readOnlyMode: "Sola lettura",
+            .readOnlyLockedToast: "Il documento è in sola lettura — sblocca per modificare",
+            .pinTab: "Fissa scheda",
+            .unpinTab: "Sblocca scheda fissata",
+            .closeOtherTabs: "Chiudi le altre schede",
+            .tabColorMenu: "Colore scheda",
+            .tabColorNone: "Nessun colore",
+            .converterHashHexMenu: "Convertitore, Hash e Ispettore Hex…",
+            .converterSheetTitle: "Convertitore, Hash e Ispettore Hex",
+            .hashesAndConvertersTab: "Hash e convertitori",
+            .hexInspectorTab: "Ispettore Hex / Byte",
+            .insertHashIntoDoc: "Inserisci nel documento"
         ],
 
         // MARK: - 5. Français (FR)
@@ -2183,7 +2350,40 @@ public enum LocalizationCatalog {
             .invertBookmarks: "Inverser les signets",
             .powerShellToolsMenu: "Outils PowerShell",
             .toggleWordWrapToolbar: "Retour automatique à la ligne",
-            .toggleShowSymbolsToolbar: "Afficher espaces et fins de ligne"
+            .toggleShowSymbolsToolbar: "Afficher espaces et fins de ligne",
+            .inlineFindBarMenu: "Barre rapide rechercher et remplacer",
+            .advancedFindSheetMenu: "Recherche avancée, multi-fichiers et Regex…",
+            .styleTokensMenu: "Surligner toutes les occurrences",
+            .markStyleFormat: "Marquer avec le style %d",
+            .clearStyleFormat: "Effacer le style %d",
+            .clearAllStyles: "Effacer tous les styles",
+            .tabOpenTabsSearch: "Onglets ouverts",
+            .searchOpenTabsBtn: "Rechercher dans les onglets ouverts",
+            .replaceOpenTabsBtn: "Remplacer dans les onglets ouverts",
+            .matchesAcrossOpenTabsFormat: "%d résultats dans %d onglets ouverts",
+            .menuMacro: "Macro",
+            .startRecordingMacro: "Démarrer l’enregistrement",
+            .stopRecordingMacro: "Arrêter l’enregistrement",
+            .playRecordedMacro: "Lire la macro",
+            .runMacroMultipleTimes: "Exécuter une macro plusieurs fois…",
+            .saveCurrentMacroMenu: "Enregistrer la macro actuelle…",
+            .macroSheetTitle: "Enregistreur et exécution de macros",
+            .macroRepeatCountLabel: "Répétitions :",
+            .macroRunUntilEof: "Exécuter jusqu’à la fin du fichier",
+            .macroRecordingBadge: "REC",
+            .documentMapMenu: "Carte du document",
+            .readOnlyMode: "Lecture seule",
+            .readOnlyLockedToast: "Document en lecture seule — désactivez Lecture seule pour modifier",
+            .pinTab: "Épingler l’onglet",
+            .unpinTab: "Désépingler l’onglet",
+            .closeOtherTabs: "Fermer les autres onglets",
+            .tabColorMenu: "Couleur de l’onglet",
+            .tabColorNone: "Aucune couleur",
+            .converterHashHexMenu: "Convertisseur, Hash et Inspecteur Hex…",
+            .converterSheetTitle: "Convertisseur, Hash et Inspecteur Hex",
+            .hashesAndConvertersTab: "Hashs et convertisseurs",
+            .hexInspectorTab: "Inspecteur Hex / Octets",
+            .insertHashIntoDoc: "Insérer dans le document"
         ],
 
         // MARK: - 6. Ελληνικά (GR / el)
@@ -2527,7 +2727,40 @@ public enum LocalizationCatalog {
             .invertBookmarks: "Αντιστροφή σελιδοδεικτών",
             .powerShellToolsMenu: "Εργαλεία PowerShell",
             .toggleWordWrapToolbar: "Αναδίπλωση λέξεων",
-            .toggleShowSymbolsToolbar: "Εμφάνιση κενών & τελών γραμμής"
+            .toggleShowSymbolsToolbar: "Εμφάνιση κενών & τελών γραμμής",
+            .inlineFindBarMenu: "Γρήγορη γραμμή εύρεσης & αντικατάστασης",
+            .advancedFindSheetMenu: "Σύνθετη εύρεση, πολλαπλά αρχεία & Regex…",
+            .styleTokensMenu: "Επισήμανση όλων των εμφανίσεων",
+            .markStyleFormat: "Επισήμανση με στυλ %d",
+            .clearStyleFormat: "Εκκαθάριση στυλ %d",
+            .clearAllStyles: "Εκκαθάριση όλων των στυλ",
+            .tabOpenTabsSearch: "Ανοιχτές καρτέλες",
+            .searchOpenTabsBtn: "Εύρεση στις ανοιχτές καρτέλες",
+            .replaceOpenTabsBtn: "Αντικατάσταση στις ανοιχτές καρτέλες",
+            .matchesAcrossOpenTabsFormat: "%d αποτελέσματα σε %d ανοιχτές καρτέλες",
+            .menuMacro: "Μακροεντολή",
+            .startRecordingMacro: "Έναρξη εγγραφής",
+            .stopRecordingMacro: "Διακοπή εγγραφής",
+            .playRecordedMacro: "Αναπαραγωγή",
+            .runMacroMultipleTimes: "Πολλαπλή εκτέλεση μακροεντολής…",
+            .saveCurrentMacroMenu: "Αποθήκευση εγγεγραμμένης μακροεντολής…",
+            .macroSheetTitle: "Εγγραφή & πολλαπλή εκτέλεση μακροεντολών",
+            .macroRepeatCountLabel: "Επαναλήψεις:",
+            .macroRunUntilEof: "Εκτέλεση μέχρι το τέλος αρχείου",
+            .macroRecordingBadge: "REC",
+            .documentMapMenu: "Χάρτης εγγράφου",
+            .readOnlyMode: "Μόνο για ανάγνωση",
+            .readOnlyLockedToast: "Το έγγραφο είναι μόνο για ανάγνωση — ξεκλειδώστε το για επεξεργασία",
+            .pinTab: "Καρφίτσωμα καρτέλας",
+            .unpinTab: "Ξεκαρφίτσωμα καρτέλας",
+            .closeOtherTabs: "Κλείσιμο άλλων καρτελών",
+            .tabColorMenu: "Χρώμα καρτέλας",
+            .tabColorNone: "Χωρίς χρώμα",
+            .converterHashHexMenu: "Μετατροπέας, Hash & Επιθεωρητής Hex…",
+            .converterSheetTitle: "Μετατροπέας, Hash & Επιθεωρητής Hex",
+            .hashesAndConvertersTab: "Hash & μετατροπείς",
+            .hexInspectorTab: "Επιθεωρητής Hex / Byte",
+            .insertHashIntoDoc: "Εισαγωγή στο έγγραφο"
         ]
     ]
 }

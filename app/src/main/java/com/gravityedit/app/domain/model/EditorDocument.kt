@@ -48,6 +48,34 @@ enum class DocumentEncoding(
     WINDOWS_1252("Windows-1252", "windows-1252", hasBom = false);
 
     fun resolveCharset(): Charset = runCatching { Charset.forName(charsetName) }.getOrDefault(Charsets.UTF_8)
+
+    fun encodeBytes(text: String): ByteArray {
+        val body = text.toByteArray(resolveCharset())
+        return when (this) {
+            UTF_8_BOM -> byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + body
+            UTF_16LE -> byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + body
+            UTF_16BE -> byteArrayOf(0xFE.toByte(), 0xFF.toByte()) + body
+            else -> body
+        }
+    }
+}
+
+enum class TokenHighlightStyle(val styleNumber: Int, val defaultName: String) {
+    STYLE_1(1, "Style 1 (Amber)"),
+    STYLE_2(2, "Style 2 (Cyan)"),
+    STYLE_3(3, "Style 3 (Green)"),
+    STYLE_4(4, "Style 4 (Magenta)"),
+    STYLE_5(5, "Style 5 (Orange)")
+}
+
+enum class TabColorTag {
+    NONE,
+    RED,
+    ORANGE,
+    YELLOW,
+    GREEN,
+    BLUE,
+    PURPLE
 }
 
 enum class LineEnding(
@@ -213,11 +241,40 @@ data class EditorDocument(
     val bookmarkedLines: Set<Int> = emptySet(),
     val isLiveTailing: Boolean = false,
     val lastKnownDiskModified: Long = 0L,
+    val isReadOnly: Boolean = false,
+    val isPinned: Boolean = false,
+    val tabColorTag: TabColorTag = TabColorTag.NONE,
+    val styledTokens: Map<TokenHighlightStyle, Set<String>> = emptyMap(),
     val undoStack: List<EditorSnapshot> = emptyList(),
     val redoStack: List<EditorSnapshot> = emptyList()
 ) {
     val isLargeFileMode: Boolean
         get() = content.length >= LARGE_FILE_THRESHOLD_CHARS
+
+    fun markToken(token: String, style: TokenHighlightStyle): EditorDocument {
+        val cleaned = token.trim('\r', '\n')
+        if (cleaned.isEmpty()) return this
+        val updated = LinkedHashMap<TokenHighlightStyle, Set<String>>()
+        for ((existingStyle, bucket) in styledTokens) {
+            val filtered = bucket - cleaned
+            if (filtered.isNotEmpty()) {
+                updated[existingStyle] = filtered
+            }
+        }
+        updated[style] = (updated[style] ?: emptySet()) + cleaned
+        return copy(styledTokens = updated)
+    }
+
+    fun clearStyledTokens(style: TokenHighlightStyle? = null): EditorDocument {
+        return if (style != null) {
+            copy(styledTokens = styledTokens - style)
+        } else {
+            copy(styledTokens = emptyMap())
+        }
+    }
+
+    val totalStyledTokenCount: Int
+        get() = styledTokens.values.sumOf { it.size }
 
     fun toggleBookmark(oneBasedLine: Int): EditorDocument {
         val clamped = oneBasedLine.coerceIn(1, lineCount.coerceAtLeast(1))

@@ -113,6 +113,9 @@ public struct FindReplaceSheetView: View {
         switch activeTab {
         case .document:
             return vm.trf(.matchesInDocumentFormat, vm.documentMatches.count)
+        case .openTabs:
+            let total = vm.openTabSearchGroups.reduce(0) { $0 + $1.totalMatches }
+            return vm.trf(.matchesAcrossOpenTabsFormat, total, vm.openTabSearchGroups.count)
         case .directory:
             let total = vm.multiFileMatches.reduce(0) { $0 + $1.totalMatches }
             return vm.trf(.matchesAcrossFilesFormat, total, vm.multiFileMatches.count)
@@ -135,7 +138,7 @@ public struct FindReplaceSheetView: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
-                .frame(width: 440)
+                .frame(width: 520)
             }
 
             // Native GroupBox for Query & Replacement Controls
@@ -188,6 +191,8 @@ public struct FindReplaceSheetView: View {
                 switch activeTab {
                 case .document:
                     documentSearchTab
+                case .openTabs:
+                    openTabsSearchTab
                 case .directory:
                     multiFileSearchTab
                 case .playground:
@@ -211,10 +216,21 @@ public struct FindReplaceSheetView: View {
         .onAppear {
             activeTab = vm.findSheetInitialTab
             vm.evaluateDocumentSearch()
+            if activeTab == .openTabs {
+                vm.runOpenTabsSearch()
+            }
             findFieldFocused = true
         }
         .onChange(of: vm.findSheetInitialTab) { _, newTab in
             activeTab = newTab
+            if newTab == .openTabs {
+                vm.runOpenTabsSearch()
+            }
+        }
+        .onChange(of: activeTab) { _, newTab in
+            if newTab == .openTabs {
+                vm.runOpenTabsSearch()
+            }
         }
     }
 
@@ -278,6 +294,64 @@ public struct FindReplaceSheetView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+            }
+            .listStyle(.inset(alternatesRowBackgrounds: true))
+        }
+    }
+
+    private var openTabsSearchTab: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Button(vm.tr(.searchOpenTabsBtn)) {
+                    vm.runOpenTabsSearch()
+                }
+                .buttonStyle(.borderedProminent)
+
+                Button(vm.tr(.replaceOpenTabsBtn)) {
+                    vm.runOpenTabsReplaceAll()
+                }
+                .buttonStyle(.bordered)
+                .disabled(vm.searchOptions.query.isEmpty)
+
+                Spacer()
+                Text("\(vm.documents.count) \(vm.tr(.openDocuments))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            List {
+                ForEach(vm.openTabSearchGroups) { group in
+                    Section {
+                        ForEach(group.matches) { match in
+                            Button {
+                                vm.jumpToOpenTabMatch(documentId: group.documentId, match: match)
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Text("Ln \(match.lineNumber):\(match.columnNumber)")
+                                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                        .foregroundStyle(Color.accentColor)
+                                        .frame(width: 78, alignment: .leading)
+                                    Text(match.linePreview)
+                                        .font(.system(size: 12, design: .monospaced))
+                                        .lineLimit(1)
+                                    Spacer()
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } header: {
+                        HStack(spacing: 6) {
+                            Image(systemName: group.isReadOnly ? "lock.fill" : "doc.text")
+                                .font(.caption)
+                            Text(group.documentTitle)
+                                .font(.caption.weight(.semibold))
+                            Text("(\(group.totalMatches))")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
             }
             .listStyle(.inset(alternatesRowBackgrounds: true))
         }

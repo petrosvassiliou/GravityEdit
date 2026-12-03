@@ -150,11 +150,22 @@ public struct GravityEditMenuCommands: Commands {
 
         // 4. Dedicated Search Menu
         CommandMenu(vm.tr(.menuSearch)) {
-            Button(vm.tr(.findReplace)) {
+            Button(vm.tr(.inlineFindBarMenu)) {
+                vm.openInlineFindBar(withReplace: false)
+            }
+            .keyboardShortcut("f", modifiers: [.command])
+
+            Button(vm.tr(.advancedFindSheetMenu)) {
                 vm.findSheetInitialTab = .document
                 vm.showFindReplaceSheet = true
             }
-            .keyboardShortcut("f", modifiers: [.command])
+            .keyboardShortcut("f", modifiers: [.command, .option])
+
+            Button(vm.tr(.searchOpenTabsBtn)) {
+                vm.findSheetInitialTab = .openTabs
+                vm.runOpenTabsSearch()
+                vm.showFindReplaceSheet = true
+            }
 
             Button(vm.tr(.multiFileSearchMenu)) {
                 vm.findSheetInitialTab = .directory
@@ -167,6 +178,27 @@ public struct GravityEditMenuCommands: Commands {
                 vm.showFindReplaceSheet = true
             }
             .keyboardShortcut("r", modifiers: [.command, .option])
+
+            Divider()
+
+            Menu(vm.tr(.styleTokensMenu)) {
+                ForEach(TokenHighlightStyle.allCases) { style in
+                    Button(vm.trf(.markStyleFormat, style.styleNumber)) {
+                        vm.markSelectionOrWordWithStyle(style)
+                    }
+                    .keyboardShortcut(KeyEquivalent(Character("\(style.styleNumber)")), modifiers: [.control])
+                }
+                Divider()
+                ForEach(TokenHighlightStyle.allCases) { style in
+                    Button(vm.trf(.clearStyleFormat, style.styleNumber)) {
+                        vm.clearStyleMarks(style)
+                    }
+                }
+                Divider()
+                Button(vm.tr(.clearAllStyles)) {
+                    vm.clearStyleMarks(nil)
+                }
+            }
 
             Divider()
 
@@ -271,10 +303,18 @@ public struct GravityEditMenuCommands: Commands {
                     vm.applyQuickStepToSelectionOrDocument(TextFactoryStep(operationType: .sortLines, sortDirection: .descending))
                 }
                 Button(vm.tr(.sortNaturalAscending)) {
-                    vm.applyEncodingUtility({ TextTransformEngine.sortLinesNatural($0, ascending: true) }, label: vm.tr(.sortNaturalAscending))
+                    vm.applyEncodingUtility(
+                        { TextTransformEngine.sortLinesNatural($0, ascending: true) },
+                        label: vm.tr(.sortNaturalAscending),
+                        macroOperation: .sortNaturalAscending
+                    )
                 }
                 Button(vm.tr(.sortNaturalDescending)) {
-                    vm.applyEncodingUtility({ TextTransformEngine.sortLinesNatural($0, ascending: false) }, label: vm.tr(.sortNaturalDescending))
+                    vm.applyEncodingUtility(
+                        { TextTransformEngine.sortLinesNatural($0, ascending: false) },
+                        label: vm.tr(.sortNaturalDescending),
+                        macroOperation: .sortNaturalDescending
+                    )
                 }
                 Button(vm.tr(.sortNumerically)) {
                     vm.applyQuickStepToSelectionOrDocument(TextFactoryStep(operationType: .sortLines, sortDirection: .ascending, sortNumeric: true))
@@ -289,24 +329,48 @@ public struct GravityEditMenuCommands: Commands {
                     vm.applyQuickStepToSelectionOrDocument(TextFactoryStep(operationType: .stripTrailingWhitespace))
                 }
                 Button(vm.tr(.trimLeadingWhitespace)) {
-                    vm.applyEncodingUtility(TextTransformEngine.trimLeadingWhitespace, label: vm.tr(.trimLeadingWhitespace))
+                    vm.applyEncodingUtility(
+                        TextTransformEngine.trimLeadingWhitespace,
+                        label: vm.tr(.trimLeadingWhitespace),
+                        macroOperation: .trimLeadingWhitespace
+                    )
                 }
                 Button(vm.tr(.trimLeadingAndTrailing)) {
-                    vm.applyEncodingUtility(TextTransformEngine.trimLeadingAndTrailingWhitespace, label: vm.tr(.trimLeadingAndTrailing))
+                    vm.applyEncodingUtility(
+                        TextTransformEngine.trimLeadingAndTrailingWhitespace,
+                        label: vm.tr(.trimLeadingAndTrailing),
+                        macroOperation: .trimBothWhitespace
+                    )
                 }
                 Divider()
                 Button(vm.tr(.removeEmptyLinesStrict)) {
-                    vm.applyEncodingUtility({ TextTransformEngine.removeEmptyLines($0, includeWhitespaceOnly: false) }, label: vm.tr(.removeEmptyLinesStrict))
+                    vm.applyEncodingUtility(
+                        { TextTransformEngine.removeEmptyLines($0, includeWhitespaceOnly: false) },
+                        label: vm.tr(.removeEmptyLinesStrict),
+                        macroOperation: .removeEmptyLines
+                    )
                 }
                 Button(vm.tr(.removeBlankLines)) {
-                    vm.applyEncodingUtility({ TextTransformEngine.removeEmptyLines($0, includeWhitespaceOnly: true) }, label: vm.tr(.removeBlankLines))
+                    vm.applyEncodingUtility(
+                        { TextTransformEngine.removeEmptyLines($0, includeWhitespaceOnly: true) },
+                        label: vm.tr(.removeBlankLines),
+                        macroOperation: .removeBlankLines
+                    )
                 }
                 Divider()
                 Button(vm.tr(.eolToSpace)) {
-                    vm.applyEncodingUtility(TextTransformEngine.eolToSpace, label: vm.tr(.eolToSpace))
+                    vm.applyEncodingUtility(
+                        TextTransformEngine.eolToSpace,
+                        label: vm.tr(.eolToSpace),
+                        macroOperation: .eolToSpace
+                    )
                 }
                 Button(vm.tr(.removeUnnecessaryBlankAndEol)) {
-                    vm.applyEncodingUtility(TextTransformEngine.removeUnnecessaryBlankAndEol, label: vm.tr(.removeUnnecessaryBlankAndEol))
+                    vm.applyEncodingUtility(
+                        TextTransformEngine.removeUnnecessaryBlankAndEol,
+                        label: vm.tr(.removeUnnecessaryBlankAndEol),
+                        macroOperation: .collapseBlankAndEol
+                    )
                 }
             }
 
@@ -428,6 +492,36 @@ public struct GravityEditMenuCommands: Commands {
             .keyboardShortcut("f", modifiers: [.control, .option])
         }
 
+        // 5b. Dedicated Notepad++ "Macro" Menu
+        CommandMenu(vm.tr(.menuMacro)) {
+            Button(vm.isRecordingMacro ? vm.tr(.stopRecordingMacro) : vm.tr(.startRecordingMacro)) {
+                vm.toggleMacroRecording()
+            }
+            .keyboardShortcut("r", modifiers: [.control, .shift])
+
+            Button(vm.tr(.playRecordedMacro)) {
+                vm.playRecordedOrLastMacro(repeatCount: 1, untilEndOfFile: false)
+            }
+            .keyboardShortcut("p", modifiers: [.control, .shift])
+
+            Button(vm.tr(.runMacroMultipleTimes)) {
+                vm.showMacroSheet = true
+            }
+
+            Button(vm.tr(.saveCurrentMacroMenu)) {
+                vm.showMacroSheet = true
+            }
+            .disabled(vm.recordedMacroActions.isEmpty)
+
+            Divider()
+
+            ForEach(vm.allMacros) { macro in
+                Button(macro.name) {
+                    vm.runMacro(macro, repeatCount: 1, untilEndOfFile: false)
+                }
+            }
+        }
+
         // 6. View Menu Additions (including Instant 6-Language Switcher!)
         CommandGroup(after: .toolbar) {
             Toggle(vm.tr(.softWrap), isOn: $vm.softWrap)
@@ -436,6 +530,15 @@ public struct GravityEditMenuCommands: Commands {
             Toggle(vm.tr(.lineNumbers), isOn: $vm.showLineNumbers)
             Toggle(vm.tr(.pageGuide), isOn: $vm.showPageGuides)
             Toggle(vm.tr(.highlightCurrentLine), isOn: $vm.highlightCurrentLine)
+            Toggle(vm.tr(.documentMapMenu), isOn: $vm.showDocumentMap)
+                .keyboardShortcut("m", modifiers: [.control, .shift])
+            Toggle(
+                vm.tr(.readOnlyMode),
+                isOn: Binding(
+                    get: { vm.focusedDocument?.isReadOnly == true },
+                    set: { _ in vm.toggleReadOnly(documentId: vm.focusedDocumentId) }
+                )
+            )
 
             Divider()
 
@@ -510,6 +613,11 @@ public struct GravityEditMenuCommands: Commands {
                 vm.showCommandPalette.toggle()
             }
             .keyboardShortcut("p", modifiers: [.command, .shift])
+
+            Button(vm.tr(.converterHashHexMenu)) {
+                vm.showConverterHexSheet = true
+            }
+            .keyboardShortcut("h", modifiers: [.control, .shift])
 
             Button(vm.tr(.compareDiff)) {
                 vm.openDiffTool()

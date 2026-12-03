@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Functions
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -126,6 +127,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -165,15 +167,21 @@ import com.gravityedit.app.domain.model.EditorDocument
 import com.gravityedit.app.domain.model.LineEnding
 import com.gravityedit.app.domain.model.SplitViewMode
 import com.gravityedit.app.domain.model.SyntaxLanguage
+import com.gravityedit.app.domain.model.TabColorTag
+import com.gravityedit.app.domain.model.TokenHighlightStyle
 import com.gravityedit.app.domain.model.WorkspaceToolPanel
 import com.gravityedit.app.ui.components.AppUpdateModal
 import com.gravityedit.app.ui.components.ClippingsModal
 import com.gravityedit.app.ui.components.ColumnBlockEditModal
 import com.gravityedit.app.ui.components.CommandPaletteModal
+import com.gravityedit.app.ui.components.ConverterHashHexModal
+import com.gravityedit.app.ui.components.DocumentMapMinimap
 import com.gravityedit.app.ui.components.EditorCanvas
 import com.gravityedit.app.ui.components.FindReplaceModal
 import com.gravityedit.app.ui.components.GoToLineDialog
+import com.gravityedit.app.ui.components.InlineFindReplaceBar
 import com.gravityedit.app.ui.components.LiveMarkdownHtmlPreviewPane
+import com.gravityedit.app.ui.components.MacroManagerModal
 import com.gravityedit.app.ui.components.NewDocumentDialog
 import com.gravityedit.app.ui.components.ParameterFormModal
 import com.gravityedit.app.ui.components.PesterRunnerModal
@@ -185,6 +193,7 @@ import com.gravityedit.app.ui.components.SftpBrowserModal
 import com.gravityedit.app.ui.components.SideBySideDiffModal
 import com.gravityedit.app.ui.components.StructuredDataGridCanvas
 import com.gravityedit.app.ui.components.TextFactoryModal
+import com.gravityedit.app.ui.components.composeColor
 import com.gravityedit.app.ui.theme.GravityThemeMode
 import com.gravityedit.app.ui.theme.JetBrainsMonoFontFamily
 import com.gravityedit.app.ui.viewmodel.GravityEditUiEvent
@@ -321,7 +330,14 @@ fun GravityEditScaffold(
                 onDeleteBookmarkedLines = viewModel::deleteBookmarkedLinesInActiveDocument,
                 onKeepOnlyBookmarkedLines = viewModel::keepOnlyBookmarkedLinesInActiveDocument,
                 onInvertBookmarks = viewModel::invertBookmarksInActiveDocument,
-                onClearBookmarks = viewModel::clearBookmarksInActiveDocument
+                onClearBookmarks = viewModel::clearBookmarksInActiveDocument,
+                openTabGroups = uiState.openTabSearchGroups,
+                onRunOpenTabsSearch = viewModel::runOpenTabsSearch,
+                onRunOpenTabsReplaceAll = viewModel::runOpenTabsReplaceAll,
+                onJumpToOpenTabMatch = { docId, lineNum ->
+                    viewModel.jumpToOpenTabMatch(docId, lineNum)
+                    viewModel.setFindReplaceModalVisible(false)
+                }
             )
         }
 
@@ -533,11 +549,38 @@ fun GravityEditScaffold(
                 onDismiss = { viewModel.setSftpModalVisible(false) }
             )
         }
+
+        if (uiState.showMacroModal) {
+            MacroManagerModal(
+                isCompactMobile = !isDesktopExpanded,
+                isRecording = uiState.isRecordingMacro,
+                recordedActions = uiState.recordedMacroActions,
+                savedMacros = uiState.savedMacros,
+                onToggleRecording = viewModel::toggleMacroRecording,
+                onClearRecorded = viewModel::clearRecordedMacroSteps,
+                onRemoveRecordedStep = viewModel::removeRecordedMacroStep,
+                onAppendOperation = viewModel::appendMacroQuickOperation,
+                onSaveMacro = viewModel::saveCurrentRecordedMacro,
+                onPlayCurrentOrLast = viewModel::playRecordedOrLastMacro,
+                onRunSavedMacro = viewModel::runMacro,
+                onDeleteCustomMacro = viewModel::deleteCustomMacro,
+                onDismiss = { viewModel.setMacroModalVisible(false) }
+            )
+        }
+
+        if (uiState.showConverterHexModal) {
+            ConverterHashHexModal(
+                isCompactMobile = !isDesktopExpanded,
+                activeDocument = uiState.focusedDocument,
+                onInsertIntoDocument = viewModel::insertTextIntoActiveDocument,
+                onDismiss = { viewModel.setConverterHexModalVisible(false) }
+            )
+        }
     }
 }
 
 private fun cleanVersionLabel(rawVersionName: String): String {
-    return rawVersionName.removeSuffix("-debug").ifBlank { "1.7.0" }
+    return rawVersionName.removeSuffix("-debug").ifBlank { "1.8.0" }
 }
 
 private fun handleGlobalHardwareShortcuts(
@@ -645,12 +688,27 @@ private fun handleGlobalHardwareShortcuts(
             true
         }
         Key.F -> {
-            if (shift) {
-                viewModel.setFindReplaceModalVisible(true, initialTab = 1)
-            } else {
-                viewModel.setFindReplaceModalVisible(true, initialTab = 0)
+            when {
+                shift -> viewModel.setFindReplaceModalVisible(true, initialTab = 1)
+                alt -> viewModel.setFindReplaceModalVisible(true, initialTab = 0)
+                else -> viewModel.openInlineFindBar(withReplace = false)
             }
             true
+        }
+        Key.M -> {
+            if (shift) {
+                viewModel.setShowDocumentMap(!viewModel.uiState.value.showDocumentMap)
+                true
+            } else false
+        }
+        Key.H -> {
+            if (shift) {
+                viewModel.setConverterHexModalVisible(true)
+                true
+            } else {
+                viewModel.openInlineFindBar(withReplace = true)
+                true
+            }
         }
         Key.G -> {
             if (shift) {
@@ -860,8 +918,33 @@ private fun GooglebookDesktopLayout(
                     onCloseOtherTabs = viewModel::closeOtherDocuments,
                     onMoveTab = viewModel::moveTab,
                     onSaveTab = viewModel::requestSaveDocument,
-                    onNewTab = viewModel::createInstantUntitledTab
+                    onNewTab = viewModel::createInstantUntitledTab,
+                    onToggleReadOnly = viewModel::toggleReadOnly,
+                    onTogglePinTab = viewModel::togglePinTab,
+                    onSetTabColorTag = viewModel::setTabColorTag
                 )
+
+                if (uiState.showInlineFindBar) {
+                    InlineFindReplaceBar(
+                        searchOptions = uiState.searchOptions,
+                        matchCount = uiState.activeDocSearchMatches.size,
+                        currentMatchIndex = uiState.currentMatchIndex,
+                        showReplaceRow = uiState.showInlineReplaceRow,
+                        onToggleReplaceRow = viewModel::toggleInlineReplaceRow,
+                        onUpdateOptions = viewModel::updateSearchOptions,
+                        onFindNext = viewModel::findNextMatch,
+                        onFindPrev = viewModel::findPreviousMatch,
+                        onReplaceCurrent = viewModel::replaceCurrentMatch,
+                        onReplaceAll = viewModel::replaceAllInActiveDocument,
+                        onReplaceOpenTabs = viewModel::runOpenTabsReplaceAll,
+                        onBookmarkMatching = viewModel::bookmarkMatchingLinesInActiveDocument,
+                        onMarkStyle = viewModel::markSelectionOrWordWithStyle,
+                        onClearStyles = { viewModel.clearStyleMarks(null) },
+                        onOpenAdvancedModal = { viewModel.setFindReplaceModalVisible(true, 0) },
+                        onClose = viewModel::closeInlineFindBar
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
 
                 val focusedDesktopDoc = uiState.focusedDocument
                 if (focusedDesktopDoc != null && focusedDesktopDoc.id in uiState.externallyModifiedDocIds) {
@@ -904,7 +987,9 @@ private fun GooglebookDesktopLayout(
                         onToggleFold = viewModel::toggleFoldAtLine,
                         onToggleBookmark = viewModel::toggleBookmarkAtLine,
                         onOpenDiagnostics = { viewModel.setDiagnosticsModalVisible(true) },
-                        onExitGrid = viewModel::toggleDataGridMode
+                        onExitGrid = viewModel::toggleDataGridMode,
+                        onScrollFractionChange = viewModel::updateScrollFraction,
+                        onJumpToFraction = viewModel::jumpFocusedDocumentToFraction
                     )
                 }
 
@@ -1033,8 +1118,33 @@ private fun AndroidMobileCompactLayout(
                 onCloseOtherTabs = viewModel::closeOtherDocuments,
                 onMoveTab = viewModel::moveTab,
                 onSaveTab = viewModel::requestSaveDocument,
-                onNewTab = viewModel::createInstantUntitledTab
+                onNewTab = viewModel::createInstantUntitledTab,
+                onToggleReadOnly = viewModel::toggleReadOnly,
+                onTogglePinTab = viewModel::togglePinTab,
+                onSetTabColorTag = viewModel::setTabColorTag
             )
+
+            if (uiState.showInlineFindBar) {
+                InlineFindReplaceBar(
+                    searchOptions = uiState.searchOptions,
+                    matchCount = uiState.activeDocSearchMatches.size,
+                    currentMatchIndex = uiState.currentMatchIndex,
+                    showReplaceRow = uiState.showInlineReplaceRow,
+                    onToggleReplaceRow = viewModel::toggleInlineReplaceRow,
+                    onUpdateOptions = viewModel::updateSearchOptions,
+                    onFindNext = viewModel::findNextMatch,
+                    onFindPrev = viewModel::findPreviousMatch,
+                    onReplaceCurrent = viewModel::replaceCurrentMatch,
+                    onReplaceAll = viewModel::replaceAllInActiveDocument,
+                    onReplaceOpenTabs = viewModel::runOpenTabsReplaceAll,
+                    onBookmarkMatching = viewModel::bookmarkMatchingLinesInActiveDocument,
+                    onMarkStyle = viewModel::markSelectionOrWordWithStyle,
+                    onClearStyles = { viewModel.clearStyleMarks(null) },
+                    onOpenAdvancedModal = { viewModel.setFindReplaceModalVisible(true, 0) },
+                    onClose = viewModel::closeInlineFindBar
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
 
             val activeDoc = uiState.focusedDocument
             if (activeDoc != null && activeDoc.id in uiState.externallyModifiedDocIds) {
@@ -1639,7 +1749,7 @@ private fun MobileTopActionBar(
             IconButton(onClick = viewModel::requestSaveActiveDocument) {
                 Icon(Icons.Default.Save, contentDescription = stringResource(R.string.action_save))
             }
-            IconButton(onClick = { viewModel.setFindReplaceModalVisible(true, 0) }) {
+            IconButton(onClick = { viewModel.openInlineFindBar(withReplace = false) }) {
                 Icon(Icons.Default.Search, contentDescription = stringResource(R.string.nav_find_replace))
             }
             IconButton(onClick = { viewModel.setSoftWrap(!uiState.softWrap) }) {
@@ -1774,7 +1884,7 @@ private fun DesktopTopActionBar(
                     .padding(horizontal = 4.dp)
             )
 
-            IconButton(onClick = { viewModel.setFindReplaceModalVisible(true, 0) }) {
+            IconButton(onClick = { viewModel.openInlineFindBar(withReplace = false) }) {
                 Icon(Icons.Default.Search, contentDescription = stringResource(R.string.nav_find_replace))
             }
             IconButton(onClick = { viewModel.setSoftWrap(!uiState.softWrap) }) {
@@ -2036,6 +2146,52 @@ private fun WorkspaceOverflowDropdownMenu(
             }
         )
 
+        HorizontalDivider()
+
+        DropdownMenuItem(
+            leadingIcon = { Icon(Icons.Default.Tag, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            text = { Text(stringResource(R.string.action_converter_hex)) },
+            trailingIcon = { ShortcutBadge("Ctrl+⇧+H") },
+            onClick = {
+                onDismiss()
+                viewModel.setConverterHexModalVisible(true)
+            }
+        )
+        DropdownMenuItem(
+            text = {
+                val rec = viewModel.uiState.value.isRecordingMacro
+                Text(
+                    if (rec) {
+                        "${stringResource(R.string.macro_modal_title)} (● ${stringResource(R.string.macro_rec_badge)})"
+                    } else {
+                        stringResource(R.string.macro_modal_title)
+                    }
+                )
+            },
+            onClick = {
+                onDismiss()
+                viewModel.setMacroModalVisible(true)
+            }
+        )
+        DropdownMenuItem(
+            text = {
+                val mapOn = viewModel.uiState.value.showDocumentMap
+                Text("${stringResource(R.string.action_document_map)}${if (mapOn) " ✓" else ""}")
+            },
+            trailingIcon = { ShortcutBadge("Ctrl+⇧+M") },
+            onClick = {
+                onDismiss()
+                viewModel.setShowDocumentMap(!viewModel.uiState.value.showDocumentMap)
+            }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_search_open_tabs)) },
+            onClick = {
+                onDismiss()
+                viewModel.runOpenTabsSearch()
+                viewModel.setFindReplaceModalVisible(true, initialTab = 3)
+            }
+        )
         HorizontalDivider()
 
         DropdownMenuItem(
@@ -2332,7 +2488,10 @@ private fun MultiDocumentTabBar(
     onCloseOtherTabs: (String) -> Unit,
     onMoveTab: (fromIndex: Int, toIndex: Int) -> Unit,
     onSaveTab: (String) -> Unit,
-    onNewTab: () -> Unit
+    onNewTab: () -> Unit,
+    onToggleReadOnly: (String) -> Unit = {},
+    onTogglePinTab: (String) -> Unit = {},
+    onSetTabColorTag: (String, TabColorTag) -> Unit = { _, _ -> }
 ) {
     var editingTabDocId by remember { mutableStateOf<String?>(null) }
     var lastTapDocId by remember { mutableStateOf("") }
@@ -2401,6 +2560,17 @@ private fun MultiDocumentTabBar(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
+                                    val tagColor = doc.tabColorTag.composeColor()
+                                    if (tagColor != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .background(tagColor, CircleShape)
+                                        )
+                                    }
+                                    if (doc.isPinned) {
+                                        Text("📌", fontSize = 11.sp)
+                                    }
                                     if (doc.isDirty) {
                                         Badge()
                                     }
@@ -2422,7 +2592,15 @@ private fun MultiDocumentTabBar(
                                             editingTabDocId = null
                                         }
                                     )
-                                    if (!doc.isScratchpad && documents.size > 1) {
+                                    if (doc.isReadOnly) {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = stringResource(R.string.action_read_only),
+                                            tint = MaterialTheme.colorScheme.tertiary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                    if (!doc.isScratchpad && !doc.isPinned && documents.size > 1) {
                                         Icon(
                                             imageVector = Icons.Default.Close,
                                             contentDescription = stringResource(R.string.action_close_tab),
@@ -2456,6 +2634,56 @@ private fun MultiDocumentTabBar(
                                         onSaveTab(doc.id)
                                     }
                                 )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text("${stringResource(R.string.action_read_only)}${if (doc.isReadOnly) " ✓" else ""}")
+                                    },
+                                    onClick = {
+                                        contextMenuExpanded = false
+                                        onToggleReadOnly(doc.id)
+                                    }
+                                )
+                                if (!doc.isScratchpad) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (doc.isPinned) {
+                                                    stringResource(R.string.action_unpin_tab)
+                                                } else {
+                                                    stringResource(R.string.action_pin_tab)
+                                                }
+                                            )
+                                        },
+                                        onClick = {
+                                            contextMenuExpanded = false
+                                            onTogglePinTab(doc.id)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Text(stringResource(R.string.action_tab_color))
+                                                TabColorTag.entries.forEach { tag ->
+                                                    val c = tag.composeColor()
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(14.dp)
+                                                            .background(c ?: Color.Transparent, CircleShape)
+                                                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                                            .clickable {
+                                                                contextMenuExpanded = false
+                                                                onSetTabColorTag(doc.id, tag)
+                                                            }
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onClick = {
+                                            contextMenuExpanded = false
+                                            onSetTabColorTag(doc.id, TabColorTag.NONE)
+                                        }
+                                    )
+                                }
                                 if (index > 0) {
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.action_move_tab_left)) },
@@ -2670,7 +2898,9 @@ private fun AdaptiveEditorSplitWorkspace(
     onToggleFold: (docId: String, startLine: Int) -> Unit,
     onToggleBookmark: (docId: String, oneBasedLine: Int) -> Unit,
     onOpenDiagnostics: () -> Unit,
-    onExitGrid: () -> Unit = {}
+    onExitGrid: () -> Unit = {},
+    onScrollFractionChange: (Float, Float) -> Unit = { _, _ -> },
+    onJumpToFraction: (Float) -> Unit = {}
 ) {
     val primaryDoc = uiState.activeDocument ?: return
     val secondaryDoc = uiState.secondaryDocument ?: primaryDoc
@@ -2793,36 +3023,53 @@ private fun AdaptiveEditorSplitWorkspace(
                     )
                 }
             } else {
-                EditorCanvas(
-                    document = primaryDoc,
-                    foldRegions = primaryFolds,
-                    astSymbols = primarySymbols,
-                    diagnostics = primaryDiags,
-                    gutterChanges = if (primaryIsFocusedDoc) uiState.activeGutterChanges else emptyMap(),
-                    onOpenDiagnostics = onOpenDiagnostics,
-                    searchMatches = uiState.activeDocSearchMatches,
-                    activeSearchMatchIndex = uiState.currentMatchIndex,
-                    fontSizeSp = uiState.effectiveFontSizeSp,
-                    tabWidth = uiState.tabWidth,
-                    softWrap = uiState.softWrap,
-                    showInvisibles = uiState.showInvisibles,
-                    showPageGuide80 = uiState.showPageGuide80,
-                    showPageGuide120 = uiState.showPageGuide120,
-                    enableCodeFolding = uiState.enableCodeFolding,
-                    isFocusedPane = true,
-                    scrollTargetLine = primaryScroll?.lineIndex,
-                    scrollRequestId = primaryScroll?.requestId ?: 0L,
-                    onFocusPane = { onFocusPane(0) },
-                    onContentChange = { text, sStart, sEnd ->
-                        onContentChange(primaryDoc.id, text, sStart, sEnd)
-                    },
-                    onSelectionChange = { sStart, sEnd ->
-                        onSelectionChange(primaryDoc.id, sStart, sEnd)
-                    },
-                    onToggleFold = { line -> onToggleFold(primaryDoc.id, line) },
-                    onToggleBookmark = { ln -> onToggleBookmark(primaryDoc.id, ln) },
-                    modifier = Modifier.fillMaxSize()
-                )
+                Row(modifier = Modifier.fillMaxSize()) {
+                    EditorCanvas(
+                        document = primaryDoc,
+                        foldRegions = primaryFolds,
+                        astSymbols = primarySymbols,
+                        diagnostics = primaryDiags,
+                        gutterChanges = if (primaryIsFocusedDoc) uiState.activeGutterChanges else emptyMap(),
+                        onOpenDiagnostics = onOpenDiagnostics,
+                        searchMatches = uiState.activeDocSearchMatches,
+                        activeSearchMatchIndex = uiState.currentMatchIndex,
+                        fontSizeSp = uiState.effectiveFontSizeSp,
+                        tabWidth = uiState.tabWidth,
+                        softWrap = uiState.softWrap,
+                        showInvisibles = uiState.showInvisibles,
+                        showPageGuide80 = uiState.showPageGuide80,
+                        showPageGuide120 = uiState.showPageGuide120,
+                        enableCodeFolding = uiState.enableCodeFolding,
+                        isFocusedPane = true,
+                        scrollTargetLine = primaryScroll?.lineIndex,
+                        scrollRequestId = primaryScroll?.requestId ?: 0L,
+                        onFocusPane = { onFocusPane(0) },
+                        onContentChange = { text, sStart, sEnd ->
+                            onContentChange(primaryDoc.id, text, sStart, sEnd)
+                        },
+                        onSelectionChange = { sStart, sEnd ->
+                            onSelectionChange(primaryDoc.id, sStart, sEnd)
+                        },
+                        onToggleFold = { line -> onToggleFold(primaryDoc.id, line) },
+                        onToggleBookmark = { ln -> onToggleBookmark(primaryDoc.id, ln) },
+                        onScrollFractionChange = onScrollFractionChange,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    if (uiState.showDocumentMap) {
+                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        DocumentMapMinimap(
+                            document = primaryDoc,
+                            matches = uiState.activeDocSearchMatches,
+                            gutterChanges = if (primaryIsFocusedDoc) uiState.activeGutterChanges else emptyMap(),
+                            scrollTopFraction = uiState.editorScrollTopFraction,
+                            scrollSpanFraction = uiState.editorScrollSpanFraction,
+                            isDark = uiState.themeMode != GravityThemeMode.LIGHT,
+                            onJumpToFraction = onJumpToFraction
+                        )
+                    }
+                }
             }
         }
 

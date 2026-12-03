@@ -152,7 +152,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> NativeExposedDropdownField(
+internal fun <T> NativeExposedDropdownField(
     label: String,
     selectedText: String,
     options: List<T>,
@@ -236,7 +236,11 @@ fun FindReplaceModal(
     onDeleteBookmarkedLines: (() -> Unit)? = null,
     onKeepOnlyBookmarkedLines: (() -> Unit)? = null,
     onInvertBookmarks: (() -> Unit)? = null,
-    onClearBookmarks: (() -> Unit)? = null
+    onClearBookmarks: (() -> Unit)? = null,
+    openTabGroups: List<com.gravityedit.app.domain.model.OpenDocumentSearchGroup> = emptyList(),
+    onRunOpenTabsSearch: (() -> Unit)? = null,
+    onRunOpenTabsReplaceAll: (() -> Unit)? = null,
+    onJumpToOpenTabMatch: ((docId: String, lineNumber: Int) -> Unit)? = null
 ) {
     val content: @Composable () -> Unit = {
         FindReplaceModalBody(
@@ -271,7 +275,11 @@ fun FindReplaceModal(
             onDeleteBookmarkedLines = onDeleteBookmarkedLines,
             onKeepOnlyBookmarkedLines = onKeepOnlyBookmarkedLines,
             onInvertBookmarks = onInvertBookmarks,
-            onClearBookmarks = onClearBookmarks
+            onClearBookmarks = onClearBookmarks,
+            openTabGroups = openTabGroups,
+            onRunOpenTabsSearch = onRunOpenTabsSearch,
+            onRunOpenTabsReplaceAll = onRunOpenTabsReplaceAll,
+            onJumpToOpenTabMatch = onJumpToOpenTabMatch
         )
     }
 
@@ -339,9 +347,13 @@ private fun FindReplaceModalBody(
     onDeleteBookmarkedLines: (() -> Unit)? = null,
     onKeepOnlyBookmarkedLines: (() -> Unit)? = null,
     onInvertBookmarks: (() -> Unit)? = null,
-    onClearBookmarks: (() -> Unit)? = null
+    onClearBookmarks: (() -> Unit)? = null,
+    openTabGroups: List<com.gravityedit.app.domain.model.OpenDocumentSearchGroup> = emptyList(),
+    onRunOpenTabsSearch: (() -> Unit)? = null,
+    onRunOpenTabsReplaceAll: (() -> Unit)? = null,
+    onJumpToOpenTabMatch: ((docId: String, lineNumber: Int) -> Unit)? = null
 ) {
-    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
+    var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
 
     Column(
         modifier = Modifier
@@ -377,6 +389,14 @@ private fun FindReplaceModalBody(
                 selected = selectedTab == 2,
                 onClick = { selectedTab = 2 },
                 text = { Text(stringResource(R.string.tab_pattern_playground)) }
+            )
+            Tab(
+                selected = selectedTab == 3,
+                onClick = {
+                    selectedTab = 3
+                    onRunOpenTabsSearch?.invoke()
+                },
+                text = { Text(stringResource(R.string.tab_open_tabs)) }
             )
         }
 
@@ -832,6 +852,76 @@ private fun FindReplaceModalBody(
                                             fontSize = 11.5.sp,
                                             color = MaterialTheme.colorScheme.primary
                                         )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            3 -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Button(onClick = { onRunOpenTabsSearch?.invoke() }) {
+                            Text(stringResource(R.string.action_search_open_tabs))
+                        }
+                        OutlinedButton(onClick = { onRunOpenTabsReplaceAll?.invoke() }) {
+                            Text(stringResource(R.string.action_replace_open_tabs))
+                        }
+                    }
+                    val totalMatches = openTabGroups.sumOf { it.totalMatches }
+                    Text(
+                        text = stringResource(R.string.matches_open_tabs_summary, totalMatches, openTabGroups.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(openTabGroups, key = { it.documentId }) { group ->
+                            OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text(
+                                        text = "${group.documentTitle} (${group.totalMatches})${if (group.isReadOnly) " • 🔒" else ""}",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    group.matches.take(30).forEach { m ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    onJumpToOpenTabMatch?.invoke(group.documentId, m.lineNumber)
+                                                }
+                                                .padding(vertical = 3.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = "Ln ${m.lineNumber}:",
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontSize = 11.5.sp,
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                            Text(
+                                                text = m.linePreview,
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontSize = 11.5.sp,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }

@@ -5,10 +5,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MACOS_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-VERSION="${1:-1.7.0}"
+VERSION="${1:-1.8.0}"
 VERSION_CLEAN="${VERSION#v}"
 TAG_NAME="v${VERSION_CLEAN}"
-BUILD_NUMBER="${BUILD_NUMBER:-20}"
+BUILD_NUMBER="${BUILD_NUMBER:-21}"
 APP_NAME="GravityEdit"
 BUNDLE_ID="com.gravityedit.mac"
 

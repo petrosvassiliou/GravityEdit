@@ -872,7 +872,8 @@ object PowerShellEngine {
         lineLexState: LineLexState = LineLexState.NORMAL,
         searchRanges: List<IntRange> = emptyList(),
         activeMatchRange: IntRange? = null,
-        showInvisibles: Boolean = false
+        showInvisibles: Boolean = false,
+        styledTokens: Map<com.gravityedit.app.domain.model.TokenHighlightStyle, Set<String>> = emptyMap()
     ): AnnotatedString {
         val displayLine = if (showInvisibles) {
             buildString(line.length) {
@@ -949,6 +950,32 @@ object PowerShellEngine {
                     highlightDollarVars = true
                 )
                 SyntaxLanguage.PLAIN_TEXT -> Unit
+            }
+
+            // Overlay persistent Notepad++ Style Token 1..5 background highlights
+            if (styledTokens.isNotEmpty() && displayLine.isNotEmpty()) {
+                for ((style, bucket) in styledTokens) {
+                    val styleBg = when (style) {
+                        com.gravityedit.app.domain.model.TokenHighlightStyle.STYLE_1 -> androidx.compose.ui.graphics.Color(0x66FFC107)
+                        com.gravityedit.app.domain.model.TokenHighlightStyle.STYLE_2 -> androidx.compose.ui.graphics.Color(0x6100BCD4)
+                        com.gravityedit.app.domain.model.TokenHighlightStyle.STYLE_3 -> androidx.compose.ui.graphics.Color(0x5C4CAF50)
+                        com.gravityedit.app.domain.model.TokenHighlightStyle.STYLE_4 -> androidx.compose.ui.graphics.Color(0x5CE91E63)
+                        com.gravityedit.app.domain.model.TokenHighlightStyle.STYLE_5 -> androidx.compose.ui.graphics.Color(0x66FF9800)
+                    }
+                    for (token in bucket) {
+                        if (token.isEmpty()) continue
+                        var searchFrom = 0
+                        while (searchFrom < line.length) {
+                            val found = line.indexOf(token, startIndex = searchFrom, ignoreCase = true)
+                            if (found < 0) break
+                            val end = (found + token.length).coerceAtMost(displayLine.length)
+                            if (found < end) {
+                                addStyle(SpanStyle(background = styleBg), found, end)
+                            }
+                            searchFrom = found + token.length.coerceAtLeast(1)
+                        }
+                    }
+                }
             }
 
             // Overlay search matches

@@ -387,6 +387,88 @@ public enum FindReplaceEngine {
         }
     }
 
+    // MARK: - All Open Documents (In-Memory Tabs) Search & Replace
+
+    public static func searchAcrossOpenDocuments(
+        documents: [EditorDocument],
+        options: SearchOptions,
+        maxMatchesPerDocument: Int = 500
+    ) -> Result<[OpenDocumentSearchGroup], Error> {
+        guard !options.query.isEmpty else { return .success([]) }
+        do {
+            _ = try compileRegex(options: options)
+        } catch {
+            return .failure(error)
+        }
+
+        var docOptions = options
+        docOptions.searchInSelectionOnly = false
+
+        var groups: [OpenDocumentSearchGroup] = []
+        for doc in documents {
+            switch findAllMatches(in: doc.content, options: docOptions) {
+            case .failure(let err):
+                return .failure(err)
+            case .success(let matches):
+                guard !matches.isEmpty else { continue }
+                groups.append(
+                    OpenDocumentSearchGroup(
+                        documentId: doc.id,
+                        documentTitle: doc.title,
+                        fileURL: doc.fileURL,
+                        isReadOnly: doc.isReadOnly,
+                        matches: Array(matches.prefix(maxMatchesPerDocument))
+                    )
+                )
+            }
+        }
+        return .success(groups)
+    }
+
+    public static func replaceAcrossOpenDocuments(
+        documents: [EditorDocument],
+        options: SearchOptions
+    ) -> Result<(updatedDocuments: [EditorDocument], filesModified: Int, totalReplacements: Int), Error> {
+        guard !options.query.isEmpty else {
+            return .success((documents, 0, 0))
+        }
+        do {
+            _ = try compileRegex(options: options)
+        } catch {
+            return .failure(error)
+        }
+
+        var docOptions = options
+        docOptions.searchInSelectionOnly = false
+
+        var updated: [EditorDocument] = []
+        updated.reserveCapacity(documents.count)
+        var modifiedCount = 0
+        var totalReplaced = 0
+
+        for var doc in documents {
+            if doc.isReadOnly {
+                updated.append(doc)
+                continue
+            }
+            switch replaceAllMatches(in: doc.content, options: docOptions) {
+            case .failure(let err):
+                return .failure(err)
+            case .success(let rep):
+                if rep.replacedCount > 0 && rep.updatedText != doc.content {
+                    doc.content = rep.updatedText
+                    let newLen = (doc.content as NSString).length
+                    doc.selectionStart = min(doc.selectionStart, newLen)
+                    doc.selectionEnd = min(doc.selectionEnd, newLen)
+                    modifiedCount += 1
+                    totalReplaced += rep.replacedCount
+                }
+                updated.append(doc)
+            }
+        }
+        return .success((updated, modifiedCount, totalReplaced))
+    }
+
     // MARK: - Helpers
 
     private static func unescapeReplacementEscapes(_ raw: String) -> String {

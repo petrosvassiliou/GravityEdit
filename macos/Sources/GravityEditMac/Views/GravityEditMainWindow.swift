@@ -60,6 +60,10 @@ public struct GravityEditMainWindow: View {
                         externalDiskConflictBanner(for: doc)
                         Divider()
                     }
+                    if vm.showInlineFindBar {
+                        InlineFindReplaceBarView(vm: vm)
+                        Divider()
+                    }
                     editorSplitWorkspace
                     if vm.showRunnerDrawer {
                         Divider()
@@ -155,6 +159,12 @@ public struct GravityEditMainWindow: View {
         }
         .sheet(isPresented: $vm.showSftpBrowserSheet) {
             SFTPBrowserSheetView(vm: vm)
+        }
+        .sheet(isPresented: $vm.showMacroSheet) {
+            MacroManagerSheetView(vm: vm)
+        }
+        .sheet(isPresented: $vm.showConverterHexSheet) {
+            ConverterHashHexSheetView(vm: vm)
         }
         .sheet(isPresented: $updateManager.isUpdateSheetPresented) {
             SoftwareUpdateSheetView(vm: vm, updateManager: updateManager)
@@ -268,10 +278,26 @@ public struct GravityEditMainWindow: View {
                     .contextMenu {
                         Button(vm.tr(.save)) { _ = vm.saveDocument(id: doc.id) }
                         Button(vm.tr(.saveAs)) { _ = vm.saveDocumentAs(id: doc.id) }
+                        Button(doc.isReadOnly ? "\(vm.tr(.readOnlyMode)) ✓" : vm.tr(.readOnlyMode)) {
+                            vm.toggleReadOnly(documentId: doc.id)
+                        }
                         if !doc.isScratchpad {
+                            Button(doc.isPinned ? vm.tr(.unpinTab) : vm.tr(.pinTab)) {
+                                vm.togglePinTab(documentId: doc.id)
+                            }
+                            Menu(vm.tr(.tabColorMenu)) {
+                                ForEach(TabColorTag.allCases) { tag in
+                                    Button(tag.localizedLabel(in: vm.appLanguage)) {
+                                        vm.setTabColorTag(documentId: doc.id, tag: tag)
+                                    }
+                                }
+                            }
                             Button(vm.tr(.renameTab)) { vm.beginRenamingDocument(id: doc.id) }
                             Divider()
-                            Button(vm.tr(.closeDocument), role: .destructive) { vm.closeDocument(id: doc.id) }
+                            Button(vm.tr(.closeOtherTabs)) { vm.closeOtherDocuments(keepingId: doc.id) }
+                            if !doc.isPinned {
+                                Button(vm.tr(.closeDocument), role: .destructive) { vm.closeDocument(id: doc.id) }
+                            }
                         }
                     }
                 }
@@ -613,12 +639,16 @@ public struct GravityEditMainWindow: View {
         .help("\(vm.tr(.save)) (⌘S)")
 
         Button {
-            vm.findSheetInitialTab = .document
-            vm.showFindReplaceSheet = true
+            if vm.showInlineFindBar {
+                vm.closeInlineFindBar()
+            } else {
+                vm.openInlineFindBar(withReplace: false)
+            }
         } label: {
             Label(vm.tr(.findReplace), systemImage: "magnifyingglass")
+                .foregroundStyle(vm.showInlineFindBar ? Color.accentColor : Color.primary)
         }
-        .help("\(vm.tr(.findReplace)) (⌘F)")
+        .help("\(vm.tr(.inlineFindBarMenu)) (⌘F • ⌥⌘F \(vm.tr(.advancedFindSheetMenu)))")
 
         Button {
             vm.softWrap.toggle()
@@ -635,6 +665,22 @@ public struct GravityEditMainWindow: View {
                 .foregroundStyle(vm.showInvisibles ? Color.accentColor : Color.primary)
         }
         .help(vm.tr(.toggleShowSymbolsToolbar))
+
+        Button {
+            vm.showDocumentMap.toggle()
+        } label: {
+            Label(vm.tr(.documentMapMenu), systemImage: "sidebar.squares.right")
+                .foregroundStyle(vm.showDocumentMap ? Color.accentColor : Color.primary)
+        }
+        .help("\(vm.tr(.documentMapMenu)) (⌃⇧M)")
+
+        Button {
+            vm.showMacroSheet = true
+        } label: {
+            Label(vm.tr(.menuMacro), systemImage: vm.isRecordingMacro ? "record.circle.fill" : "play.square.stack")
+                .foregroundStyle(vm.isRecordingMacro ? Color.red : Color.primary)
+        }
+        .help(vm.tr(.macroSheetTitle))
 
         Button {
             vm.showTextFactorySheet = true
@@ -728,6 +774,16 @@ public struct GravityEditMainWindow: View {
         let isRenaming = (vm.renamingDocumentId == doc.id)
 
         return HStack(spacing: 6) {
+            if let tagColor = doc.tabColorTag.swiftUIColor {
+                Circle()
+                    .fill(tagColor)
+                    .frame(width: 7, height: 7)
+            }
+            if doc.isPinned {
+                Image(systemName: "pin.fill")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Color.accentColor)
+            }
             Image(systemName: doc.remoteLocation != nil ? "network" : (doc.isScratchpad ? "note.text" : doc.language.sfSymbolName))
                 .font(.system(size: 11))
                 .foregroundStyle(isFocused ? Color.accentColor : Color.secondary)
@@ -757,13 +813,20 @@ public struct GravityEditMainWindow: View {
                     .lineLimit(1)
             }
 
+            if doc.isReadOnly {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.orange)
+                    .help(vm.tr(.readOnlyMode))
+            }
+
             if doc.isDirty {
                 Circle()
                     .fill(Color.orange)
                     .frame(width: 6, height: 6)
             }
 
-            if !doc.isScratchpad {
+            if !doc.isScratchpad && !doc.isPinned {
                 Button {
                     vm.closeDocument(id: doc.id)
                 } label: {
@@ -780,6 +843,13 @@ public struct GravityEditMainWindow: View {
         .padding(.horizontal, 12)
         .frame(height: 31)
         .background(isFocused ? Color(nsColor: .controlBackgroundColor) : Color.clear)
+        .overlay(alignment: .top) {
+            if let tagColor = doc.tabColorTag.swiftUIColor {
+                Rectangle()
+                    .fill(tagColor.opacity(0.85))
+                    .frame(height: 2)
+            }
+        }
         .overlay(alignment: .bottom) {
             if isFocused {
                 Rectangle()
@@ -803,7 +873,20 @@ public struct GravityEditMainWindow: View {
         .contextMenu {
             Button(vm.tr(.save)) { _ = vm.saveDocument(id: doc.id) }
             Button(vm.tr(.saveAs)) { _ = vm.saveDocumentAs(id: doc.id) }
+            Button(doc.isReadOnly ? "\(vm.tr(.readOnlyMode)) ✓" : vm.tr(.readOnlyMode)) {
+                vm.toggleReadOnly(documentId: doc.id)
+            }
             if !doc.isScratchpad {
+                Button(doc.isPinned ? vm.tr(.unpinTab) : vm.tr(.pinTab)) {
+                    vm.togglePinTab(documentId: doc.id)
+                }
+                Menu(vm.tr(.tabColorMenu)) {
+                    ForEach(TabColorTag.allCases) { tag in
+                        Button(tag.localizedLabel(in: vm.appLanguage)) {
+                            vm.setTabColorTag(documentId: doc.id, tag: tag)
+                        }
+                    }
+                }
                 Button(vm.tr(.renameTab)) { vm.beginRenamingDocument(id: doc.id) }
                 Divider()
                 Button(vm.tr(.openInSecondarySplit)) {
@@ -812,7 +895,10 @@ public struct GravityEditMainWindow: View {
                     vm.refreshActiveAnalysisImmediate()
                 }
                 Divider()
-                Button(vm.tr(.closeActiveTab), role: .destructive) { vm.closeDocument(id: doc.id) }
+                Button(vm.tr(.closeOtherTabs)) { vm.closeOtherDocuments(keepingId: doc.id) }
+                if !doc.isPinned {
+                    Button(vm.tr(.closeActiveTab), role: .destructive) { vm.closeDocument(id: doc.id) }
+                }
             }
         }
     }
@@ -904,43 +990,63 @@ public struct GravityEditMainWindow: View {
     }
 
     private func primaryCodeCanvas(doc: EditorDocument, openIds: Set<String>) -> some View {
-        MacCodeEditorView(
-            document: doc,
-            openDocumentIds: openIds,
-            astSymbols: vm.primarySymbols,
-            foldRegions: vm.primaryFolds,
-            diagnostics: vm.primaryDiagnostics,
-            gutterChangesByLine: vm.primaryGutterChanges,
-            themeMode: vm.themeMode,
-            fontSize: vm.fontSize,
-            tabWidth: vm.tabWidth,
-            softWrap: vm.softWrap,
-            showLineNumbers: vm.showLineNumbers,
-            showInvisibles: vm.showInvisibles,
-            showPageGuides: vm.showPageGuides,
-            highlightCurrentLine: vm.highlightCurrentLine,
-            scrollJumpRequest: vm.scrollJumpRequest,
-            onContentChange: { text, range in
-                vm.updateDocumentContent(id: doc.id, newContent: text, selectionRange: range)
-            },
-            onSelectionChange: { range in
-                vm.updateDocumentSelection(id: doc.id, selectionRange: range)
-            },
-            onToggleFold: { line in
-                vm.toggleFold(documentId: doc.id, startLine: line)
-            },
-            onToggleBookmark: { oneBasedLine in
-                vm.toggleBookmark(documentId: doc.id, oneBasedLine: oneBasedLine)
-            },
-            onMultiRangesChange: { ranges in
-                vm.updateColumnSpecFromMultiRanges(documentId: doc.id, ranges: ranges)
-            },
-            onFocusGained: {
-                if vm.isSecondaryPaneFocused {
-                    vm.isSecondaryPaneFocused = false
+        HStack(spacing: 0) {
+            MacCodeEditorView(
+                document: doc,
+                openDocumentIds: openIds,
+                astSymbols: vm.primarySymbols,
+                foldRegions: vm.primaryFolds,
+                diagnostics: vm.primaryDiagnostics,
+                gutterChangesByLine: vm.primaryGutterChanges,
+                themeMode: vm.themeMode,
+                fontSize: vm.fontSize,
+                tabWidth: vm.tabWidth,
+                softWrap: vm.softWrap,
+                showLineNumbers: vm.showLineNumbers,
+                showInvisibles: vm.showInvisibles,
+                showPageGuides: vm.showPageGuides,
+                highlightCurrentLine: vm.highlightCurrentLine,
+                scrollJumpRequest: vm.scrollJumpRequest,
+                onContentChange: { text, range in
+                    vm.updateDocumentContent(id: doc.id, newContent: text, selectionRange: range)
+                },
+                onSelectionChange: { range in
+                    vm.updateDocumentSelection(id: doc.id, selectionRange: range)
+                },
+                onToggleFold: { line in
+                    vm.toggleFold(documentId: doc.id, startLine: line)
+                },
+                onToggleBookmark: { oneBasedLine in
+                    vm.toggleBookmark(documentId: doc.id, oneBasedLine: oneBasedLine)
+                },
+                onMultiRangesChange: { ranges in
+                    vm.updateColumnSpecFromMultiRanges(documentId: doc.id, ranges: ranges)
+                },
+                onScrollViewportChange: { topFrac, spanFrac in
+                    vm.primaryScrollTopFraction = topFrac
+                    vm.primaryScrollViewportSpan = spanFrac
+                },
+                onFocusGained: {
+                    if vm.isSecondaryPaneFocused {
+                        vm.isSecondaryPaneFocused = false
+                    }
                 }
+            )
+            if vm.showDocumentMap {
+                Divider()
+                DocumentMapMinimapView(
+                    document: doc,
+                    matches: vm.focusedDocumentId == doc.id ? vm.documentMatches : [],
+                    gutterChangesByLine: vm.primaryGutterChanges,
+                    scrollTopFraction: vm.primaryScrollTopFraction,
+                    scrollViewportSpan: vm.primaryScrollViewportSpan,
+                    isDark: vm.themeMode != .light,
+                    onJumpToFraction: { frac in
+                        vm.jumpFocusedDocumentToFraction(frac, inSecondaryPane: false)
+                    }
+                )
             }
-        )
+        }
     }
 
     private func contextualDocumentInspectorBar(
@@ -1201,6 +1307,41 @@ public struct GravityEditMainWindow: View {
             }
 
             Spacer()
+
+            if vm.isRecordingMacro {
+                Button {
+                    vm.stopMacroRecording()
+                } label: {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(Color.red)
+                            .frame(width: 7, height: 7)
+                        Text("\(vm.tr(.macroRecordingBadge)) (\(vm.recordedMacroActions.count))")
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(.red)
+                    }
+                }
+                .buttonStyle(.accessoryBar)
+                .controlSize(.small)
+                .help(vm.tr(.stopRecordingMacro))
+            }
+
+            if let doc, doc.isReadOnly {
+                Button {
+                    vm.toggleReadOnly(documentId: doc.id)
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "lock.fill")
+                            .foregroundStyle(.orange)
+                        Text(vm.tr(.readOnlyMode))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.orange)
+                    }
+                }
+                .buttonStyle(.accessoryBar)
+                .controlSize(.small)
+                .help(vm.tr(.readOnlyMode))
+            }
 
             // Bookmarks Jump Button
             if let doc, !doc.bookmarkedLines.isEmpty {

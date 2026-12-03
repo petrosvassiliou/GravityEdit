@@ -589,6 +589,69 @@ object FindReplaceEngine {
         modifiedFiles to totalReplacements
     }
 
+    /**
+     * Searches across all in-memory [documents] (open tabs, including unsaved Untitled tabs & Scratchpad).
+     */
+    fun searchAcrossOpenDocuments(
+        documents: List<com.gravityedit.app.domain.model.EditorDocument>,
+        options: SearchOptions,
+        maxMatchesPerDocument: Int = 500
+    ): List<com.gravityedit.app.domain.model.OpenDocumentSearchGroup> {
+        if (options.query.isEmpty()) return emptyList()
+        if (runCatching { compilePattern(options) }.isFailure) return emptyList()
+        val scopedOptions = options.copy(searchInSelectionOnly = false)
+        val groups = ArrayList<com.gravityedit.app.domain.model.OpenDocumentSearchGroup>()
+        for (doc in documents) {
+            val matches = findAllMatches(doc.content, scopedOptions)
+            if (matches.isNotEmpty()) {
+                groups.add(
+                    com.gravityedit.app.domain.model.OpenDocumentSearchGroup(
+                        documentId = doc.id,
+                        documentTitle = doc.title,
+                        uriString = doc.uriString,
+                        isReadOnly = doc.isReadOnly,
+                        matches = matches.take(maxMatchesPerDocument)
+                    )
+                )
+            }
+        }
+        return groups
+    }
+
+    /**
+     * Replaces all matches across writable open [documents], skipping any tab with `isReadOnly == true`.
+     * Returns `Triple(updatedDocuments, filesModified, totalReplacements)`.
+     */
+    fun replaceAcrossOpenDocuments(
+        documents: List<com.gravityedit.app.domain.model.EditorDocument>,
+        options: SearchOptions
+    ): Triple<List<com.gravityedit.app.domain.model.EditorDocument>, Int, Int> {
+        if (options.query.isEmpty()) return Triple(documents, 0, 0)
+        if (runCatching { compilePattern(options) }.isFailure) return Triple(documents, 0, 0)
+        val scopedOptions = options.copy(searchInSelectionOnly = false)
+        var modifiedTabs = 0
+        var totalReplaced = 0
+        val updated = documents.map { doc ->
+            if (doc.isReadOnly) {
+                doc
+            } else {
+                val (newText, count) = replaceAll(doc.content, scopedOptions)
+                if (count > 0 && newText != doc.content) {
+                    modifiedTabs++
+                    totalReplaced += count
+                    doc.copy(
+                        content = newText,
+                        selectionStart = doc.selectionStart.coerceAtMost(newText.length),
+                        selectionEnd = doc.selectionEnd.coerceAtMost(newText.length)
+                    )
+                } else {
+                    doc
+                }
+            }
+        }
+        return Triple(updated, modifiedTabs, totalReplaced)
+    }
+
     private fun computeLineStartOffsets(text: String): IntArray {
         val starts = ArrayList<Int>()
         starts.add(0)

@@ -516,6 +516,7 @@ public struct MacCodeEditorView: View {
     public let onToggleFold: (Int) -> Void
     public let onToggleBookmark: (Int) -> Void
     public let onMultiRangesChange: ([NSRange]) -> Void
+    public let onScrollViewportChange: (Double, Double) -> Void
     public let onFocusGained: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -544,6 +545,7 @@ public struct MacCodeEditorView: View {
         onToggleFold: @escaping (Int) -> Void,
         onToggleBookmark: @escaping (Int) -> Void = { _ in },
         onMultiRangesChange: @escaping ([NSRange]) -> Void = { _ in },
+        onScrollViewportChange: @escaping (Double, Double) -> Void = { _, _ in },
         onFocusGained: @escaping () -> Void
     ) {
         self.document = document
@@ -566,6 +568,7 @@ public struct MacCodeEditorView: View {
         self.onToggleFold = onToggleFold
         self.onToggleBookmark = onToggleBookmark
         self.onMultiRangesChange = onMultiRangesChange
+        self.onScrollViewportChange = onScrollViewportChange
         self.onFocusGained = onFocusGained
     }
 
@@ -595,6 +598,7 @@ public struct MacCodeEditorView: View {
                 onToggleFold: onToggleFold,
                 onToggleBookmark: onToggleBookmark,
                 onMultiRangesChange: onMultiRangesChange,
+                onScrollViewportChange: onScrollViewportChange,
                 onFocusGained: onFocusGained
             )
 
@@ -889,6 +893,7 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
     let onToggleFold: (Int) -> Void
     let onToggleBookmark: (Int) -> Void
     let onMultiRangesChange: ([NSRange]) -> Void
+    let onScrollViewportChange: (Double, Double) -> Void
     let onFocusGained: () -> Void
 
     func makeNSView(context: Context) -> GravityEditorDeckView {
@@ -1113,6 +1118,9 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
         private var lastFontSize: CGFloat = 0
         private var lastThemeCanvasColor: NSColor? = nil
         private var lastFoldedLines: Set<Int> = []
+        private var lastStyledTokens: [TokenHighlightStyle: Set<String>] = [:]
+        private var lastReportedScrollTop: Double = -1
+        private var lastReportedScrollSpan: Double = -1
         private var lastJumpId: UUID? = nil
         private var lastCompletionAcceptNonce: UUID? = nil
         private var foldedCharRanges: [NSRange] = []
@@ -1131,8 +1139,26 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
             if let tv = textView, (tv.string as NSString).length > 260_000 {
                 refreshLargeFileViewportHighlightingIfNeeded(tv: tv)
             }
+            reportScrollViewportIfNeeded()
             rulerView?.needsDisplay = true
             textView?.needsDisplay = true
+        }
+
+        private func reportScrollViewportIfNeeded() {
+            guard let tv = textView, let scroll = tv.enclosingScrollView else { return }
+            let docHeight = max(1.0, tv.frame.height)
+            let visHeight = max(1.0, containerView?.visibleViewportSize.height ?? scroll.contentSize.height)
+            let rawTop = max(0.0, scroll.contentView.bounds.origin.y + scroll.contentView.contentInsets.top)
+            let topFrac = min(1.0, max(0.0, Double(rawTop / docHeight)))
+            let spanFrac = min(1.0, max(0.04, Double(visHeight / docHeight)))
+            if abs(topFrac - lastReportedScrollTop) > 0.005 || abs(spanFrac - lastReportedScrollSpan) > 0.01 {
+                lastReportedScrollTop = topFrac
+                lastReportedScrollSpan = spanFrac
+                let cb = parent.onScrollViewportChange
+                DispatchQueue.main.async {
+                    cb(topFrac, spanFrac)
+                }
+            }
         }
 
         func applyFullUpdate(from state: MacCodeEditorRepresentable, forceRestyle: Bool) {
@@ -1153,9 +1179,13 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
                 || state.fontSize != lastFontSize
                 || state.syntaxColors.canvasBackground != lastThemeCanvasColor
                 || state.document.foldedStartLines != lastFoldedLines
+                || state.document.styledTokens != lastStyledTokens
 
-            // Update appearance & flags
+            // Update appearance & Read-Only lock
             let editorFont = NSFont.monospacedSystemFont(ofSize: state.fontSize, weight: .regular)
+            if tv.isEditable != (!state.document.isReadOnly) {
+                tv.isEditable = !state.document.isReadOnly
+            }
             tv.syntaxColors = state.syntaxColors
             tv.backgroundColor = state.syntaxColors.canvasBackground
             tv.textColor = state.syntaxColors.plainText
@@ -1325,6 +1355,8 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
             lastFontSize = state.fontSize
             lastThemeCanvasColor = state.syntaxColors.canvasBackground
             lastFoldedLines = state.document.foldedStartLines
+            lastStyledTokens = state.document.styledTokens
+            reportScrollViewportIfNeeded()
 
             tv.needsDisplay = true
             ruler.needsDisplay = true
@@ -1568,7 +1600,8 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
             ]
 
             let lang = parent.document.language
-            if lang == .plainText || ns.length == 0 {
+            let hasStyledTokens = !parent.document.styledTokens.isEmpty
+            if ns.length == 0 || (lang == .plainText && !hasStyledTokens) {
                 lastViewportStyledWindow = NSRange(location: NSNotFound, length: 0)
                 storage.endEditing()
                 return
@@ -1584,7 +1617,12 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
             }
 
             tv.layoutManager?.allowsNonContiguousLayout = false
-            colorSyntaxTokens(in: storage, text: text, ns: ns, targetRange: fullRange, lang: lang, regularFont: regularFont, semiboldFont: semiboldFont, colors: colors)
+            if lang != .plainText {
+                colorSyntaxTokens(in: storage, text: text, ns: ns, targetRange: fullRange, lang: lang, regularFont: regularFont, semiboldFont: semiboldFont, colors: colors)
+            }
+            if hasStyledTokens {
+                applyStyledTokenHighlights(in: storage, ns: ns, targetRange: fullRange, styledTokens: parent.document.styledTokens)
+            }
             storage.endEditing()
         }
 
@@ -1593,7 +1631,8 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
                   let lm = tv.layoutManager,
                   let tc = tv.textContainer else { return }
             let lang = parent.document.language
-            guard lang != .plainText else { return }
+            let hasStyledTokens = !parent.document.styledTokens.isEmpty
+            guard lang != .plainText || hasStyledTokens else { return }
 
             let text = storage.string
             let ns = text as NSString
@@ -1624,19 +1663,57 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
             let prevProgrammatic = isProgrammaticUpdate
             isProgrammaticUpdate = true
             storage.beginEditing()
+            storage.removeAttribute(.backgroundColor, range: alignedWindow)
             storage.addAttributes([.font: regularFont, .foregroundColor: colors.plainText], range: alignedWindow)
-            colorSyntaxTokens(
-                in: storage,
-                text: text,
-                ns: ns,
-                targetRange: alignedWindow,
-                lang: lang,
-                regularFont: regularFont,
-                semiboldFont: semiboldFont,
-                colors: colors
-            )
+            if lang != .plainText {
+                colorSyntaxTokens(
+                    in: storage,
+                    text: text,
+                    ns: ns,
+                    targetRange: alignedWindow,
+                    lang: lang,
+                    regularFont: regularFont,
+                    semiboldFont: semiboldFont,
+                    colors: colors
+                )
+            }
+            if hasStyledTokens {
+                applyStyledTokenHighlights(in: storage, ns: ns, targetRange: alignedWindow, styledTokens: parent.document.styledTokens)
+            }
             storage.endEditing()
             isProgrammaticUpdate = prevProgrammatic
+        }
+
+        private func applyStyledTokenHighlights(
+            in storage: NSTextStorage,
+            ns: NSString,
+            targetRange: NSRange,
+            styledTokens: [TokenHighlightStyle: Set<String>]
+        ) {
+            guard targetRange.length > 0, NSMaxRange(targetRange) <= ns.length else { return }
+            for style in TokenHighlightStyle.allCases {
+                guard let tokens = styledTokens[style], !tokens.isEmpty else { continue }
+                let bgColor: NSColor
+                switch style {
+                case .style1: bgColor = NSColor.systemYellow.withAlphaComponent(0.38)
+                case .style2: bgColor = NSColor.systemCyan.withAlphaComponent(0.36)
+                case .style3: bgColor = NSColor.systemGreen.withAlphaComponent(0.34)
+                case .style4: bgColor = NSColor.systemPink.withAlphaComponent(0.34)
+                case .style5: bgColor = NSColor.systemOrange.withAlphaComponent(0.38)
+                }
+                for token in tokens where !token.isEmpty {
+                    var searchRange = targetRange
+                    while searchRange.length > 0 {
+                        let found = ns.range(of: token, options: [.caseInsensitive], range: searchRange)
+                        guard found.location != NSNotFound, found.length > 0 else { break }
+                        storage.addAttribute(.backgroundColor, value: bgColor, range: found)
+                        let nextStart = NSMaxRange(found)
+                        let end = NSMaxRange(targetRange)
+                        guard nextStart < end else { break }
+                        searchRange = NSRange(location: nextStart, length: end - nextStart)
+                    }
+                }
+            }
         }
 
         private func colorSyntaxTokens(

@@ -29,6 +29,7 @@ import com.gravityedit.app.domain.engine.DiffEngine
 import com.gravityedit.app.domain.engine.FindReplaceEngine
 import com.gravityedit.app.domain.engine.GitWorkbenchEngine
 import com.gravityedit.app.domain.engine.MarkdownPreviewRenderer
+import com.gravityedit.app.domain.engine.NotepadPlusPlusToolsEngine
 import com.gravityedit.app.domain.engine.PowerShellDiagnostic
 import com.gravityedit.app.domain.engine.PowerShellEngine
 import com.gravityedit.app.domain.engine.PowerShellRunnerEngine
@@ -56,11 +57,15 @@ import com.gravityedit.app.domain.model.FoldRegion
 import com.gravityedit.app.domain.model.GitRepoStatusSummary
 import com.gravityedit.app.domain.model.GutterLineChangeKind
 import com.gravityedit.app.domain.model.LineEnding
+import com.gravityedit.app.domain.model.MacroAction
+import com.gravityedit.app.domain.model.MacroQuickOperation
 import com.gravityedit.app.domain.model.MultiFileReplacePreviewItem
 import com.gravityedit.app.domain.model.MultiFileSearchMatch
+import com.gravityedit.app.domain.model.OpenDocumentSearchGroup
 import com.gravityedit.app.domain.model.ParameterFormSpec
 import com.gravityedit.app.domain.model.PatternPlaygroundEvaluation
 import com.gravityedit.app.domain.model.PesterSuiteResult
+import com.gravityedit.app.domain.model.RecordedMacro
 import com.gravityedit.app.domain.model.RemoteFileLocation
 import com.gravityedit.app.domain.model.SavedTextFactoryPreset
 import com.gravityedit.app.domain.model.SearchMatch
@@ -69,9 +74,11 @@ import com.gravityedit.app.domain.model.SftpConnectionProfile
 import com.gravityedit.app.domain.model.SftpRemoteEntry
 import com.gravityedit.app.domain.model.SplitViewMode
 import com.gravityedit.app.domain.model.SyntaxLanguage
+import com.gravityedit.app.domain.model.TabColorTag
 import com.gravityedit.app.domain.model.TextFactoryScopeMode
 import com.gravityedit.app.domain.model.TextFactoryStep
 import com.gravityedit.app.domain.model.TextOperationType
+import com.gravityedit.app.domain.model.TokenHighlightStyle
 import com.gravityedit.app.domain.model.WorkspaceToolPanel
 import com.gravityedit.app.ui.theme.GravityThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -210,6 +217,17 @@ data class GravityEditUiState(
     // Modal & Dialog Visibility Flags
     val showNewDocumentDialog: Boolean = false,
     val nextUntitledNumber: Int = 2,
+    val showInlineFindBar: Boolean = false,
+    val showInlineReplaceRow: Boolean = false,
+    val openTabSearchGroups: List<OpenDocumentSearchGroup> = emptyList(),
+    val showDocumentMap: Boolean = false,
+    val editorScrollTopFraction: Float = 0f,
+    val editorScrollSpanFraction: Float = 0.25f,
+    val isRecordingMacro: Boolean = false,
+    val recordedMacroActions: List<MacroAction> = emptyList(),
+    val savedMacros: List<RecordedMacro> = NotepadPlusPlusToolsEngine.builtInMacros,
+    val showMacroModal: Boolean = false,
+    val showConverterHexModal: Boolean = false,
     val showFindReplaceModal: Boolean = false,
     val findReplaceInitialTab: Int = 0,
     val showTextFactoryModal: Boolean = false,
@@ -292,6 +310,8 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
         val RECENT_FILES_RAW = stringPreferencesKey("recent_files_raw")
         val WORKSPACE_SESSION_JSON = stringPreferencesKey("workspace_session_json")
         val SFTP_PROFILES_JSON = stringPreferencesKey("sftp_profiles_json")
+        val SAVED_MACROS_JSON = stringPreferencesKey("saved_macros_json")
+        val SHOW_DOCUMENT_MAP = booleanPreferencesKey("show_document_map")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val UPDATE_INCLUDE_PRERELEASES = booleanPreferencesKey("update_include_prereleases")
     }
@@ -380,6 +400,8 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
             val savedRecentRaw = prefs[PrefKeys.RECENT_FILES_RAW] ?: ""
             val savedSessionJson = prefs[PrefKeys.WORKSPACE_SESSION_JSON]
             val savedSftpJson = prefs[PrefKeys.SFTP_PROFILES_JSON]
+            val savedMacrosJson = prefs[PrefKeys.SAVED_MACROS_JSON]
+            val savedDocMap = prefs[PrefKeys.SHOW_DOCUMENT_MAP] ?: false
             val savedAutoCheckUpdates = prefs[PrefKeys.AUTO_CHECK_UPDATES] ?: true
             val savedIncludePreReleases = prefs[PrefKeys.UPDATE_INCLUDE_PRERELEASES] ?: false
 
@@ -391,6 +413,7 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
 
             val restoredSession = savedSessionJson?.let { deserializeWorkspaceSession(it, savedScratchpad) }
             val restoredSftpProfiles = savedSftpJson?.let { deserializeSftpProfiles(it) } ?: emptyList()
+            val restoredCustomMacros = savedMacrosJson?.let { deserializeCustomMacros(it) } ?: emptyList()
 
             _uiState.update { state ->
                 val updatedDocs = restoredSession?.first ?: if (!savedScratchpad.isNullOrEmpty()) {
@@ -410,6 +433,8 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                     splitViewMode = restoredSession?.third ?: state.splitViewMode,
                     recentFileUris = parsedRecents,
                     sftpProfiles = restoredSftpProfiles,
+                    savedMacros = NotepadPlusPlusToolsEngine.builtInMacros + restoredCustomMacros,
+                    showDocumentMap = savedDocMap,
                     themeMode = savedTheme,
                     appLocaleTag = savedLocale,
                     fontSizeSp = savedFontSize,
@@ -693,6 +718,11 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun closeDocument(documentId: String) {
+        val preTarget = _uiState.value.documents.firstOrNull { it.id == documentId } ?: return
+        if (preTarget.isPinned) {
+            _events.tryEmit(GravityEditUiEvent.ShowStatusToast("Tab is pinned — unpin first to close"))
+            return
+        }
         analysisCache.remove(documentId)
         _uiState.update { state ->
             val target = state.documents.firstOrNull { it.id == documentId } ?: return@update state
@@ -730,7 +760,7 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
 
     fun closeOtherDocuments(keepDocumentId: String) {
         _uiState.update { state ->
-            val kept = state.documents.filter { it.id == keepDocumentId || it.isScratchpad }
+            val kept = state.documents.filter { it.id == keepDocumentId || it.isScratchpad || it.isPinned }
             if (kept.isEmpty()) return@update state
             val keptIds = kept.map { it.id }.toSet()
             analysisCache.keys.removeIf { it !in keptIds }
@@ -796,6 +826,11 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
         newSelectionEnd: Int = -1,
         recordUndo: Boolean = true
     ) {
+        val checkDoc = _uiState.value.documents.firstOrNull { it.id == documentId } ?: return
+        if (checkDoc.isReadOnly) {
+            _events.tryEmit(GravityEditUiEvent.ShowStatusToast("Document is Read-Only"))
+            return
+        }
         var isScratchpadModified = false
         _uiState.update { state ->
             val updatedDocs = state.documents.map { doc ->
@@ -918,6 +953,8 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
      */
     fun duplicateCurrentLine() {
         val doc = _uiState.value.focusedDocument ?: return
+        if (doc.isReadOnly) return
+        recordMacroActionIfActive(MacroAction.operation(MacroQuickOperation.DUPLICATE_LINE))
         val lineIdx = doc.lineIndexForOffset(doc.safeSelectionEnd)
         val lines = doc.lines.toMutableList()
         if (lineIdx !in lines.indices) return
@@ -944,6 +981,8 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
      */
     fun toggleCommentOnSelection() {
         val doc = _uiState.value.focusedDocument ?: return
+        if (doc.isReadOnly) return
+        recordMacroActionIfActive(MacroAction.operation(MacroQuickOperation.TOGGLE_COMMENT))
         val prefix = doc.language.singleLineCommentPrefix ?: "#"
         val startLine = doc.lineIndexForOffset(doc.safeSelectionStart)
         val endLine = doc.lineIndexForOffset(doc.safeSelectionEnd)
@@ -983,6 +1022,8 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
     fun indentSelection() {
         val state = _uiState.value
         val doc = state.focusedDocument ?: return
+        if (doc.isReadOnly) return
+        recordMacroActionIfActive(MacroAction.operation(MacroQuickOperation.INDENT_SELECTION))
         val indentSpaces = " ".repeat(state.tabWidth.coerceIn(1, 8))
         val startLine = doc.lineIndexForOffset(doc.safeSelectionStart)
         val endLine = doc.lineIndexForOffset(doc.safeSelectionEnd)
@@ -1000,6 +1041,8 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
     fun unindentSelection() {
         val state = _uiState.value
         val doc = state.focusedDocument ?: return
+        if (doc.isReadOnly) return
+        recordMacroActionIfActive(MacroAction.operation(MacroQuickOperation.OUTDENT_SELECTION))
         val tabW = state.tabWidth.coerceIn(1, 8)
         val startLine = doc.lineIndexForOffset(doc.safeSelectionStart)
         val endLine = doc.lineIndexForOffset(doc.safeSelectionEnd)
@@ -1784,6 +1827,11 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
     fun replaceAllInActiveDocument() {
         val state = _uiState.value
         val doc = state.focusedDocument ?: return
+        if (doc.isReadOnly) {
+            _events.tryEmit(GravityEditUiEvent.ShowStatusToast("Document is Read-Only"))
+            return
+        }
+        recordMacroActionIfActive(MacroAction.replaceAll(state.searchOptions))
         val selRange = if (state.searchOptions.searchInSelectionOnly && doc.safeSelectionStart < doc.safeSelectionEnd) {
             doc.safeSelectionStart until doc.safeSelectionEnd
         } else {
@@ -3055,6 +3103,18 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                 val bmArr = org.json.JSONArray()
                 doc.bookmarkedLines.sorted().forEach { bmArr.put(it) }
                 obj.put("bookmarks", bmArr)
+                obj.put("isReadOnly", doc.isReadOnly)
+                obj.put("isPinned", doc.isPinned)
+                obj.put("tabColorTag", doc.tabColorTag.name)
+                if (doc.styledTokens.isNotEmpty()) {
+                    val stylesObj = org.json.JSONObject()
+                    for ((style, tokens) in doc.styledTokens) {
+                        val tArr = org.json.JSONArray()
+                        tokens.forEach { tArr.put(it) }
+                        stylesObj.put(style.name, tArr)
+                    }
+                    obj.put("styledTokens", stylesObj)
+                }
                 arr.put(obj)
             }
             root.put("documents", arr)
@@ -3083,6 +3143,19 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                 if (bmArr != null) {
                     for (b in 0 until bmArr.length()) bookmarks.add(bmArr.getInt(b))
                 }
+                val styledMap = LinkedHashMap<TokenHighlightStyle, Set<String>>()
+                val stylesObj = obj.optJSONObject("styledTokens")
+                if (stylesObj != null) {
+                    for (style in TokenHighlightStyle.entries) {
+                        val tArr = stylesObj.optJSONArray(style.name) ?: continue
+                        val set = LinkedHashSet<String>()
+                        for (t in 0 until tArr.length()) {
+                            val tok = tArr.optString(t, "")
+                            if (tok.isNotEmpty()) set.add(tok)
+                        }
+                        if (set.isNotEmpty()) styledMap[style] = set
+                    }
+                }
                 restored.add(
                     EditorDocument(
                         id = obj.getString("id"),
@@ -3097,7 +3170,11 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                         lineEnding = runCatching { LineEnding.valueOf(obj.getString("lineEnding")) }.getOrDefault(LineEnding.LF),
                         selectionStart = obj.optInt("selectionStart", 0),
                         selectionEnd = obj.optInt("selectionEnd", 0),
-                        bookmarkedLines = bookmarks
+                        bookmarkedLines = bookmarks,
+                        isReadOnly = obj.optBoolean("isReadOnly", false),
+                        isPinned = obj.optBoolean("isPinned", false),
+                        tabColorTag = runCatching { TabColorTag.valueOf(obj.optString("tabColorTag", TabColorTag.NONE.name)) }.getOrDefault(TabColorTag.NONE),
+                        styledTokens = styledMap
                     )
                 )
             }
@@ -3504,6 +3581,384 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                         initialPath = obj.optString("initialPath", "/")
                     )
                 )
+            }
+            list
+        }.getOrDefault(emptyList())
+    }
+
+    // =========================================================================
+    // v1.8.0 NOTEPAD++ STYLE TOKENS, INLINE FIND, OPEN-TABS SEARCH, MACROS, MINIMAP, TAB PROTECTION & HEX/HASH
+    // =========================================================================
+
+    fun openInlineFindBar(withReplace: Boolean = false) {
+        val doc = _uiState.value.focusedDocument
+        val sel = doc?.selectedText?.trim('\r', '\n').orEmpty()
+        _uiState.update { state ->
+            val updatedOpts = if (sel.isNotEmpty() && !sel.contains('\n') && sel.length <= 120) {
+                state.searchOptions.copy(query = sel)
+            } else {
+                state.searchOptions
+            }
+            state.copy(
+                searchOptions = updatedOpts,
+                showInlineFindBar = true,
+                showInlineReplaceRow = if (withReplace) true else state.showInlineReplaceRow
+            )
+        }
+        refreshActiveDocSearchMatches()
+    }
+
+    fun closeInlineFindBar() {
+        _uiState.update { it.copy(showInlineFindBar = false) }
+    }
+
+    fun toggleInlineReplaceRow() {
+        _uiState.update { it.copy(showInlineReplaceRow = !it.showInlineReplaceRow) }
+    }
+
+    private fun extractWordUnderCursor(doc: EditorDocument): String {
+        val sel = doc.selectedText.trim('\r', '\n')
+        if (sel.isNotEmpty()) return sel
+        if (doc.content.isEmpty()) return ""
+        val cursor = doc.safeSelectionStart.coerceIn(0, doc.content.length)
+        fun isTokenChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_' || c == '-' || c == '$'
+        var start = cursor
+        while (start > 0 && isTokenChar(doc.content[start - 1])) start--
+        var end = cursor
+        while (end < doc.content.length && isTokenChar(doc.content[end])) end++
+        return if (end > start) doc.content.substring(start, end) else ""
+    }
+
+    fun markSelectionOrWordWithStyle(style: TokenHighlightStyle) {
+        val state = _uiState.value
+        val doc = state.focusedDocument ?: return
+        val candidate = extractWordUnderCursor(doc)
+        val token = candidate.ifEmpty { state.searchOptions.query.trim('\r', '\n') }
+        if (token.isEmpty()) {
+            _events.tryEmit(GravityEditUiEvent.ShowStatusToast("Select a word or place cursor on a token first"))
+            return
+        }
+        _uiState.update { cur ->
+            cur.copy(
+                documents = cur.documents.map {
+                    if (it.id == doc.id) it.markToken(token, style) else it
+                }
+            )
+        }
+        scheduleSessionPersistence()
+        _events.tryEmit(GravityEditUiEvent.ShowStatusToast("Marked \"$token\" with Style ${style.styleNumber}"))
+    }
+
+    fun clearStyleMarks(style: TokenHighlightStyle? = null) {
+        val doc = _uiState.value.focusedDocument ?: return
+        _uiState.update { cur ->
+            cur.copy(
+                documents = cur.documents.map {
+                    if (it.id == doc.id) it.clearStyledTokens(style) else it
+                }
+            )
+        }
+        scheduleSessionPersistence()
+    }
+
+    fun runOpenTabsSearch() {
+        val state = _uiState.value
+        val groups = FindReplaceEngine.searchAcrossOpenDocuments(state.documents, state.searchOptions)
+        _uiState.update { it.copy(openTabSearchGroups = groups) }
+    }
+
+    fun runOpenTabsReplaceAll() {
+        val state = _uiState.value
+        val (updatedDocs, modifiedCount, totalReplaced) = FindReplaceEngine.replaceAcrossOpenDocuments(
+            state.documents,
+            state.searchOptions
+        )
+        _uiState.update { it.copy(documents = updatedDocs) }
+        if (updatedDocs.any { it.isScratchpad }) {
+            scheduleScratchpadPersistence()
+        }
+        runOpenTabsSearch()
+        refreshActiveDocSearchMatches()
+        refreshAstAndFoldsForActiveDocument()
+        scheduleSessionPersistence()
+        _events.tryEmit(
+            GravityEditUiEvent.ShowStatusToast("Replaced $totalReplaced matches across $modifiedCount open tab(s)")
+        )
+    }
+
+    fun jumpToOpenTabMatch(documentId: String, lineNumber: Int) {
+        selectDocument(documentId)
+        jumpToLine(lineNumber)
+    }
+
+    // Tab Protection: Read-Only, Pin Tab, Tab Color
+
+    fun toggleReadOnly(documentId: String) {
+        _uiState.update { state ->
+            state.copy(
+                documents = state.documents.map { doc ->
+                    if (doc.id == documentId) doc.copy(isReadOnly = !doc.isReadOnly) else doc
+                }
+            )
+        }
+        scheduleSessionPersistence()
+    }
+
+    fun togglePinTab(documentId: String) {
+        _uiState.update { state ->
+            val toggled = state.documents.map { doc ->
+                if (doc.id == documentId && !doc.isScratchpad) doc.copy(isPinned = !doc.isPinned) else doc
+            }
+            val pinned = toggled.filter { it.isPinned && !it.isScratchpad }
+            val regular = toggled.filter { !it.isPinned && !it.isScratchpad }
+            val scratch = toggled.filter { it.isScratchpad }
+            state.copy(documents = pinned + regular + scratch)
+        }
+        scheduleSessionPersistence()
+    }
+
+    fun setTabColorTag(documentId: String, tag: TabColorTag) {
+        _uiState.update { state ->
+            state.copy(
+                documents = state.documents.map { doc ->
+                    if (doc.id == documentId) doc.copy(tabColorTag = tag) else doc
+                }
+            )
+        }
+        scheduleSessionPersistence()
+    }
+
+    // Document Map / Minimap
+
+    fun setShowDocumentMap(enabled: Boolean) {
+        _uiState.update { it.copy(showDocumentMap = enabled) }
+        viewModelScope.launch(Dispatchers.IO) {
+            dataStore.edit { it[PrefKeys.SHOW_DOCUMENT_MAP] = enabled }
+        }
+    }
+
+    fun updateScrollFraction(top: Float, span: Float) {
+        _uiState.update {
+            if (kotlin.math.abs(it.editorScrollTopFraction - top) > 0.008f ||
+                kotlin.math.abs(it.editorScrollSpanFraction - span) > 0.01f
+            ) {
+                it.copy(editorScrollTopFraction = top, editorScrollSpanFraction = span)
+            } else {
+                it
+            }
+        }
+    }
+
+    fun jumpFocusedDocumentToFraction(fraction: Float) {
+        val doc = _uiState.value.focusedDocument ?: return
+        val total = doc.lineCount.coerceAtLeast(1)
+        val oneBased = ((fraction.coerceIn(0f, 1f) * (total - 1)).toInt() + 1).coerceIn(1, total)
+        jumpToLine(oneBased)
+    }
+
+    // Macro Recorder & Multi-Run
+
+    fun setMacroModalVisible(visible: Boolean) {
+        _uiState.update { it.copy(showMacroModal = visible) }
+    }
+
+    fun setConverterHexModalVisible(visible: Boolean) {
+        _uiState.update { it.copy(showConverterHexModal = visible) }
+    }
+
+    fun recordMacroActionIfActive(action: MacroAction) {
+        if (!_uiState.value.isRecordingMacro) return
+        _uiState.update { it.copy(recordedMacroActions = it.recordedMacroActions + action) }
+    }
+
+    fun toggleMacroRecording() {
+        val nowRecording = !_uiState.value.isRecordingMacro
+        _uiState.update { state ->
+            state.copy(
+                isRecordingMacro = nowRecording,
+                recordedMacroActions = if (nowRecording) emptyList() else state.recordedMacroActions
+            )
+        }
+        _events.tryEmit(
+            GravityEditUiEvent.ShowStatusToast(
+                if (nowRecording) "Macro recording started (● REC)" else "Macro recording stopped (${_uiState.value.recordedMacroActions.size} steps)"
+            )
+        )
+    }
+
+    fun clearRecordedMacroSteps() {
+        _uiState.update { it.copy(recordedMacroActions = emptyList()) }
+    }
+
+    fun removeRecordedMacroStep(actionId: String) {
+        _uiState.update { state ->
+            state.copy(recordedMacroActions = state.recordedMacroActions.filterNot { it.id == actionId })
+        }
+    }
+
+    fun appendMacroQuickOperation(op: MacroQuickOperation) {
+        _uiState.update { state ->
+            state.copy(recordedMacroActions = state.recordedMacroActions + MacroAction.operation(op))
+        }
+    }
+
+    fun playRecordedOrLastMacro(repeatCount: Int = 1, untilEndOfFile: Boolean = false) {
+        val state = _uiState.value
+        val macro = if (state.recordedMacroActions.isNotEmpty()) {
+            RecordedMacro(name = "Recorded Macro", actions = state.recordedMacroActions)
+        } else {
+            state.savedMacros.lastOrNull { !it.isBuiltIn } ?: state.savedMacros.firstOrNull()
+        } ?: return
+        runMacro(macro, repeatCount = repeatCount, untilEndOfFile = untilEndOfFile)
+    }
+
+    fun runMacro(macro: RecordedMacro, repeatCount: Int = 1, untilEndOfFile: Boolean = false) {
+        val state = _uiState.value
+        val doc = state.focusedDocument ?: return
+        if (doc.isReadOnly) {
+            _events.tryEmit(GravityEditUiEvent.ShowStatusToast("Document is Read-Only"))
+            return
+        }
+        val (updatedDoc, executed) = NotepadPlusPlusToolsEngine.replayMacro(
+            macro = macro,
+            document = doc,
+            repeatCount = repeatCount,
+            untilEndOfFile = untilEndOfFile,
+            tabWidth = state.tabWidth
+        )
+        if (executed > 0) {
+            _uiState.update { cur ->
+                cur.copy(
+                    documents = cur.documents.map { d ->
+                        if (d.id == doc.id) {
+                            val snap = EditorSnapshot(d.content, d.selectionStart, d.selectionEnd)
+                            updatedDoc.copy(
+                                undoStack = (d.undoStack + snap).takeLast(MAX_UNDO_HISTORY),
+                                redoStack = emptyList()
+                            )
+                        } else d
+                    }
+                )
+            }
+            if (doc.isScratchpad) scheduleScratchpadPersistence()
+            scheduleSessionPersistence()
+            refreshAstAndFoldsForActiveDocument()
+            refreshActiveDocSearchMatches()
+            _events.tryEmit(GravityEditUiEvent.ShowStatusToast("${macro.name} (${executed}×)"))
+        }
+    }
+
+    fun saveCurrentRecordedMacro(name: String) {
+        val trimmed = name.trim()
+        val steps = _uiState.value.recordedMacroActions
+        if (trimmed.isEmpty() || steps.isEmpty()) return
+        val created = RecordedMacro(name = trimmed, actions = steps, isBuiltIn = false)
+        val updatedList = _uiState.value.savedMacros + created
+        _uiState.update { it.copy(savedMacros = updatedList) }
+        persistCustomMacros(updatedList.filterNot { it.isBuiltIn })
+        _events.tryEmit(GravityEditUiEvent.ShowStatusToast("Saved macro '$trimmed'"))
+    }
+
+    fun deleteCustomMacro(id: String) {
+        val updatedList = _uiState.value.savedMacros.filterNot { !it.isBuiltIn && it.id == id }
+        _uiState.update { it.copy(savedMacros = updatedList) }
+        persistCustomMacros(updatedList.filterNot { it.isBuiltIn })
+    }
+
+    fun insertTextIntoActiveDocument(insertion: String) {
+        val doc = _uiState.value.focusedDocument ?: return
+        if (doc.isReadOnly) {
+            _events.tryEmit(GravityEditUiEvent.ShowStatusToast("Document is Read-Only"))
+            return
+        }
+        val s = doc.safeSelectionStart
+        val e = doc.safeSelectionEnd
+        val updated = doc.content.substring(0, s) + insertion + doc.content.substring(e)
+        val cursor = s + insertion.length
+        updateDocumentContent(doc.id, updated, cursor, cursor)
+    }
+
+    private fun persistCustomMacros(custom: List<RecordedMacro>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val arr = org.json.JSONArray()
+            for (m in custom) {
+                val obj = org.json.JSONObject()
+                obj.put("id", m.id)
+                obj.put("name", m.name)
+                val actArr = org.json.JSONArray()
+                for (a in m.actions) {
+                    val aObj = org.json.JSONObject()
+                    aObj.put("summaryLabel", a.summaryLabel)
+                    if (a.quickOperation != null) aObj.put("quickOp", a.quickOperation.name)
+                    if (a.replaceOptions != null) {
+                        aObj.put("repQuery", a.replaceOptions.query)
+                        aObj.put("repVal", a.replaceOptions.replacement)
+                        aObj.put("repRegex", a.replaceOptions.grepRegex)
+                        aObj.put("repCase", a.replaceOptions.caseSensitive)
+                    }
+                    if (a.bookmarkMatchOptions != null) {
+                        aObj.put("bmQuery", a.bookmarkMatchOptions.query)
+                        aObj.put("bmRegex", a.bookmarkMatchOptions.grepRegex)
+                        aObj.put("bmCase", a.bookmarkMatchOptions.caseSensitive)
+                    }
+                    actArr.put(aObj)
+                }
+                obj.put("actions", actArr)
+                arr.put(obj)
+            }
+            dataStore.edit { it[PrefKeys.SAVED_MACROS_JSON] = arr.toString() }
+        }
+    }
+
+    private fun deserializeCustomMacros(rawJson: String): List<RecordedMacro> {
+        return runCatching {
+            val arr = org.json.JSONArray(rawJson)
+            val list = ArrayList<RecordedMacro>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val actArr = obj.optJSONArray("actions") ?: continue
+                val actions = ArrayList<MacroAction>(actArr.length())
+                for (j in 0 until actArr.length()) {
+                    val aObj = actArr.getJSONObject(j)
+                    val label = aObj.optString("summaryLabel", "Step")
+                    val quickName = aObj.optString("quickOp", "")
+                    val quickOp = if (quickName.isNotEmpty()) {
+                        runCatching { MacroQuickOperation.valueOf(quickName) }.getOrNull()
+                    } else null
+                    val repOpts = if (aObj.has("repQuery")) {
+                        SearchOptions(
+                            query = aObj.optString("repQuery", ""),
+                            replacement = aObj.optString("repVal", ""),
+                            grepRegex = aObj.optBoolean("repRegex", true),
+                            caseSensitive = aObj.optBoolean("repCase", false)
+                        )
+                    } else null
+                    val bmOpts = if (aObj.has("bmQuery")) {
+                        SearchOptions(
+                            query = aObj.optString("bmQuery", ""),
+                            grepRegex = aObj.optBoolean("bmRegex", true),
+                            caseSensitive = aObj.optBoolean("bmCase", false)
+                        )
+                    } else null
+                    actions.add(
+                        MacroAction(
+                            quickOperation = quickOp,
+                            replaceOptions = repOpts,
+                            bookmarkMatchOptions = bmOpts,
+                            summaryLabel = label
+                        )
+                    )
+                }
+                if (actions.isNotEmpty()) {
+                    list.add(
+                        RecordedMacro(
+                            id = obj.optString("id", java.util.UUID.randomUUID().toString()),
+                            name = obj.optString("name", "Custom Macro"),
+                            actions = actions,
+                            isBuiltIn = false
+                        )
+                    )
+                }
             }
             list
         }.getOrDefault(emptyList())

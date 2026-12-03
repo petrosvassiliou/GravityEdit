@@ -549,6 +549,10 @@ public struct EditorDocument: Identifiable, Equatable, Codable, Sendable {
     public var bookmarkedLines: Set<Int>
     public var isLiveTailing: Bool
     public var lastKnownDiskModDate: TimeInterval?
+    public var isReadOnly: Bool
+    public var isPinned: Bool
+    public var tabColorTag: TabColorTag
+    public var styledTokens: [TokenHighlightStyle: Set<String>]
 
     /// Documents above 256 KB automatically activate Huge-File Viewport Highlighting & off-main-thread indexing.
     public static let largeFileThresholdBytes: Int = 262_144
@@ -560,6 +564,7 @@ public struct EditorDocument: Identifiable, Equatable, Codable, Sendable {
         case id, title, fileURL, remoteLocation, content, savedContent, isScratchpad
         case language, encoding, savedEncoding, lineEnding, savedLineEnding
         case selectionStart, selectionEnd, foldedStartLines, bookmarkedLines, isLiveTailing, lastKnownDiskModDate
+        case isReadOnly, isPinned, tabColorTag, styledTokens
     }
 
     public init(
@@ -578,7 +583,11 @@ public struct EditorDocument: Identifiable, Equatable, Codable, Sendable {
         foldedStartLines: Set<Int> = [],
         bookmarkedLines: Set<Int> = [],
         isLiveTailing: Bool = false,
-        lastKnownDiskModDate: TimeInterval? = nil
+        lastKnownDiskModDate: TimeInterval? = nil,
+        isReadOnly: Bool = false,
+        isPinned: Bool = false,
+        tabColorTag: TabColorTag = .none,
+        styledTokens: [TokenHighlightStyle: Set<String>] = [:]
     ) {
         let metrics = Self.computeLineAndWordCounts(in: content)
         self.id = id
@@ -599,6 +608,10 @@ public struct EditorDocument: Identifiable, Equatable, Codable, Sendable {
         self.bookmarkedLines = bookmarkedLines
         self.isLiveTailing = isLiveTailing
         self.lastKnownDiskModDate = lastKnownDiskModDate
+        self.isReadOnly = isReadOnly
+        self.isPinned = isPinned
+        self.tabColorTag = tabColorTag
+        self.styledTokens = styledTokens
         self.cachedLineCount = metrics.lines
         self.cachedWordCount = metrics.words
     }
@@ -628,8 +641,40 @@ public struct EditorDocument: Identifiable, Equatable, Codable, Sendable {
         self.bookmarkedLines = try c.decodeIfPresent(Set<Int>.self, forKey: .bookmarkedLines) ?? []
         self.isLiveTailing = try c.decodeIfPresent(Bool.self, forKey: .isLiveTailing) ?? false
         self.lastKnownDiskModDate = try c.decodeIfPresent(TimeInterval.self, forKey: .lastKnownDiskModDate)
+        self.isReadOnly = try c.decodeIfPresent(Bool.self, forKey: .isReadOnly) ?? false
+        self.isPinned = try c.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
+        self.tabColorTag = try c.decodeIfPresent(TabColorTag.self, forKey: .tabColorTag) ?? .none
+        self.styledTokens = try c.decodeIfPresent([TokenHighlightStyle: Set<String>].self, forKey: .styledTokens) ?? [:]
         self.cachedLineCount = metrics.lines
         self.cachedWordCount = metrics.words
+    }
+
+    /// Marks all occurrences of `token` with one of Notepad++'s 5 persistent highlight styles.
+    public mutating func markToken(_ token: String, style: TokenHighlightStyle) {
+        let cleaned = token.trimmingCharacters(in: .newlines)
+        guard !cleaned.isEmpty else { return }
+        for existingStyle in TokenHighlightStyle.allCases {
+            styledTokens[existingStyle]?.remove(cleaned)
+            if styledTokens[existingStyle]?.isEmpty == true {
+                styledTokens.removeValue(forKey: existingStyle)
+            }
+        }
+        var bucket = styledTokens[style] ?? []
+        bucket.insert(cleaned)
+        styledTokens[style] = bucket
+    }
+
+    /// Clears tokens marked with a specific `style`, or clears all 5 styles when `style == nil`.
+    public mutating func clearStyledTokens(style: TokenHighlightStyle? = nil) {
+        if let style {
+            styledTokens.removeValue(forKey: style)
+        } else {
+            styledTokens.removeAll()
+        }
+    }
+
+    public var totalStyledTokenCount: Int {
+        styledTokens.values.reduce(0) { $0 + $1.count }
     }
 
     public var isLargeFileMode: Bool {
@@ -2034,5 +2079,218 @@ public struct SFTPRemoteEntry: Identifiable, Equatable, Codable, Sendable {
         self.sizeBytes = sizeBytes
         self.permissions = permissions
         self.modifiedDisplay = modifiedDisplay
+    }
+}
+
+// MARK: - v1.8.0 Notepad++ Style Tokens, Tab Protection, Open-Tabs Search, Macros & Hex/Hash Models
+
+public enum TokenHighlightStyle: String, CaseIterable, Codable, Identifiable, Hashable, Sendable {
+    case style1 = "STYLE_1"
+    case style2 = "STYLE_2"
+    case style3 = "STYLE_3"
+    case style4 = "STYLE_4"
+    case style5 = "STYLE_5"
+
+    public var id: String { rawValue }
+
+    public var styleNumber: Int {
+        switch self {
+        case .style1: return 1
+        case .style2: return 2
+        case .style3: return 3
+        case .style4: return 4
+        case .style5: return 5
+        }
+    }
+
+    public var defaultName: String {
+        switch self {
+        case .style1: return "Style 1 (Amber)"
+        case .style2: return "Style 2 (Cyan)"
+        case .style3: return "Style 3 (Green)"
+        case .style4: return "Style 4 (Magenta)"
+        case .style5: return "Style 5 (Orange)"
+        }
+    }
+}
+
+public enum TabColorTag: String, CaseIterable, Codable, Identifiable, Sendable {
+    case none = "NONE"
+    case red = "RED"
+    case orange = "ORANGE"
+    case yellow = "YELLOW"
+    case green = "GREEN"
+    case blue = "BLUE"
+    case purple = "PURPLE"
+
+    public var id: String { rawValue }
+}
+
+public struct OpenDocumentSearchGroup: Identifiable, Equatable, Sendable {
+    public var id: String { documentId }
+    public let documentId: String
+    public let documentTitle: String
+    public let fileURL: URL?
+    public let isReadOnly: Bool
+    public let matches: [SearchMatch]
+
+    public var totalMatches: Int { matches.count }
+
+    public init(
+        documentId: String,
+        documentTitle: String,
+        fileURL: URL? = nil,
+        isReadOnly: Bool = false,
+        matches: [SearchMatch]
+    ) {
+        self.documentId = documentId
+        self.documentTitle = documentTitle
+        self.fileURL = fileURL
+        self.isReadOnly = isReadOnly
+        self.matches = matches
+    }
+}
+
+public enum MacroQuickOperation: String, CaseIterable, Codable, Identifiable, Sendable {
+    case duplicateLine = "DUPLICATE_LINE"
+    case deleteLine = "DELETE_LINE"
+    case moveLineUp = "MOVE_LINE_UP"
+    case moveLineDown = "MOVE_LINE_DOWN"
+    case joinLines = "JOIN_LINES"
+    case toggleComment = "TOGGLE_COMMENT"
+    case indentSelection = "INDENT_SELECTION"
+    case outdentSelection = "OUTDENT_SELECTION"
+    case trimTrailingWhitespace = "TRIM_TRAILING_WHITESPACE"
+    case trimLeadingWhitespace = "TRIM_LEADING_WHITESPACE"
+    case trimBothWhitespace = "TRIM_BOTH_WHITESPACE"
+    case removeEmptyLines = "REMOVE_EMPTY_LINES"
+    case removeBlankLines = "REMOVE_BLANK_LINES"
+    case eolToSpace = "EOL_TO_SPACE"
+    case collapseBlankAndEol = "COLLAPSE_BLANK_AND_EOL"
+    case sortAscending = "SORT_ASCENDING"
+    case sortDescending = "SORT_DESCENDING"
+    case sortNaturalAscending = "SORT_NATURAL_ASCENDING"
+    case sortNaturalDescending = "SORT_NATURAL_DESCENDING"
+    case deduplicateLines = "DEDUPLICATE_LINES"
+    case upperCase = "UPPERCASE"
+    case lowerCase = "LOWERCASE"
+    case titleCase = "TITLE_CASE"
+    case invertCase = "INVERT_CASE"
+    case deleteBookmarkedLines = "DELETE_BOOKMARKED_LINES"
+    case keepOnlyBookmarkedLines = "KEEP_ONLY_BOOKMARKED_LINES"
+    case invertBookmarks = "INVERT_BOOKMARKS"
+    case clearBookmarks = "CLEAR_BOOKMARKS"
+    case advanceNextLine = "ADVANCE_NEXT_LINE"
+
+    public var id: String { rawValue }
+
+    public var displayTitle: String {
+        switch self {
+        case .duplicateLine: return "Duplicate Current Line"
+        case .deleteLine: return "Delete Current Line"
+        case .moveLineUp: return "Move Line Up"
+        case .moveLineDown: return "Move Line Down"
+        case .joinLines: return "Join Lines"
+        case .toggleComment: return "Toggle Line Comment"
+        case .indentSelection: return "Indent Line / Selection"
+        case .outdentSelection: return "Outdent Line / Selection"
+        case .trimTrailingWhitespace: return "Trim Trailing Whitespace"
+        case .trimLeadingWhitespace: return "Trim Leading Whitespace"
+        case .trimBothWhitespace: return "Trim Leading & Trailing Whitespace"
+        case .removeEmptyLines: return "Remove Empty Lines"
+        case .removeBlankLines: return "Remove Blank / Whitespace Lines"
+        case .eolToSpace: return "EOL to Space"
+        case .collapseBlankAndEol: return "Remove Unnecessary Blank & EOL"
+        case .sortAscending: return "Sort Lines Ascending"
+        case .sortDescending: return "Sort Lines Descending"
+        case .sortNaturalAscending: return "Sort Lines Naturally (A → Z)"
+        case .sortNaturalDescending: return "Sort Lines Naturally (Z → A)"
+        case .deduplicateLines: return "Deduplicate Lines"
+        case .upperCase: return "UPPERCASE"
+        case .lowerCase: return "lowercase"
+        case .titleCase: return "Title Case"
+        case .invertCase: return "iNVERT cASE"
+        case .deleteBookmarkedLines: return "Delete Bookmarked Lines"
+        case .keepOnlyBookmarkedLines: return "Keep Only Bookmarked Lines"
+        case .invertBookmarks: return "Invert Bookmarks"
+        case .clearBookmarks: return "Clear All Bookmarks"
+        case .advanceNextLine: return "Move Cursor to Next Line"
+        }
+    }
+}
+
+public struct MacroAction: Identifiable, Equatable, Codable, Sendable {
+    public let id: String
+    public var quickOperation: MacroQuickOperation?
+    public var replaceOptions: SearchOptions?
+    public var bookmarkMatchOptions: SearchOptions?
+    public var factorySteps: [TextFactoryStep]?
+    public var summaryLabel: String
+
+    public init(
+        id: String = UUID().uuidString,
+        quickOperation: MacroQuickOperation? = nil,
+        replaceOptions: SearchOptions? = nil,
+        bookmarkMatchOptions: SearchOptions? = nil,
+        factorySteps: [TextFactoryStep]? = nil,
+        summaryLabel: String
+    ) {
+        self.id = id
+        self.quickOperation = quickOperation
+        self.replaceOptions = replaceOptions
+        self.bookmarkMatchOptions = bookmarkMatchOptions
+        self.factorySteps = factorySteps
+        self.summaryLabel = summaryLabel
+    }
+
+    public static func operation(_ op: MacroQuickOperation) -> MacroAction {
+        MacroAction(quickOperation: op, summaryLabel: op.displayTitle)
+    }
+
+    public static func replaceAll(_ options: SearchOptions) -> MacroAction {
+        MacroAction(replaceOptions: options, summaryLabel: "Replace All \"\(options.query)\" → \"\(options.replacement)\"")
+    }
+
+    public static func bookmarkMatching(_ options: SearchOptions) -> MacroAction {
+        MacroAction(bookmarkMatchOptions: options, summaryLabel: "Bookmark Lines Matching \"\(options.query)\"")
+    }
+
+    public static func pipeline(_ steps: [TextFactoryStep], label: String = "Text Factory Pipeline") -> MacroAction {
+        MacroAction(factorySteps: steps, summaryLabel: label)
+    }
+}
+
+public struct RecordedMacro: Identifiable, Equatable, Codable, Sendable {
+    public let id: String
+    public var name: String
+    public var actions: [MacroAction]
+    public var isBuiltIn: Bool
+
+    public init(
+        id: String = UUID().uuidString,
+        name: String,
+        actions: [MacroAction],
+        isBuiltIn: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.actions = actions
+        self.isBuiltIn = isBuiltIn
+    }
+}
+
+public struct DocumentHashDigest: Equatable, Sendable {
+    public let byteCount: Int
+    public let md5: String
+    public let sha1: String
+    public let sha256: String
+    public let sha512: String
+
+    public init(byteCount: Int, md5: String, sha1: String, sha256: String, sha512: String) {
+        self.byteCount = byteCount
+        self.md5 = md5
+        self.sha1 = sha1
+        self.sha256 = sha256
+        self.sha512 = sha512
     }
 }

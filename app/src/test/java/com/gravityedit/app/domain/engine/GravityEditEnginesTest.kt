@@ -1355,4 +1355,106 @@ class GravityEditEnginesTest {
         assertEquals("one two three", TextTransformEngine.removeUnnecessaryBlankAndEol("  one \n\n   two\t three "))
         assertEquals("file1.txt\nfile2.txt\nfile10.txt", TextTransformEngine.sortLinesNatural("file10.txt\nfile2.txt\nfile1.txt", ascending = true))
     }
+
+    @Test
+    fun v180StyleTokensOpenTabsSearchMacrosTabProtectionAndHexHashTools_behaveDeterministically() {
+        // 1. Multi-Color Style Token Highlighting (Styles 1..5) & Tab Protection Metadata
+        var doc = EditorDocument(
+            title = "audit.log",
+            content = "2026-12-03 [ERROR] Auth failed\n2026-12-03 [WARN] Retry",
+            language = SyntaxLanguage.LOG_FILE,
+            isReadOnly = true,
+            isPinned = true,
+            tabColorTag = com.gravityedit.app.domain.model.TabColorTag.PURPLE
+        )
+        doc = doc.markToken("ERROR", com.gravityedit.app.domain.model.TokenHighlightStyle.STYLE_1)
+            .markToken("WARN", com.gravityedit.app.domain.model.TokenHighlightStyle.STYLE_2)
+            .markToken("ERROR", com.gravityedit.app.domain.model.TokenHighlightStyle.STYLE_4)
+        assertEquals(null, doc.styledTokens[com.gravityedit.app.domain.model.TokenHighlightStyle.STYLE_1])
+        assertEquals(setOf("ERROR"), doc.styledTokens[com.gravityedit.app.domain.model.TokenHighlightStyle.STYLE_4])
+        assertEquals(setOf("WARN"), doc.styledTokens[com.gravityedit.app.domain.model.TokenHighlightStyle.STYLE_2])
+        assertEquals(2, doc.totalStyledTokenCount)
+        assertEquals(0, doc.clearStyledTokens(null).totalStyledTokenCount)
+
+        // 2. Find & Replace Across All Open Documents (respecting Read-Only lock)
+        val writableTab = EditorDocument(title = "Untitled-1.txt", content = "Server=srv-old\nBackup=srv-old")
+        val lockedTab = EditorDocument(title = "Locked.conf", content = "Server=srv-old", isReadOnly = true)
+        val scratchTab = EditorDocument(title = "Scratchpad.txt", content = "Note: srv-old", isScratchpad = true)
+        val openOpts = SearchOptions(query = "srv-old", replacement = "srv-prod", caseSensitive = true, grepRegex = false)
+
+        val groups = FindReplaceEngine.searchAcrossOpenDocuments(listOf(writableTab, lockedTab, scratchTab), openOpts)
+        assertEquals(3, groups.size)
+        assertEquals(4, groups.sumOf { it.totalMatches })
+
+        val (updatedDocs, modifiedTabs, totalReplaced) = FindReplaceEngine.replaceAcrossOpenDocuments(
+            listOf(writableTab, lockedTab, scratchTab),
+            openOpts
+        )
+        assertEquals(2, modifiedTabs)
+        assertEquals(3, totalReplaced)
+        assertEquals("Server=srv-prod\nBackup=srv-prod", updatedDocs[0].content)
+        assertEquals("Server=srv-old", updatedDocs[1].content)
+        assertEquals("Note: srv-prod", updatedDocs[2].content)
+
+        // 3. Macro Replay (Built-in + Until EOF + Read-Only Guard)
+        val logDoc = EditorDocument(
+            title = "service.log",
+            content = "  INFO start  \n  ERROR crash  \n\n  WARN disk  \n  ERROR crash  "
+        )
+        val filterMacro = NotepadPlusPlusToolsEngine.builtInMacros.first()
+        val (filteredDoc, execCount) = NotepadPlusPlusToolsEngine.replayMacro(filterMacro, logDoc)
+        assertEquals(1, execCount)
+        assertEquals("  ERROR crash\n  WARN disk\n  ERROR crash", filteredDoc.content)
+
+        val stepMacro = com.gravityedit.app.domain.model.RecordedMacro(
+            name = "Indent Until EOF",
+            actions = listOf(
+                com.gravityedit.app.domain.model.MacroAction.operation(com.gravityedit.app.domain.model.MacroQuickOperation.INDENT_SELECTION),
+                com.gravityedit.app.domain.model.MacroAction.operation(com.gravityedit.app.domain.model.MacroQuickOperation.ADVANCE_NEXT_LINE)
+            )
+        )
+        val (indentedDoc, _) = NotepadPlusPlusToolsEngine.replayMacro(
+            macro = stepMacro,
+            document = EditorDocument(title = "list.txt", content = "alpha\nbeta\ngamma"),
+            untilEndOfFile = true,
+            tabWidth = 2
+        )
+        assertEquals("  alpha\n  beta\n  gamma", indentedDoc.content)
+
+        val (roDoc, roExec) = NotepadPlusPlusToolsEngine.replayMacro(filterMacro, lockedTab)
+        assertEquals(0, roExec)
+        assertEquals(lockedTab.content, roDoc.content)
+
+        // 4. Hashes, Timestamp/Base/Text Converters & 16-Byte Hex Inspector
+        val abcHashes = NotepadPlusPlusToolsEngine.computeHashes("abc")
+        assertEquals(3, abcHashes.byteCount)
+        assertEquals("900150983cd24fb0d6963f7d28e17f72", abcHashes.md5)
+        assertEquals("a9993e364706816aba3e25717850c26c9cd0d89d", abcHashes.sha1)
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", abcHashes.sha256)
+
+        val epochOut = NotepadPlusPlusToolsEngine.convertTimestampOrDate("1700000000", java.time.ZoneOffset.UTC)
+        assertTrue(epochOut.contains("2023-11-14T22:13:20Z"))
+        val isoOut = NotepadPlusPlusToolsEngine.convertTimestampOrDate("2023-11-14T22:13:20Z", java.time.ZoneOffset.UTC)
+        assertTrue(isoOut.contains("1700000000"))
+
+        val hexStr = NotepadPlusPlusToolsEngine.asciiToHex("Hi!")
+        assertEquals("48 69 21", hexStr)
+        assertEquals("Hi!", NotepadPlusPlusToolsEngine.hexToAscii(hexStr))
+
+        val baseSummary = NotepadPlusPlusToolsEngine.convertNumberBase("255")
+        assertTrue(baseSummary.contains("HEX: 0xFF"))
+        assertTrue(baseSummary.contains("BIN: 0b1111 1111"))
+
+        assertEquals("{\"a\":1,\"b\":[2,3]}", NotepadPlusPlusToolsEngine.minifyJson("{\n  \"a\": 1,\n  \"b\": [2, 3]\n}"))
+        assertEquals("<root><item id=\"1\"/></root>", NotepadPlusPlusToolsEngine.minifyXml("<root>\n  <item id=\"1\"/>\n</root>"))
+        val escaped = NotepadPlusPlusToolsEngine.jsonEscape("Line 1\n\"Quoted\"")
+        assertEquals("""Line 1\n\"Quoted\"""", escaped)
+        assertEquals("Line 1\n\"Quoted\"", NotepadPlusPlusToolsEngine.jsonUnescape(escaped))
+        assertEquals("<tag attr=\"a&b\">", NotepadPlusPlusToolsEngine.htmlEntitiesDecode(NotepadPlusPlusToolsEngine.htmlEntitiesEncode("<tag attr=\"a&b\">")))
+
+        val bomBytes = com.gravityedit.app.domain.model.DocumentEncoding.UTF_8_BOM.encodeBytes("OK\r\n")
+        val hexDump = NotepadPlusPlusToolsEngine.formatHexDump(bomBytes)
+        assertTrue(hexDump.contains("UTF-8 BOM (EF BB BF)"))
+        assertTrue(hexDump.contains("EF BB BF 4F 4B 0D 0A"))
+    }
 }

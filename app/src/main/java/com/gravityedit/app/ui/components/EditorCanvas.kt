@@ -152,7 +152,8 @@ fun EditorCanvas(
     diagnostics: List<PowerShellDiagnostic> = emptyList(),
     gutterChanges: Map<Int, GutterLineChangeKind> = emptyMap(),
     onOpenDiagnostics: (() -> Unit)? = null,
-    onToggleBookmark: ((oneBasedLine: Int) -> Unit)? = null
+    onToggleBookmark: ((oneBasedLine: Int) -> Unit)? = null,
+    onScrollFractionChange: ((topFraction: Float, spanFraction: Float) -> Unit)? = null
 ) {
     val palette = GravityEditThemeDefaults.syntaxPalette
     val codeStyle = remember(fontSizeSp) { editorCodeTextStyle(fontSizeSp = fontSizeSp) }
@@ -236,6 +237,17 @@ fun EditorCanvas(
 
     val listState: LazyListState = rememberLazyListState()
     val horizontalScrollState = rememberScrollState()
+
+    val firstVisibleIdx by remember { derivedStateOf { listState.firstVisibleItemIndex } }
+    val visibleCount by remember { derivedStateOf { listState.layoutInfo.visibleItemsInfo.size.coerceAtLeast(1) } }
+    LaunchedEffect(firstVisibleIdx, visibleCount, visibleEntries.size) {
+        if (onScrollFractionChange != null) {
+            val total = visibleEntries.size.coerceAtLeast(1).toFloat()
+            val topFrac = (firstVisibleIdx / total).coerceIn(0f, 1f)
+            val spanFrac = (visibleCount / total).coerceIn(0.05f, 1f)
+            onScrollFractionChange(topFrac, spanFrac)
+        }
+    }
 
     LaunchedEffect(scrollTargetLine, scrollRequestId, document.scrollLineIndex) {
         val target = scrollTargetLine ?: document.scrollLineIndex
@@ -779,6 +791,7 @@ private fun VirtualizedEditableCodeLine(
     val highlightedLine = remember(
         entry.text,
         document.language,
+        document.styledTokens,
         palette,
         entry.lexState,
         lineSearchRanges,
@@ -792,7 +805,8 @@ private fun VirtualizedEditableCodeLine(
             lineLexState = entry.lexState,
             searchRanges = lineSearchRanges,
             activeMatchRange = activeMatchInLine,
-            showInvisibles = showInvisibles
+            showInvisibles = showInvisibles,
+            styledTokens = document.styledTokens
         )
     }
 
@@ -865,6 +879,7 @@ private fun VirtualizedEditableCodeLine(
             }
         },
         textStyle = codeStyle,
+        readOnly = document.isReadOnly,
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         singleLine = false,
         visualTransformation = syntaxVisualTransformation,
@@ -880,6 +895,9 @@ private fun VirtualizedEditableCodeLine(
             }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                if (document.isReadOnly) {
+                    return@onPreviewKeyEvent false
+                }
                 val hasCmdOrAlt = event.isCtrlPressed || event.isMetaPressed || event.isAltPressed
 
                 when {

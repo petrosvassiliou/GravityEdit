@@ -990,6 +990,118 @@ final class GravityEditCoreTests: XCTestCase {
         XCTAssertEqual(TextTransformEngine.removeUnnecessaryBlankAndEol("  one \n\n   two\t three "), "one two three")
         XCTAssertEqual(TextTransformEngine.sortLinesNatural("file10.txt\nfile2.txt\nfile1.txt", ascending: true), "file1.txt\nfile2.txt\nfile10.txt")
     }
+
+    func testV180StyleTokensOpenTabsSearchMacrosTabProtectionAndHexHashTools() throws {
+        // 1. Multi-Color Style Token Highlighting (Styles 1..5) + Tab Protection Codable Round-Trip
+        var doc = EditorDocument(
+            title: "audit.log",
+            content: "2026-12-03 [ERROR] Auth failed\n2026-12-03 [WARN] Retry",
+            savedContent: "",
+            language: .logFile,
+            isReadOnly: true,
+            isPinned: true,
+            tabColorTag: .purple
+        )
+        doc.markToken("ERROR", style: .style1)
+        doc.markToken("WARN", style: .style2)
+        // Re-marking an existing token moves it cleanly to the new style without duplicates
+        doc.markToken("ERROR", style: .style4)
+        XCTAssertNil(doc.styledTokens[.style1])
+        XCTAssertEqual(doc.styledTokens[.style4], ["ERROR"])
+        XCTAssertEqual(doc.styledTokens[.style2], ["WARN"])
+        XCTAssertEqual(doc.totalStyledTokenCount, 2)
+
+        let encodedData = try JSONEncoder().encode(doc)
+        let decodedDoc = try JSONDecoder().decode(EditorDocument.self, from: encodedData)
+        XCTAssertEqual(decodedDoc, doc)
+        XCTAssertTrue(decodedDoc.isReadOnly)
+        XCTAssertTrue(decodedDoc.isPinned)
+        XCTAssertEqual(decodedDoc.tabColorTag, .purple)
+        XCTAssertEqual(decodedDoc.styledTokens[.style4], ["ERROR"])
+
+        doc.clearStyledTokens(style: .style2)
+        XCTAssertEqual(doc.totalStyledTokenCount, 1)
+        doc.clearStyledTokens(style: nil)
+        XCTAssertEqual(doc.totalStyledTokenCount, 0)
+
+        // 2. Find & Replace Across All Open Documents (respecting Read-Only lock)
+        let writableTab = EditorDocument(title: "Untitled-1.txt", content: "Server=srv-old\nBackup=srv-old")
+        let lockedTab = EditorDocument(title: "Locked.conf", content: "Server=srv-old", isReadOnly: true)
+        let scratchTab = EditorDocument(title: "Scratchpad.txt", content: "Note: srv-old", isScratchpad: true)
+        let openOpts = SearchOptions(query: "srv-old", replacement: "srv-prod", caseSensitive: true, grepRegex: false)
+
+        let groups = try FindReplaceEngine.searchAcrossOpenDocuments(
+            documents: [writableTab, lockedTab, scratchTab],
+            options: openOpts
+        ).get()
+        XCTAssertEqual(groups.count, 3)
+        XCTAssertEqual(groups.reduce(0) { $0 + $1.totalMatches }, 4)
+
+        let repResult = try FindReplaceEngine.replaceAcrossOpenDocuments(
+            documents: [writableTab, lockedTab, scratchTab],
+            options: openOpts
+        ).get()
+        XCTAssertEqual(repResult.filesModified, 2)
+        XCTAssertEqual(repResult.totalReplacements, 3)
+        XCTAssertEqual(repResult.updatedDocuments[0].content, "Server=srv-prod\nBackup=srv-prod")
+        XCTAssertEqual(repResult.updatedDocuments[1].content, "Server=srv-old") // Read-Only preserved!
+        XCTAssertEqual(repResult.updatedDocuments[2].content, "Note: srv-prod")
+
+        // 3. Macro Recorder & Multi-Run / Until-EOF Replay
+        let logDoc = EditorDocument(
+            title: "service.log",
+            content: "  INFO start  \n  ERROR crash  \n\n  WARN disk  \n  ERROR crash  "
+        )
+        let filterErrorsMacro = NotepadPlusPlusToolsEngine.builtInMacros[0]
+        let replayedFilter = NotepadPlusPlusToolsEngine.replayMacro(filterErrorsMacro, on: logDoc)
+        XCTAssertEqual(replayedFilter.iterationsExecuted, 1)
+        XCTAssertEqual(replayedFilter.updatedDocument.content, "  ERROR crash\n  WARN disk\n  ERROR crash")
+
+        let stepAdvanceMacro = RecordedMacro(
+            name: "Indent Each Line Until EOF",
+            actions: [.operation(.indentSelection), .operation(.advanceNextLine)]
+        )
+        let multiDoc = EditorDocument(title: "list.txt", content: "alpha\nbeta\ngamma")
+        let untilEof = NotepadPlusPlusToolsEngine.replayMacro(stepAdvanceMacro, on: multiDoc, untilEndOfFile: true, tabWidth: 2)
+        XCTAssertEqual(untilEof.updatedDocument.content, "  alpha\n  beta\n  gamma")
+
+        // Read-Only guard in Macro replay
+        let readOnlyReplay = NotepadPlusPlusToolsEngine.replayMacro(filterErrorsMacro, on: lockedTab)
+        XCTAssertEqual(readOnlyReplay.iterationsExecuted, 0)
+        XCTAssertEqual(readOnlyReplay.updatedDocument.content, lockedTab.content)
+
+        // 4. Hashes, Timestamp/Base/Text Converters & 16-Byte Hex Inspector
+        let abcHashes = NotepadPlusPlusToolsEngine.computeHashes(of: "abc")
+        XCTAssertEqual(abcHashes.byteCount, 3)
+        XCTAssertEqual(abcHashes.md5, "900150983cd24fb0d6963f7d28e17f72")
+        XCTAssertEqual(abcHashes.sha1, "a9993e364706816aba3e25717850c26c9cd0d89d")
+        XCTAssertEqual(abcHashes.sha256, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+
+        let epochOut = NotepadPlusPlusToolsEngine.convertTimestampOrDate("1700000000", timeZone: TimeZone(secondsFromGMT: 0)!)
+        XCTAssertTrue(epochOut.contains("2023-11-14T22:13:20.000Z"))
+        let isoOut = NotepadPlusPlusToolsEngine.convertTimestampOrDate("2023-11-14T22:13:20Z", timeZone: TimeZone(secondsFromGMT: 0)!)
+        XCTAssertTrue(isoOut.contains("1700000000"))
+
+        let hexStr = NotepadPlusPlusToolsEngine.asciiToHex("Hi!")
+        XCTAssertEqual(hexStr, "48 69 21")
+        XCTAssertEqual(NotepadPlusPlusToolsEngine.hexToAscii(hexStr), "Hi!")
+
+        let baseSummary = NotepadPlusPlusToolsEngine.convertNumberBase("255")
+        XCTAssertTrue(baseSummary.contains("HEX: 0xFF"))
+        XCTAssertTrue(baseSummary.contains("BIN: 0b1111 1111"))
+
+        XCTAssertEqual(NotepadPlusPlusToolsEngine.minifyJSON("{\n  \"a\": 1,\n  \"b\": [2, 3]\n}"), "{\"a\":1,\"b\":[2,3]}")
+        XCTAssertEqual(NotepadPlusPlusToolsEngine.minifyXML("<root>\n  <item id=\"1\"/>\n</root>"), "<root><item id=\"1\"/></root>")
+        let escaped = NotepadPlusPlusToolsEngine.jsonEscape("Line 1\n\"Quoted\"")
+        XCTAssertEqual(escaped, #"Line 1\n\"Quoted\""#)
+        XCTAssertEqual(NotepadPlusPlusToolsEngine.jsonUnescape(escaped), "Line 1\n\"Quoted\"")
+        XCTAssertEqual(NotepadPlusPlusToolsEngine.htmlEntitiesDecode(NotepadPlusPlusToolsEngine.htmlEntitiesEncode("<tag attr=\"a&b\">")), "<tag attr=\"a&b\">")
+
+        let bomData = DocumentEncoding.utf8Bom.encode("OK\r\n")
+        let hexDump = NotepadPlusPlusToolsEngine.formatHexDump(bomData)
+        XCTAssertTrue(hexDump.contains("UTF-8 BOM (EF BB BF)"))
+        XCTAssertTrue(hexDump.contains("EF BB BF 4F 4B 0D 0A"))
+    }
 }
 
 

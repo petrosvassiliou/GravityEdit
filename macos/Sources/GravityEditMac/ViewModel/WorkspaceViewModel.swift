@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 
 public enum FindSheetTab: String, CaseIterable, Identifiable {
     case document = "Document Find & Replace"
+    case openTabs = "Open Tabs"
     case directory = "Multi-File Search"
     case playground = "Regex Playground"
 
@@ -15,6 +16,7 @@ public enum FindSheetTab: String, CaseIterable, Identifiable {
     public func localizedTitle(in language: AppLanguage) -> String {
         switch self {
         case .document: return LocalizationCatalog.tr(.tabDocumentSearch, language: language)
+        case .openTabs: return LocalizationCatalog.tr(.tabOpenTabsSearch, language: language)
         case .directory: return LocalizationCatalog.tr(.tabMultiFileSearch, language: language)
         case .playground: return LocalizationCatalog.tr(.tabRegexPlayground, language: language)
         }
@@ -72,6 +74,7 @@ public final class WorkspaceViewModel: ObservableObject {
     @AppStorage("gravityedit.editor.showInvisibles") public var showInvisibles: Bool = false
     @AppStorage("gravityedit.editor.showPageGuides") public var showPageGuides: Bool = true
     @AppStorage("gravityedit.editor.highlightCurrentLine") public var highlightCurrentLine: Bool = true
+    @AppStorage("gravityedit.editor.showDocumentMap") public var showDocumentMap: Bool = false
     @AppStorage("gravityedit.editor.liveAnalyzer") public var liveScriptAnalyzer: Bool = true {
         didSet { refreshActiveAnalysis() }
     }
@@ -195,6 +198,19 @@ public final class WorkspaceViewModel: ObservableObject {
     @Published public var showNewDocumentSheet: Bool = false
     @Published public var showFindReplaceSheet: Bool = false
     @Published public var findSheetInitialTab: FindSheetTab = .document
+    @Published public var showInlineFindBar: Bool = false
+    @Published public var showInlineReplaceRow: Bool = false
+    @Published public var inlineFindFocusNonce: UUID = UUID()
+    @Published public var openTabSearchGroups: [OpenDocumentSearchGroup] = []
+    @Published public var isRecordingMacro: Bool = false
+    @Published public var recordedMacroActions: [MacroAction] = []
+    @Published public var customMacros: [RecordedMacro] = []
+    @Published public var showMacroSheet: Bool = false
+    @Published public var showConverterHexSheet: Bool = false
+    @Published public var primaryScrollTopFraction: Double = 0
+    @Published public var primaryScrollViewportSpan: Double = 0.25
+    @Published public var secondaryScrollTopFraction: Double = 0
+    @Published public var secondaryScrollViewportSpan: Double = 0.25
     @Published public var showTextFactorySheet: Bool = false
     @Published public var showDiffSheet: Bool = false
     @Published public var showDiagnosticsSheet: Bool = false
@@ -270,11 +286,16 @@ public final class WorkspaceViewModel: ObservableObject {
         SavedTextFactoryPreset.builtInPresets + customTextFactoryPresets
     }
 
+    public var allMacros: [RecordedMacro] {
+        NotepadPlusPlusToolsEngine.builtInMacros + customMacros
+    }
+
     // MARK: - Initialization & Persistence
 
     public init() {
         loadCustomClippings()
         loadCustomTextFactoryPresets()
+        loadCustomMacros()
         loadSftpProfiles()
         let scratchpad = loadOrCreateScratchpadDocument()
 
@@ -343,6 +364,10 @@ public final class WorkspaceViewModel: ObservableObject {
 
     private var sftpProfilesFileURL: URL {
         appSupportDirectory.appendingPathComponent("sftp_profiles.json")
+    }
+
+    private var savedMacrosFileURL: URL {
+        appSupportDirectory.appendingPathComponent("saved_macros.json")
     }
 
     private var sessionFileURL: URL {
@@ -932,6 +957,10 @@ public final class WorkspaceViewModel: ObservableObject {
             postToast("Scratchpad is permanent and auto-saved")
             return
         }
+        guard !doc.isPinned else {
+            postToast("\(tr(.unpinTab)): \(doc.title)")
+            return
+        }
 
         if doc.isDirty {
             let alert = NSAlert()
@@ -1145,8 +1174,17 @@ public final class WorkspaceViewModel: ObservableObject {
         doc.selectionEnd = NSMaxRange(endRange)
     }
 
+    private func guardWritableFocusedDocumentIndex() -> Int? {
+        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return nil }
+        if documents[idx].isReadOnly {
+            postToast(tr(.readOnlyLockedToast))
+            return nil
+        }
+        return idx
+    }
+
     public func applyQuickFix(_ diagnostic: PowerShellDiagnostic) {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
         let updated = PowerShellEngine.applyDiagnosticQuickFix(
             documentContent: documents[idx].content,
             diagnostic: diagnostic
@@ -1158,7 +1196,7 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func applyAllQuickFixes() {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
         let (updated, count) = PowerShellEngine.applyAllQuickFixes(documentContent: documents[idx].content)
         guard count > 0 else {
             postToast("No automatic Quick Fixes needed")
@@ -1171,7 +1209,8 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func duplicateCurrentLine() {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
+        recordMacroActionIfActive(.operation(.duplicateLine))
         let doc = documents[idx]
         var lines = doc.lines
         guard !lines.isEmpty else { return }
@@ -1188,7 +1227,8 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func deleteCurrentLine() {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
+        recordMacroActionIfActive(.operation(.deleteLine))
         let doc = documents[idx]
         var lines = doc.lines
         guard !lines.isEmpty else { return }
@@ -1216,7 +1256,8 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func toggleCommentOnSelection() {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
+        recordMacroActionIfActive(.operation(.toggleComment))
         let doc = documents[idx]
         let hadMultiSelection = doc.safeSelectionEnd > doc.safeSelectionStart
         var lines = doc.lines
@@ -1275,7 +1316,8 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func indentSelection(outdent: Bool) {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
+        recordMacroActionIfActive(.operation(outdent ? .outdentSelection : .indentSelection))
         let doc = documents[idx]
         let hadMultiSelection = doc.safeSelectionEnd > doc.safeSelectionStart
         let spaces = String(repeating: " ", count: max(1, tabWidth))
@@ -1321,7 +1363,8 @@ public final class WorkspaceViewModel: ObservableObject {
     // MARK: - Direct BBEdit Menu Bar Text Transformations
 
     public func applyQuickStepToSelectionOrDocument(_ step: TextFactoryStep) {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
+        recordMacroActionIfActive(.pipeline([step], label: step.operationType.title))
         let doc = documents[idx]
         let selStart = doc.safeSelectionStart
         let selEnd = doc.safeSelectionEnd
@@ -1365,7 +1408,8 @@ public final class WorkspaceViewModel: ObservableObject {
     public func runFullTextFactoryPipeline() {
         switch textFactoryScope {
         case .selection:
-            guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+            guard let idx = guardWritableFocusedDocumentIndex() else { return }
+            recordMacroActionIfActive(.pipeline(textFactorySteps))
             let doc = documents[idx]
             let selStart = doc.safeSelectionStart
             let selEnd = doc.safeSelectionEnd
@@ -1395,7 +1439,8 @@ public final class WorkspaceViewModel: ObservableObject {
             postToast("\(result.summary) (Selection)")
 
         case .activeDocument:
-            guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+            guard let idx = guardWritableFocusedDocumentIndex() else { return }
+            recordMacroActionIfActive(.pipeline(textFactorySteps))
             let doc = documents[idx]
             let result = TextTransformEngine.executePipeline(
                 inputText: doc.content,
@@ -1418,7 +1463,7 @@ public final class WorkspaceViewModel: ObservableObject {
         case .allOpenDocuments:
             var transformedTabs = 0
             var extracted: [EditorDocument] = []
-            for idx in documents.indices where !documents[idx].isScratchpad {
+            for idx in documents.indices where !documents[idx].isScratchpad && !documents[idx].isReadOnly {
                 let doc = documents[idx]
                 let result = TextTransformEngine.executePipeline(
                     inputText: doc.content,
@@ -1463,8 +1508,16 @@ public final class WorkspaceViewModel: ObservableObject {
         }
     }
 
-    public func applyEncodingUtility(_ transform: (String) -> String, label: String, validateBase64: Bool = false) {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+    public func applyEncodingUtility(
+        _ transform: (String) -> String,
+        label: String,
+        validateBase64: Bool = false,
+        macroOperation: MacroQuickOperation? = nil
+    ) {
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
+        if let macroOp = macroOperation {
+            recordMacroActionIfActive(.operation(macroOp))
+        }
         let doc = documents[idx]
         let s = doc.safeSelectionStart
         let e = doc.safeSelectionEnd
@@ -1497,7 +1550,8 @@ public final class WorkspaceViewModel: ObservableObject {
     // MARK: - Notepad++ Line Operations, Blank Operations & Bookmark Line Filtering
 
     public func moveSelectedLines(up: Bool) {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
+        recordMacroActionIfActive(.operation(up ? .moveLineUp : .moveLineDown))
         let doc = documents[idx]
         let sel = NSRange(location: doc.safeSelectionStart, length: max(0, doc.safeSelectionEnd - doc.safeSelectionStart))
         let res = TextTransformEngine.moveLines(doc.content, selectionRange: sel, moveUp: up)
@@ -1511,7 +1565,8 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func joinSelectedOrCurrentLines() {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
+        recordMacroActionIfActive(.operation(.joinLines))
         let doc = documents[idx]
         let ns = doc.content as NSString
         if doc.safeSelectionEnd > doc.safeSelectionStart {
@@ -1546,6 +1601,7 @@ public final class WorkspaceViewModel: ObservableObject {
             postToast("Enter a search query first to bookmark matching lines")
             return
         }
+        recordMacroActionIfActive(.bookmarkMatching(searchOptions))
         let matchedLines = TextTransformEngine.bookmarkLinesMatching(documents[idx].content, options: searchOptions)
         guard !matchedLines.isEmpty else {
             postToast("No lines matched '\(searchOptions.query)'")
@@ -1569,7 +1625,7 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func cutBookmarkedLinesInDocument() {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
         let doc = documents[idx]
         let extracted = TextTransformEngine.extractBookmarkedLines(doc.content, bookmarkedLines: doc.bookmarkedLines)
         guard !extracted.isEmpty else {
@@ -1578,6 +1634,7 @@ public final class WorkspaceViewModel: ObservableObject {
         }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(extracted, forType: .string)
+        recordMacroActionIfActive(.operation(.deleteBookmarkedLines))
         let res = TextTransformEngine.deleteBookmarkedLines(doc.content, bookmarkedLines: doc.bookmarkedLines)
         documents[idx].content = res.updatedText
         documents[idx].bookmarkedLines.removeAll()
@@ -1590,12 +1647,13 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func deleteBookmarkedLinesInDocument() {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
         let doc = documents[idx]
         guard !doc.bookmarkedLines.isEmpty else {
             postToast("No bookmarked lines to delete")
             return
         }
+        recordMacroActionIfActive(.operation(.deleteBookmarkedLines))
         let res = TextTransformEngine.deleteBookmarkedLines(doc.content, bookmarkedLines: doc.bookmarkedLines)
         documents[idx].content = res.updatedText
         documents[idx].bookmarkedLines.removeAll()
@@ -1608,12 +1666,13 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func keepOnlyBookmarkedLinesInDocument() {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
         let doc = documents[idx]
         guard !doc.bookmarkedLines.isEmpty else {
             postToast("No bookmarked lines to keep")
             return
         }
+        recordMacroActionIfActive(.operation(.keepOnlyBookmarkedLines))
         let res = TextTransformEngine.keepOnlyBookmarkedLines(doc.content, bookmarkedLines: doc.bookmarkedLines)
         documents[idx].content = res.updatedText
         documents[idx].bookmarkedLines = res.keptCount > 0 ? Set(1...res.keptCount) : []
@@ -1627,6 +1686,7 @@ public final class WorkspaceViewModel: ObservableObject {
 
     public func invertBookmarksInFocusedDocument() {
         guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        recordMacroActionIfActive(.operation(.invertBookmarks))
         documents[idx].bookmarkedLines = TextTransformEngine.invertBookmarks(
             lineCount: documents[idx].lineCount,
             bookmarkedLines: documents[idx].bookmarkedLines
@@ -1724,9 +1784,9 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func replaceCurrentMatch() {
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
         evaluateDocumentSearch()
-        guard !documentMatches.isEmpty,
-              let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard !documentMatches.isEmpty else { return }
         let match = documentMatches[min(activeMatchIndex, documentMatches.count - 1)]
         switch FindReplaceEngine.replaceSingleMatch(
             in: documents[idx].content,
@@ -1746,7 +1806,8 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     public func replaceAllInDocument() {
-        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
+        recordMacroActionIfActive(.replaceAll(searchOptions))
         let doc = documents[idx]
         let selRange = (searchOptions.searchInSelectionOnly && doc.safeSelectionEnd > doc.safeSelectionStart)
             ? NSRange(location: doc.safeSelectionStart, length: doc.safeSelectionEnd - doc.safeSelectionStart)
@@ -2238,6 +2299,7 @@ public final class WorkspaceViewModel: ObservableObject {
 
     public func clearBookmarksInFocusedDocument() {
         guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        recordMacroActionIfActive(.operation(.clearBookmarks))
         let count = documents[idx].bookmarkedLines.count
         documents[idx].bookmarkedLines.removeAll()
         scheduleSessionSave()
@@ -3035,9 +3097,30 @@ public final class WorkspaceViewModel: ObservableObject {
             CommandPaletteItem(id: "save", title: tr(.save), subtitle: "UTF-8 / LF / CRLF", shortcutHint: "⌘S", sfSymbol: "square.and.arrow.down") { [weak self] in
                 _ = self?.saveFocusedDocument()
             },
-            CommandPaletteItem(id: "find", title: tr(.findReplace), subtitle: tr(.findReplaceSheetTitle), shortcutHint: "⌘F", sfSymbol: "magnifyingglass") { [weak self] in
+            CommandPaletteItem(id: "find", title: tr(.inlineFindBarMenu), subtitle: tr(.findReplace), shortcutHint: "⌘F", sfSymbol: "magnifyingglass") { [weak self] in
+                self?.openInlineFindBar(withReplace: false)
+            },
+            CommandPaletteItem(id: "find_advanced", title: tr(.advancedFindSheetMenu), subtitle: tr(.findReplaceSheetTitle), shortcutHint: "⌥⌘F", sfSymbol: "text.magnifyingglass") { [weak self] in
                 self?.findSheetInitialTab = .document
                 self?.showFindReplaceSheet = true
+            },
+            CommandPaletteItem(id: "find_open_tabs", title: tr(.searchOpenTabsBtn), subtitle: tr(.tabOpenTabsSearch), shortcutHint: "", sfSymbol: "doc.on.doc") { [weak self] in
+                self?.findSheetInitialTab = .openTabs
+                self?.runOpenTabsSearch()
+                self?.showFindReplaceSheet = true
+            },
+            CommandPaletteItem(id: "doc_map", title: tr(.documentMapMenu), subtitle: "Minimap", shortcutHint: "⌃⇧M", sfSymbol: "sidebar.right") { [weak self] in
+                self?.showDocumentMap.toggle()
+            },
+            CommandPaletteItem(id: "macro_mgr", title: tr(.runMacroMultipleTimes), subtitle: tr(.macroSheetTitle), shortcutHint: "⌃⇧R", sfSymbol: "record.circle") { [weak self] in
+                self?.showMacroSheet = true
+            },
+            CommandPaletteItem(id: "converter_hex", title: tr(.converterHashHexMenu), subtitle: "MD5 / SHA-256 / Epoch / Hex Dump", shortcutHint: "⌃⇧H", sfSymbol: "number.square") { [weak self] in
+                self?.showConverterHexSheet = true
+            },
+            CommandPaletteItem(id: "read_only", title: tr(.readOnlyMode), subtitle: focusedDocument?.title ?? "", shortcutHint: "", sfSymbol: "lock") { [weak self] in
+                guard let self else { return }
+                self.toggleReadOnly(documentId: self.focusedDocumentId)
             },
             CommandPaletteItem(id: "find_dir", title: tr(.multiFileSearchMenu), subtitle: tr(.tabMultiFileSearch), shortcutHint: "⇧⌘F", sfSymbol: "doc.text.magnifyingglass") { [weak self] in
                 self?.findSheetInitialTab = .directory
@@ -3120,6 +3203,266 @@ public final class WorkspaceViewModel: ObservableObject {
             )
         }
         return items
+    }
+
+    // MARK: - v1.8.0 Notepad++ Style Tokens, Inline Find, Open-Tabs Search, Macros, Tab Protection & Hex/Hash Helpers
+
+    public func openInlineFindBar(withReplace: Bool = false) {
+        if let doc = focusedDocument {
+            let sel = doc.selectedText.trimmingCharacters(in: .newlines)
+            if !sel.isEmpty && !sel.contains("\n") && sel.count <= 120 {
+                searchOptions.query = sel
+            }
+        }
+        showInlineFindBar = true
+        if withReplace {
+            showInlineReplaceRow = true
+        }
+        inlineFindFocusNonce = UUID()
+        evaluateDocumentSearch()
+    }
+
+    public func closeInlineFindBar() {
+        showInlineFindBar = false
+    }
+
+    public func extractWordUnderCursor(in doc: EditorDocument) -> String {
+        let sel = doc.selectedText.trimmingCharacters(in: .newlines)
+        if !sel.isEmpty { return sel }
+        let ns = doc.content as NSString
+        guard ns.length > 0 else { return "" }
+        let cursor = min(max(0, doc.safeSelectionStart), ns.length)
+        let wordChars = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-$"))
+        var start = cursor
+        while start > 0,
+              let scalar = UnicodeScalar(ns.character(at: start - 1)),
+              wordChars.contains(scalar) {
+            start -= 1
+        }
+        var end = cursor
+        while end < ns.length,
+              let scalar = UnicodeScalar(ns.character(at: end)),
+              wordChars.contains(scalar) {
+            end += 1
+        }
+        guard end > start else { return "" }
+        return ns.substring(with: NSRange(location: start, length: end - start))
+    }
+
+    public func markSelectionOrWordWithStyle(_ style: TokenHighlightStyle) {
+        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        let candidate = extractWordUnderCursor(in: documents[idx])
+        let token = candidate.isEmpty ? searchOptions.query.trimmingCharacters(in: .newlines) : candidate
+        guard !token.isEmpty else {
+            postToast("Select a word or place cursor on a token first")
+            return
+        }
+        documents[idx].markToken(token, style: style)
+        scheduleSessionSave()
+        postToast("\(trf(.markStyleFormat, style.styleNumber)): \"\(token)\"")
+    }
+
+    public func clearStyleMarks(_ style: TokenHighlightStyle? = nil) {
+        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        documents[idx].clearStyledTokens(style: style)
+        scheduleSessionSave()
+        if let style {
+            postToast(trf(.clearStyleFormat, style.styleNumber))
+        } else {
+            postToast(tr(.clearAllStyles))
+        }
+    }
+
+    public func runOpenTabsSearch() {
+        switch FindReplaceEngine.searchAcrossOpenDocuments(documents: documents, options: searchOptions) {
+        case .success(let groups):
+            openTabSearchGroups = groups
+            searchErrorMessage = nil
+        case .failure(let err):
+            openTabSearchGroups = []
+            searchErrorMessage = err.localizedDescription
+        }
+    }
+
+    public func runOpenTabsReplaceAll() {
+        switch FindReplaceEngine.replaceAcrossOpenDocuments(documents: documents, options: searchOptions) {
+        case .success(let outcome):
+            documents = outcome.updatedDocuments
+            for idx in documents.indices where documents[idx].isScratchpad {
+                persistScratchpadIfNeeded(at: idx)
+            }
+            runOpenTabsSearch()
+            evaluateDocumentSearch()
+            refreshActiveAnalysisImmediate()
+            scheduleSessionSave()
+            postToast("Replaced \(outcome.totalReplacements) matches across \(outcome.filesModified) open tab\(outcome.filesModified == 1 ? "" : "s")")
+        case .failure(let err):
+            searchErrorMessage = err.localizedDescription
+        }
+    }
+
+    public func jumpToOpenTabMatch(documentId: String, match: SearchMatch) {
+        selectTab(documentId)
+        guard let idx = documents.firstIndex(where: { $0.id == documentId }) else { return }
+        documents[idx].selectionStart = match.nsRange.location
+        documents[idx].selectionEnd = NSMaxRange(match.nsRange)
+        scrollJumpRequest = ScrollJumpRequest(documentId: documentId, utf16Range: match.nsRange)
+    }
+
+    // Tab Protection: Read-Only, Pin Tab, Tab Color & Close Other Tabs
+
+    public func toggleReadOnly(documentId: String) {
+        guard let idx = documents.firstIndex(where: { $0.id == documentId }) else { return }
+        documents[idx].isReadOnly.toggle()
+        scheduleSessionSave()
+        postToast("\(documents[idx].title): \(documents[idx].isReadOnly ? tr(.readOnlyMode) : tr(.editAction))")
+    }
+
+    public func togglePinTab(documentId: String) {
+        guard let idx = documents.firstIndex(where: { $0.id == documentId }),
+              !documents[idx].isScratchpad else { return }
+        documents[idx].isPinned.toggle()
+        let isNowPinned = documents[idx].isPinned
+        let title = documents[idx].title
+        reorderPinnedTabsFirst()
+        scheduleSessionSave()
+        postToast("\(isNowPinned ? tr(.pinTab) : tr(.unpinTab)): \(title)")
+    }
+
+    private func reorderPinnedTabsFirst() {
+        let pinned = documents.filter { $0.isPinned && !$0.isScratchpad }
+        let regular = documents.filter { !$0.isPinned && !$0.isScratchpad }
+        let scratchpads = documents.filter(\.isScratchpad)
+        documents = pinned + regular + scratchpads
+    }
+
+    public func setTabColorTag(documentId: String, tag: TabColorTag) {
+        guard let idx = documents.firstIndex(where: { $0.id == documentId }) else { return }
+        documents[idx].tabColorTag = tag
+        scheduleSessionSave()
+    }
+
+    public func closeOtherDocuments(keepingId: String) {
+        let closableIds = documents
+            .filter { $0.id != keepingId && !$0.isScratchpad && !$0.isPinned }
+            .map(\.id)
+        for id in closableIds {
+            closeDocument(id: id)
+        }
+        selectTab(keepingId)
+    }
+
+    // Document Map Jump
+
+    public func jumpFocusedDocumentToFraction(_ fraction: Double, inSecondaryPane: Bool = false) {
+        let targetId = inSecondaryPane ? secondaryDocumentId : activeDocumentId
+        guard let idx = documents.firstIndex(where: { $0.id == targetId }) else { return }
+        let totalLines = max(1, documents[idx].lineCount)
+        let clampedFrac = min(1.0, max(0.0, fraction))
+        let lineIdx = min(totalLines - 1, max(0, Int((clampedFrac * Double(totalLines - 1)).rounded())))
+        let range = documents[idx].nsRangeForLineIndex(lineIdx)
+        documents[idx].selectionStart = range.location
+        documents[idx].selectionEnd = range.location
+        scrollJumpRequest = ScrollJumpRequest(documentId: targetId, utf16Range: range)
+    }
+
+    // Macro Recorder & Multi-Run Persistence
+
+    private func loadCustomMacros() {
+        guard let data = try? Data(contentsOf: savedMacrosFileURL),
+              let decoded = try? JSONDecoder().decode([RecordedMacro].self, from: data) else {
+            return
+        }
+        customMacros = decoded
+    }
+
+    private func saveCustomMacros() {
+        guard let data = try? JSONEncoder().encode(customMacros) else { return }
+        try? data.write(to: savedMacrosFileURL, options: .atomic)
+    }
+
+    public func recordMacroActionIfActive(_ action: MacroAction) {
+        guard isRecordingMacro else { return }
+        recordedMacroActions.append(action)
+    }
+
+    public func startMacroRecording() {
+        recordedMacroActions.removeAll()
+        isRecordingMacro = true
+        postToast("\(tr(.startRecordingMacro)) (● \(tr(.macroRecordingBadge)))")
+    }
+
+    public func stopMacroRecording() {
+        isRecordingMacro = false
+        postToast("\(tr(.stopRecordingMacro)) (\(recordedMacroActions.count) steps)")
+    }
+
+    public func toggleMacroRecording() {
+        if isRecordingMacro {
+            stopMacroRecording()
+        } else {
+            startMacroRecording()
+        }
+    }
+
+    public func playRecordedOrLastMacro(repeatCount: Int = 1, untilEndOfFile: Bool = false) {
+        if !recordedMacroActions.isEmpty {
+            let temp = RecordedMacro(name: "Current Recorded Macro", actions: recordedMacroActions)
+            runMacro(temp, repeatCount: repeatCount, untilEndOfFile: untilEndOfFile)
+        } else if let first = customMacros.last ?? NotepadPlusPlusToolsEngine.builtInMacros.first {
+            runMacro(first, repeatCount: repeatCount, untilEndOfFile: untilEndOfFile)
+        } else {
+            postToast("Record a macro first or open Macro Manager")
+        }
+    }
+
+    public func runMacro(_ macro: RecordedMacro, repeatCount: Int = 1, untilEndOfFile: Bool = false) {
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
+        let wasRecording = isRecordingMacro
+        isRecordingMacro = false
+        let outcome = NotepadPlusPlusToolsEngine.replayMacro(
+            macro,
+            on: documents[idx],
+            repeatCount: repeatCount,
+            untilEndOfFile: untilEndOfFile,
+            tabWidth: tabWidth
+        )
+        isRecordingMacro = wasRecording
+        documents[idx] = outcome.updatedDocument
+        persistScratchpadIfNeeded(at: idx)
+        refreshActiveAnalysisImmediate()
+        scheduleSessionSave()
+        postToast("\(macro.name) (\(outcome.iterationsExecuted)×)")
+    }
+
+    public func saveCurrentRecordedMacro(name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !recordedMacroActions.isEmpty else { return }
+        let saved = RecordedMacro(name: trimmed, actions: recordedMacroActions, isBuiltIn: false)
+        customMacros.append(saved)
+        saveCustomMacros()
+        postToast("Saved macro '\(trimmed)'")
+    }
+
+    public func deleteCustomMacro(id: String) {
+        customMacros.removeAll { $0.id == id }
+        saveCustomMacros()
+    }
+
+    public func insertTextIntoFocusedDocument(_ insertion: String) {
+        guard let idx = guardWritableFocusedDocumentIndex() else { return }
+        let doc = documents[idx]
+        let s = doc.safeSelectionStart
+        let e = doc.safeSelectionEnd
+        let ns = doc.content as NSString
+        documents[idx].content = ns.replacingCharacters(in: NSRange(location: s, length: max(0, e - s)), with: insertion)
+        let newCursor = s + (insertion as NSString).length
+        documents[idx].selectionStart = newCursor
+        documents[idx].selectionEnd = newCursor
+        persistScratchpadIfNeeded(at: idx)
+        refreshActiveAnalysis()
+        scheduleSessionSave()
+        postToast(tr(.insertHashIntoDoc))
     }
 
     // MARK: - Status Toast
