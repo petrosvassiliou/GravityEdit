@@ -270,4 +270,27 @@
     <string name="v150_grid_add_row">Row</string>
     <string name="v150_grid_code_view">Code View</string>
     <string name="cd_delete_row">Delete Row</string>
+    <string name="action_new_from_template">New from Template…</string>
+    <string name="action_move_line_up">Move Line Up</string>
+    <string name="action_move_line_down">Move Line Down</string>
+    <string name="action_join_lines">Join Lines</string>
+    <string name="action_line_operations">Line Operations</string>
+    <string name="action_blank_operations">Blank Operations</string>
+    <string name="action_remove_empty_lines">Remove Empty Lines</string>
+    <string name="action_remove_blank_lines">Remove Blank Lines</string>
+    <string name="action_trim_leading_space">Trim Leading Space</string>
+    <string name="action_trim_leading_trailing">Trim Leading and Trailing Space</string>
+    <string name="action_eol_to_space">EOL to Space</string>
+    <string name="action_remove_extra_blank_eol">Remove Unnecessary Blank and EOL</string>
+    <string name="action_sort_natural_asc">Sort Lines Naturally (A → Z, 1 → 10)</string>
+    <string name="action_sort_natural_desc">Sort Lines Naturally (Z → A, 10 → 1)</string>
+    <string name="action_bookmarks_menu">Bookmarks</string>
+    <string name="action_bookmark_matching">Bookmark Matching Lines</string>
+    <string name="action_copy_bookmarked">Copy Bookmarked Lines</string>
+    <string name="action_cut_bookmarked">Cut Bookmarked Lines</string>
+    <string name="action_delete_bookmarked">Delete Bookmarked Lines</string>
+    <string name="action_keep_only_bookmarked">Remove Unbookmarked Lines</string>
+    <string name="action_invert_bookmarks">Invert Bookmarks</string>
+    <string name="action_clear_bookmarks">Clear All Bookmarks</string>
+    <string name="action_powershell_tools">PowerShell Tools</string>
 </resources>

@@ -9,22 +9,28 @@ enum class SyntaxLanguage(
     val extensions: List<String>,
     val singleLineCommentPrefix: String?
 ) {
-    POWERSHELL("PowerShell", listOf("ps1", "psm1", "psd1"), "#"),
-    JSON("JSON", listOf("json", "jsonc"), "//"),
-    XML("XML", listOf("xml", "xsd", "svg", "plist", "csproj", "props"), null),
-    YAML("YAML", listOf("yaml", "yml"), "#"),
+    PLAIN_TEXT("Plain Text", listOf("txt", "text", "log", "csv", "ini", "conf"), "#"),
+    LOG_FILE("Log File", listOf("log", "out", "err", "trace"), "#"),
     MARKDOWN("Markdown", listOf("md", "markdown"), null),
-    PYTHON("Python", listOf("py", "pyw"), "#"),
-    KOTLIN("Kotlin", listOf("kt", "kts"), "//"),
+    INI_CONFIG("INI / Config / TOML", listOf("ini", "conf", "cfg", "toml", "properties"), "#"),
+    JSON("JSON", listOf("json", "jsonc"), "//"),
+    YAML("YAML", listOf("yaml", "yml"), "#"),
+    XML("XML", listOf("xml", "xsd", "svg", "plist", "csproj", "props"), null),
     HTML_CSS("HTML / CSS", listOf("html", "htm", "css"), null),
+    SQL("SQL", listOf("sql"), "--"),
+    JAVASCRIPT("JavaScript / TypeScript", listOf("js", "mjs", "cjs", "ts", "tsx", "jsx"), "//"),
+    PYTHON("Python", listOf("py", "pyw"), "#"),
+    C_FAMILY("C / C++ / C#", listOf("c", "h", "cpp", "hpp", "cc", "cs"), "//"),
+    SWIFT("Swift", listOf("swift"), "//"),
+    KOTLIN("Kotlin", listOf("kt", "kts"), "//"),
     SHELL_BASH("Shell / Bash", listOf("sh", "bash", "zsh", "env"), "#"),
-    PLAIN_TEXT("Plain Text", listOf("txt", "log", "csv", "ini", "conf"), "#");
+    POWERSHELL("PowerShell", listOf("ps1", "psm1", "psd1"), "#");
 
     companion object {
         fun fromFileName(fileName: String): SyntaxLanguage {
             val ext = fileName.substringAfterLast('.', "").lowercase()
             if (ext.isEmpty()) return PLAIN_TEXT
-            return entries.firstOrNull { ext in it.extensions } ?: PLAIN_TEXT
+            return entries.firstOrNull { it != PLAIN_TEXT && ext in it.extensions } ?: PLAIN_TEXT
         }
     }
 }
@@ -197,7 +203,7 @@ data class EditorDocument(
     val content: String = "",
     val savedContent: String = "",
     val isScratchpad: Boolean = false,
-    val language: SyntaxLanguage = SyntaxLanguage.POWERSHELL,
+    val language: SyntaxLanguage = SyntaxLanguage.PLAIN_TEXT,
     val encoding: DocumentEncoding = DocumentEncoding.UTF_8,
     val lineEnding: LineEnding = LineEnding.LF,
     val selectionStart: Int = 0,

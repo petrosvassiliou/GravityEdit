@@ -840,7 +840,7 @@ public enum TextTransformEngine {
     public static func executePipelineInDirectory(
         rootURL: URL,
         steps: [TextFactoryStep],
-        fileFilter: String = "*.ps1;*.psm1;*.psd1;*.txt;*.json;*.xml;*.md",
+        fileFilter: String = "*.txt;*.log;*.md;*.ini;*.conf;*.toml;*.json;*.yaml;*.yml;*.xml;*.csv;*.sql;*.js;*.ts;*.py;*.ps1;*.psm1;*.psd1",
         maxFiles: Int = 500
     ) -> Result<(filesModified: Int, filesScanned: Int), Error> {
         let enabledSteps = steps.filter(\.enabled)
@@ -901,5 +901,211 @@ public enum TextTransformEngine {
             if !cleaned.isEmpty { exts.insert(cleaned) }
         }
         return exts
+    }
+
+    // MARK: - 17. Notepad++ Bookmark Line Filtering & Blank / Line Operations
+
+    /// Finds all 1-based line numbers containing at least one search/regex match.
+    public static func bookmarkLinesMatching(
+        _ text: String,
+        options: SearchOptions
+    ) -> Set<Int> {
+        guard !options.query.isEmpty else { return [] }
+        let normalized = LineEnding.normalizeToLf(text)
+        guard let matches = try? FindReplaceEngine.findAllMatches(in: normalized, options: options).get() else {
+            return []
+        }
+        return Set(matches.map(\.lineNumber))
+    }
+
+    /// Extracts all bookmarked lines (1-based) in document order, joined by `\n`.
+    public static func extractBookmarkedLines(
+        _ text: String,
+        bookmarkedLines: Set<Int>
+    ) -> String {
+        guard !bookmarkedLines.isEmpty else { return "" }
+        let lines = LineEnding.normalizeToLf(text).components(separatedBy: "\n")
+        var picked: [String] = []
+        for (idx, line) in lines.enumerated() where bookmarkedLines.contains(idx + 1) {
+            picked.append(line)
+        }
+        return picked.joined(separator: "\n")
+    }
+
+    /// Removes all bookmarked lines (1-based) and returns the remaining text and count removed.
+    public static func deleteBookmarkedLines(
+        _ text: String,
+        bookmarkedLines: Set<Int>
+    ) -> (updatedText: String, removedCount: Int) {
+        let normalized = LineEnding.normalizeToLf(text)
+        guard !bookmarkedLines.isEmpty else { return (normalized, 0) }
+        let lines = normalized.components(separatedBy: "\n")
+        var kept: [String] = []
+        var removed = 0
+        for (idx, line) in lines.enumerated() {
+            if bookmarkedLines.contains(idx + 1) {
+                removed += 1
+            } else {
+                kept.append(line)
+            }
+        }
+        return (kept.joined(separator: "\n"), removed)
+    }
+
+    /// Removes all unbookmarked lines, keeping only bookmarked lines (1-based) in document order.
+    public static func keepOnlyBookmarkedLines(
+        _ text: String,
+        bookmarkedLines: Set<Int>
+    ) -> (updatedText: String, keptCount: Int) {
+        let normalized = LineEnding.normalizeToLf(text)
+        guard !bookmarkedLines.isEmpty else { return ("", 0) }
+        let lines = normalized.components(separatedBy: "\n")
+        var kept: [String] = []
+        for (idx, line) in lines.enumerated() where bookmarkedLines.contains(idx + 1) {
+            kept.append(line)
+        }
+        return (kept.joined(separator: "\n"), kept.count)
+    }
+
+    /// Inverts bookmarks across `1...max(1, lineCount)`.
+    public static func invertBookmarks(
+        lineCount: Int,
+        bookmarkedLines: Set<Int>
+    ) -> Set<Int> {
+        let total = max(1, lineCount)
+        var inverted: Set<Int> = []
+        inverted.reserveCapacity(total)
+        for ln in 1...total where !bookmarkedLines.contains(ln) {
+            inverted.insert(ln)
+        }
+        return inverted
+    }
+
+    /// Removes strictly empty lines (`includeWhitespaceOnly == false`) or blank/whitespace-only lines (`true`).
+    public static func removeEmptyLines(
+        _ text: String,
+        includeWhitespaceOnly: Bool = false
+    ) -> String {
+        let lines = LineEnding.normalizeToLf(text).components(separatedBy: "\n")
+        let filtered = lines.filter { line in
+            if includeWhitespaceOnly {
+                return !line.trimmingCharacters(in: .whitespaces).isEmpty
+            } else {
+                return !line.isEmpty
+            }
+        }
+        return filtered.joined(separator: "\n")
+    }
+
+    public static func trimLeadingWhitespace(_ text: String) -> String {
+        LineEnding.normalizeToLf(text)
+            .components(separatedBy: "\n")
+            .map { String($0.drop(while: { $0 == " " || $0 == "\t" })) }
+            .joined(separator: "\n")
+    }
+
+    public static func trimLeadingAndTrailingWhitespace(_ text: String) -> String {
+        LineEnding.normalizeToLf(text)
+            .components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \t")) }
+            .joined(separator: "\n")
+    }
+
+    /// Converts line breaks into single spaces (Notepad++ `EOL to Space`).
+    public static func eolToSpace(_ text: String) -> String {
+        LineEnding.normalizeToLf(text)
+            .components(separatedBy: "\n")
+            .joined(separator: " ")
+    }
+
+    /// Collapses consecutive whitespace and line breaks into single spaces (Notepad++ `Remove Unnecessary Blank and EOL`).
+    public static func removeUnnecessaryBlankAndEol(_ text: String) -> String {
+        LineEnding.normalizeToLf(text)
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
+    /// Joins lines while collapsing boundary whitespace to a single space.
+    public static func joinLines(_ text: String) -> String {
+        let lines = LineEnding.normalizeToLf(text).components(separatedBy: "\n")
+        guard lines.count > 1 else { return text }
+        var result = lines[0].replacingOccurrences(of: #"[ \t]+$"#, with: "", options: .regularExpression)
+        for line in lines.dropFirst() {
+            let trimmedLead = String(line.drop(while: { $0 == " " || $0 == "\t" }))
+            if result.isEmpty {
+                result = trimmedLead
+            } else if !trimmedLead.isEmpty {
+                result += " " + trimmedLead
+            }
+        }
+        return result
+    }
+
+    /// Moves the line(s) spanned by `selectionRange` one row up (`moveUp == true`) or down (`false`).
+    public static func moveLines(
+        _ text: String,
+        selectionRange: NSRange,
+        moveUp: Bool
+    ) -> (updatedText: String, newSelection: NSRange) {
+        let normalized = LineEnding.normalizeToLf(text)
+        var lines = normalized.components(separatedBy: "\n")
+        guard lines.count > 1 else { return (normalized, selectionRange) }
+
+        let ns = normalized as NSString
+        let safeStart = min(max(0, selectionRange.location), ns.length)
+        let safeEnd = min(max(safeStart, NSMaxRange(selectionRange)), ns.length)
+
+        var lineStarts: [Int] = []
+        lineStarts.reserveCapacity(lines.count)
+        var offset = 0
+        for line in lines {
+            lineStarts.append(offset)
+            offset += (line as NSString).length + 1
+        }
+
+        func lineIndex(for utf16Offset: Int) -> Int {
+            var idx = 0
+            for (i, start) in lineStarts.enumerated() {
+                if utf16Offset >= start { idx = i } else { break }
+            }
+            return idx
+        }
+
+        let startLine = lineIndex(for: safeStart)
+        var endLine = lineIndex(for: safeEnd)
+        if safeEnd > safeStart && endLine > startLine && safeEnd == lineStarts[endLine] {
+            endLine -= 1
+        }
+
+        let relStart = safeStart - lineStarts[startLine]
+        let selLen = safeEnd - safeStart
+
+        if moveUp {
+            guard startLine > 0 else { return (normalized, selectionRange) }
+            let displaced = lines.remove(at: startLine - 1)
+            lines.insert(displaced, at: endLine)
+            let updated = lines.joined(separator: "\n")
+            let newBlockStart = lineStarts[startLine - 1]
+            return (updated, NSRange(location: newBlockStart + relStart, length: selLen))
+        } else {
+            guard endLine < lines.count - 1 else { return (normalized, selectionRange) }
+            let displaced = lines.remove(at: endLine + 1)
+            lines.insert(displaced, at: startLine)
+            let updated = lines.joined(separator: "\n")
+            let newBlockStart = lineStarts[startLine] + (displaced as NSString).length + 1
+            return (updated, NSRange(location: newBlockStart + relStart, length: selLen))
+        }
+    }
+
+    /// Natural / human-friendly alphanumeric sort (`file2.txt` before `file10.txt`).
+    public static func sortLinesNatural(_ text: String, ascending: Bool = true) -> String {
+        var lines = LineEnding.normalizeToLf(text).components(separatedBy: "\n")
+        guard lines.count > 1 else { return text }
+        lines.sort { a, b in
+            let cmp = a.localizedStandardCompare(b)
+            return ascending ? (cmp == .orderedAscending) : (cmp == .orderedDescending)
+        }
+        return lines.joined(separator: "\n")
     }
 }

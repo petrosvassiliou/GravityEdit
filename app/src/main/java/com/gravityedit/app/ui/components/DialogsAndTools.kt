@@ -229,7 +229,14 @@ fun FindReplaceModal(
     showMultiFileReplacePreview: Boolean = false,
     onPreviewMultiFileReplace: (() -> Unit)? = null,
     onToggleMultiFilePreviewSelection: ((String) -> Unit)? = null,
-    onCommitPreviewedMultiFileReplace: (() -> Unit)? = null
+    onCommitPreviewedMultiFileReplace: (() -> Unit)? = null,
+    onBookmarkMatchingLines: (() -> Unit)? = null,
+    onCopyBookmarkedLines: (() -> Unit)? = null,
+    onCutBookmarkedLines: (() -> Unit)? = null,
+    onDeleteBookmarkedLines: (() -> Unit)? = null,
+    onKeepOnlyBookmarkedLines: (() -> Unit)? = null,
+    onInvertBookmarks: (() -> Unit)? = null,
+    onClearBookmarks: (() -> Unit)? = null
 ) {
     val content: @Composable () -> Unit = {
         FindReplaceModalBody(
@@ -257,7 +264,14 @@ fun FindReplaceModal(
             showMultiFileReplacePreview = showMultiFileReplacePreview,
             onPreviewMultiFileReplace = onPreviewMultiFileReplace,
             onToggleMultiFilePreviewSelection = onToggleMultiFilePreviewSelection,
-            onCommitPreviewedMultiFileReplace = onCommitPreviewedMultiFileReplace
+            onCommitPreviewedMultiFileReplace = onCommitPreviewedMultiFileReplace,
+            onBookmarkMatchingLines = onBookmarkMatchingLines,
+            onCopyBookmarkedLines = onCopyBookmarkedLines,
+            onCutBookmarkedLines = onCutBookmarkedLines,
+            onDeleteBookmarkedLines = onDeleteBookmarkedLines,
+            onKeepOnlyBookmarkedLines = onKeepOnlyBookmarkedLines,
+            onInvertBookmarks = onInvertBookmarks,
+            onClearBookmarks = onClearBookmarks
         )
     }
 
@@ -318,7 +332,14 @@ private fun FindReplaceModalBody(
     showMultiFileReplacePreview: Boolean = false,
     onPreviewMultiFileReplace: (() -> Unit)? = null,
     onToggleMultiFilePreviewSelection: ((String) -> Unit)? = null,
-    onCommitPreviewedMultiFileReplace: (() -> Unit)? = null
+    onCommitPreviewedMultiFileReplace: (() -> Unit)? = null,
+    onBookmarkMatchingLines: (() -> Unit)? = null,
+    onCopyBookmarkedLines: (() -> Unit)? = null,
+    onCutBookmarkedLines: (() -> Unit)? = null,
+    onDeleteBookmarkedLines: (() -> Unit)? = null,
+    onKeepOnlyBookmarkedLines: (() -> Unit)? = null,
+    onInvertBookmarks: (() -> Unit)? = null,
+    onClearBookmarks: (() -> Unit)? = null
 ) {
     var selectedTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
 
@@ -444,6 +465,7 @@ private fun FindReplaceModalBody(
 
         when (selectedTab) {
             0 -> {
+                var bookmarkActionsMenuOpen by remember { mutableStateOf(false) }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -460,6 +482,58 @@ private fun FindReplaceModalBody(
                     }
                     Button(onClick = onReplaceAll) {
                         Text(stringResource(R.string.btn_replace_all))
+                    }
+                    if (onBookmarkMatchingLines != null) {
+                        OutlinedButton(onClick = onBookmarkMatchingLines) {
+                            Text(stringResource(R.string.action_bookmark_matching))
+                        }
+                    }
+                    if (onCopyBookmarkedLines != null) {
+                        Box {
+                            OutlinedButton(onClick = { bookmarkActionsMenuOpen = true }) {
+                                Text("${stringResource(R.string.action_bookmarks_menu)} ▾")
+                            }
+                            DropdownMenu(
+                                expanded = bookmarkActionsMenuOpen,
+                                onDismissRequest = { bookmarkActionsMenuOpen = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_copy_bookmarked)) },
+                                    onClick = { bookmarkActionsMenuOpen = false; onCopyBookmarkedLines() }
+                                )
+                                if (onCutBookmarkedLines != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_cut_bookmarked)) },
+                                        onClick = { bookmarkActionsMenuOpen = false; onCutBookmarkedLines() }
+                                    )
+                                }
+                                if (onDeleteBookmarkedLines != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_delete_bookmarked)) },
+                                        onClick = { bookmarkActionsMenuOpen = false; onDeleteBookmarkedLines() }
+                                    )
+                                }
+                                if (onKeepOnlyBookmarkedLines != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_keep_only_bookmarked)) },
+                                        onClick = { bookmarkActionsMenuOpen = false; onKeepOnlyBookmarkedLines() }
+                                    )
+                                }
+                                HorizontalDivider()
+                                if (onInvertBookmarks != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_invert_bookmarks)) },
+                                        onClick = { bookmarkActionsMenuOpen = false; onInvertBookmarks() }
+                                    )
+                                }
+                                if (onClearBookmarks != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_clear_bookmarks)) },
+                                        onClick = { bookmarkActionsMenuOpen = false; onClearBookmarks() }
+                                    )
+                                }
+                            }
+                        }
                     }
                     OutlinedButton(onClick = onExtractToNewFile) {
                         Text(stringResource(R.string.btn_extract_matches))
@@ -2908,18 +2982,26 @@ private data class FileTypePreset(
 
 private val NEW_DOCUMENT_FILE_TYPE_PRESETS: List<FileTypePreset> = listOf(
     FileTypePreset("txt", "Plain Text (.txt)", "txt", SyntaxLanguage.PLAIN_TEXT, "TXT"),
-    FileTypePreset("ps1", "PowerShell Script (.ps1)", "ps1", SyntaxLanguage.POWERSHELL, "PS1"),
-    FileTypePreset("psm1", "PowerShell Module (.psm1)", "psm1", SyntaxLanguage.POWERSHELL, "PSM1"),
-    FileTypePreset("psd1", "PowerShell Manifest (.psd1)", "psd1", SyntaxLanguage.POWERSHELL, "PSD1"),
+    FileTypePreset("log", "Log File (.log)", "log", SyntaxLanguage.LOG_FILE, "LOG"),
     FileTypePreset("md", "Markdown (.md)", "md", SyntaxLanguage.MARKDOWN, "MD"),
+    FileTypePreset("ini", "INI / Config (.ini)", "ini", SyntaxLanguage.INI_CONFIG, "INI"),
+    FileTypePreset("toml", "TOML Config (.toml)", "toml", SyntaxLanguage.INI_CONFIG, "TOML"),
     FileTypePreset("json", "JSON (.json)", "json", SyntaxLanguage.JSON, "JSON"),
     FileTypePreset("yaml", "YAML (.yaml)", "yaml", SyntaxLanguage.YAML, "YAML"),
     FileTypePreset("xml", "XML (.xml)", "xml", SyntaxLanguage.XML, "XML"),
-    FileTypePreset("kt", "Kotlin (.kt)", "kt", SyntaxLanguage.KOTLIN, "KT"),
-    FileTypePreset("py", "Python (.py)", "py", SyntaxLanguage.PYTHON, "PY"),
-    FileTypePreset("sh", "Shell / Bash (.sh)", "sh", SyntaxLanguage.SHELL_BASH, "SH"),
     FileTypePreset("html", "HTML (.html)", "html", SyntaxLanguage.HTML_CSS, "HTML"),
-    FileTypePreset("css", "CSS (.css)", "css", SyntaxLanguage.HTML_CSS, "CSS")
+    FileTypePreset("css", "CSS (.css)", "css", SyntaxLanguage.HTML_CSS, "CSS"),
+    FileTypePreset("sql", "SQL (.sql)", "sql", SyntaxLanguage.SQL, "SQL"),
+    FileTypePreset("js", "JavaScript (.js)", "js", SyntaxLanguage.JAVASCRIPT, "JS"),
+    FileTypePreset("ts", "TypeScript (.ts)", "ts", SyntaxLanguage.JAVASCRIPT, "TS"),
+    FileTypePreset("py", "Python (.py)", "py", SyntaxLanguage.PYTHON, "PY"),
+    FileTypePreset("cpp", "C / C++ (.cpp)", "cpp", SyntaxLanguage.C_FAMILY, "CPP"),
+    FileTypePreset("swift", "Swift (.swift)", "swift", SyntaxLanguage.SWIFT, "SWIFT"),
+    FileTypePreset("kt", "Kotlin (.kt)", "kt", SyntaxLanguage.KOTLIN, "KT"),
+    FileTypePreset("sh", "Shell / Bash (.sh)", "sh", SyntaxLanguage.SHELL_BASH, "SH"),
+    FileTypePreset("ps1", "PowerShell Script (.ps1)", "ps1", SyntaxLanguage.POWERSHELL, "PS1"),
+    FileTypePreset("psm1", "PowerShell Module (.psm1)", "psm1", SyntaxLanguage.POWERSHELL, "PSM1"),
+    FileTypePreset("psd1", "PowerShell Manifest (.psd1)", "psd1", SyntaxLanguage.POWERSHELL, "PSD1")
 )
 
 @OptIn(ExperimentalMaterial3Api::class)

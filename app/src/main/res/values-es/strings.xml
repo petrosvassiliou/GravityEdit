@@ -270,4 +270,27 @@
     <string name="v150_grid_add_row">Fila</string>
     <string name="v150_grid_code_view">Vista de código</string>
     <string name="cd_delete_row">Eliminar fila</string>
+    <string name="action_new_from_template">Nuevo desde plantilla…</string>
+    <string name="action_move_line_up">Mover línea hacia arriba</string>
+    <string name="action_move_line_down">Mover línea hacia abajo</string>
+    <string name="action_join_lines">Unir líneas</string>
+    <string name="action_line_operations">Operaciones de línea</string>
+    <string name="action_blank_operations">Operaciones de espacios en blanco</string>
+    <string name="action_remove_empty_lines">Eliminar líneas vacías</string>
+    <string name="action_remove_blank_lines">Eliminar líneas en blanco</string>
+    <string name="action_trim_leading_space">Recortar espacios iniciales</string>
+    <string name="action_trim_leading_trailing">Recortar espacios iniciales y finales</string>
+    <string name="action_eol_to_space">Fin de línea a espacio</string>
+    <string name="action_remove_extra_blank_eol">Eliminar espacios y saltos innecesarios</string>
+    <string name="action_sort_natural_asc">Ordenar líneas naturalmente (A → Z, 1 → 10)</string>
+    <string name="action_sort_natural_desc">Ordenar líneas naturalmente (Z → A, 10 → 1)</string>
+    <string name="action_bookmarks_menu">Marcadores</string>
+    <string name="action_bookmark_matching">Marcar líneas coincidentes</string>
+    <string name="action_copy_bookmarked">Copiar líneas marcadas</string>
+    <string name="action_cut_bookmarked">Cortar líneas marcadas</string>
+    <string name="action_delete_bookmarked">Eliminar líneas marcadas</string>
+    <string name="action_keep_only_bookmarked">Eliminar líneas no marcadas</string>
+    <string name="action_invert_bookmarks">Invertir marcadores</string>
+    <string name="action_clear_bookmarks">Borrar todos los marcadores</string>
+    <string name="action_powershell_tools">Herramientas PowerShell</string>
 </resources>

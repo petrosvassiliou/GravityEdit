@@ -869,7 +869,7 @@ public enum PowerShellEngine {
     ) -> [AstSymbol] {
         guard !content.isEmpty else { return [] }
         switch language {
-        case .plainText, .json, .xml, .yaml, .htmlCss:
+        case .plainText, .logFile, .json, .xml, .yaml, .htmlCss:
             return []
         default:
             break
@@ -1342,6 +1342,40 @@ public enum PowerShellEngine {
                     symbols.append(AstSymbol(name: title, kind: .section, lineIndex: lineIdx, lineNumber: lineIdx + 1, signature: "\(hashes) \(title)"))
                 }
 
+            case .iniConfig:
+                if trimmed.hasPrefix("#") || trimmed.hasPrefix(";") { continue }
+                if trimmed.hasPrefix("[") && trimmed.hasSuffix("]") && trimmed.count > 2 {
+                    let sectionName = String(trimmed.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
+                    if !sectionName.isEmpty {
+                        symbols.append(AstSymbol(name: sectionName, kind: .section, lineIndex: lineIdx, lineNumber: lineIdx + 1, signature: "[\(sectionName)]"))
+                    }
+                }
+
+            case .sql:
+                if trimmed.hasPrefix("--") || trimmed.hasPrefix("/*") { continue }
+                if let sqlMatch = line.range(of: #"^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?(TABLE|VIEW|FUNCTION|PROCEDURE|INDEX|TRIGGER)\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z0-9_."`\[\]]+)"#, options: [.regularExpression, .caseInsensitive]) {
+                    let header = String(line[sqlMatch]).replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+                    let parts = header.split(separator: " ")
+                    let name = String(parts.last ?? Substring(header))
+                    symbols.append(AstSymbol(name: name, kind: .dataTable, lineIndex: lineIdx, lineNumber: lineIdx + 1, signature: header))
+                }
+
+            case .javascript, .cFamily:
+                if trimmed.hasPrefix("//") || trimmed.hasPrefix("/*") || trimmed.hasPrefix("*") { continue }
+                if let fnMatch = firstMatch(swiftFuncRegex, in: line) {
+                    let name = groupString(fnMatch, index: 1, in: line)
+                    symbols.append(AstSymbol(name: name, kind: .function, lineIndex: lineIdx, lineNumber: lineIdx + 1, signature: "\(name)()"))
+                } else if let jsFnRange = line.range(of: #"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)"#, options: .regularExpression) {
+                    let matched = String(line[jsFnRange])
+                    let name = String(matched.split(separator: " ").last ?? Substring(matched))
+                    symbols.append(AstSymbol(name: name, kind: .function, lineIndex: lineIdx, lineNumber: lineIdx + 1, signature: "function \(name)()"))
+                } else if let clsRange = line.range(of: #"^\s*(?:export\s+)?(?:public\s+|private\s+|internal\s+|abstract\s+|final\s+)*(class|struct|interface|enum)\s+([A-Za-z_][A-Za-z0-9_]*)"#, options: .regularExpression) {
+                    let matched = String(line[clsRange]).replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+                    let parts = matched.split(separator: " ")
+                    let name = String(parts.last ?? Substring(matched))
+                    symbols.append(AstSymbol(name: name, kind: .class, lineIndex: lineIdx, lineNumber: lineIdx + 1, signature: matched))
+                }
+
             default:
                 break
             }
@@ -1609,7 +1643,7 @@ public enum PowerShellEngine {
         _ content: String,
         language: SyntaxLanguage = .powershell
     ) -> [FoldRegion] {
-        guard !content.isEmpty, language != .plainText else { return [] }
+        guard !content.isEmpty, language != .plainText, language != .logFile else { return [] }
         guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
         let lines = content.components(separatedBy: "\n").map {
             $0.hasSuffix("\r") ? String($0.dropLast()) : $0

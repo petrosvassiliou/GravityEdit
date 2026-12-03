@@ -63,7 +63,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             REL_VER="${GITHUB_REF#refs/tags/v}"
           else
-            REL_VER="1.6.2"
+            REL_VER="1.7.0"
           fi
           ./macos/scripts/package_app.sh "${REL_VER}"
 
@@ -138,10 +138,11 @@ jobs:
           ZIP_SHA=$(awk '{print $1}' "${ZIP_FILE}.sha256")
 
           cat <<EOF > macos-release-notes.md
-          ### GravityEdit ${TAG_NAME} — macOS 26 Editor Left-Edge Gutter Alignment & Reliable Self-Updater
-          - **Fixed macOS 26 Tahoe Editor Left-Edge Scroll Alignment (\`com.gravityedit.mac\`):** Accounts for macOS 26 \`NSClipView.contentInsets\` (\`left = 58pt\` under \`NSRulerView\`) in viewport sizing, soft-wrap width, and initial scroll positioning (\`(-contentInsets.left, -contentInsets.top)\`) so newly opened and restored documents always start flush beside the line-number gutter with column 1 fully visible.
-          - **Fixed macOS In-App Update & Relaunch (\`com.gravityedit.mac\`):** Dismisses attached AppKit/SwiftUI modal sheets before terminating, flushes open workspace sessions synchronously, redirects read-only DMG/translocated installs to \`/Applications/GravityEdit.app\`, and supports cross-volume \`/usr/bin/ditto\` swaps.
-          - **Native macOS SwiftUI/AppKit & Android Jetpack Compose Material 3 Controls:** Native controls and complete 6-language localization (\`EN\`, \`DE\`, \`ES\`, \`IT\`, \`FR\`, \`GR\` / \`el\`) across both platforms.
+          ### GravityEdit ${TAG_NAME} — Notepad++-Style Text-First Editor, Bookmark Line Filtering & Everyday Formats
+          - **Instant Plain Text Workflow & Hot-Exit Persistence:** \`⌘N\` / \`+\` opens a clean \`Untitled-N.txt\` tab immediately without modal dialogs, \`Welcome.txt\` and \`Scratchpad.txt\` lead first launch, and unsaved tabs & drafts persist automatically across restarts.
+          - **Notepad++ Text-First Toolbar & Context-Aware PowerShell:** Primary toolbar focuses on fast text editing (\`New\`, \`Open\`, \`Save\`, \`Find/Replace\`, \`Word Wrap\` toggle, \`¶\` Whitespace/EOL toggle, \`Text Factory\`, \`Compare / Diff\`), surfacing \`Run\` & \`PSScriptAnalyzer\` buttons automatically only when editing PowerShell (\`.ps1\`/\`.psm1\`/\`.psd1\`).
+          - **Bookmark Line Filtering & Extended Line/Blank Operations:** 1-click **Bookmark Matching Lines** in Find & Replace plus **Copy / Cut / Delete / Keep-Only Bookmarked Lines**, **Invert Bookmarks**, **Move Line Up/Down** (\`⌥↑\` / \`⌥↓\`), **Join Lines** (\`⌘J\`), **Natural Sort**, **Remove Empty / Blank Lines**, **Trim Leading & Trailing**, and **EOL to Space**.
+          - **Everyday File Formats & Log Highlighting:** First-class syntax & outline support for \`Log Files\` (\`.log\` timestamp & \`ERROR\`/\`WARN\`/\`INFO\` coloring), \`INI / Config / TOML\`, \`SQL\`, \`JavaScript / TypeScript\`, and \`C / C++ / C#\`.
 
           ### macOS Cryptographic Digests
           - **DMG Installer:** \`GravityEdit-macOS-${TAG_NAME}.dmg\` (\`${DMG_SHA}\`)

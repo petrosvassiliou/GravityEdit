@@ -23,14 +23,19 @@ public struct GravityEditMenuCommands: Commands {
         // 2. File Menu
         CommandGroup(replacing: .newItem) {
             Button(vm.tr(.newDocument)) {
-                vm.showNewDocumentSheet = true
+                vm.createInstantUntitledTab()
             }
             .keyboardShortcut("n", modifiers: [.command])
 
-            Button(vm.tr(.quickNewPowerShell)) {
-                vm.createNewDocument(language: .powershell)
+            Button(vm.tr(.newFromTemplateMenu)) {
+                vm.showNewDocumentSheet = true
             }
             .keyboardShortcut("n", modifiers: [.command, .shift])
+
+            Button(vm.tr(.quickNewPowerShell)) {
+                vm.createNewDocument(language: .powershell, includeStarterTemplate: true)
+            }
+            .keyboardShortcut("n", modifiers: [.command, .option])
 
             Divider()
 
@@ -85,13 +90,28 @@ public struct GravityEditMenuCommands: Commands {
             .keyboardShortcut("w", modifiers: [.command])
         }
 
-        // 3. Edit Menu Code Actions
+        // 3. Edit Menu Code & Line Actions
         CommandGroup(after: .textEditing) {
             Divider()
             Button(vm.tr(.duplicateLine)) {
                 vm.duplicateCurrentLine()
             }
             .keyboardShortcut("d", modifiers: [.command])
+
+            Button(vm.tr(.moveLineUp)) {
+                vm.moveSelectedLines(up: true)
+            }
+            .keyboardShortcut(.upArrow, modifiers: [.option])
+
+            Button(vm.tr(.moveLineDown)) {
+                vm.moveSelectedLines(up: false)
+            }
+            .keyboardShortcut(.downArrow, modifiers: [.option])
+
+            Button(vm.tr(.joinLines)) {
+                vm.joinSelectedOrCurrentLines()
+            }
+            .keyboardShortcut("j", modifiers: [.command])
 
             Button(vm.tr(.deleteLine)) {
                 vm.deleteCurrentLine()
@@ -170,27 +190,57 @@ public struct GravityEditMenuCommands: Commands {
             Button(vm.tr(.jumpToFunctionOutline)) {
                 vm.revealSidebar(section: .functionOutline)
             }
-            .keyboardShortcut("j", modifiers: [.command])
+            .keyboardShortcut("j", modifiers: [.command, .shift])
 
             Divider()
 
-            Button(vm.tr(.toggleBookmark)) {
-                vm.toggleBookmarkOnCurrentLine()
-            }
-            .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF2FunctionKey)!)), modifiers: [.command])
+            Menu(vm.tr(.bookmarkLinesMenu)) {
+                Button(vm.tr(.toggleBookmark)) {
+                    vm.toggleBookmarkOnCurrentLine()
+                }
+                .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF2FunctionKey)!)), modifiers: [.command])
 
-            Button(vm.tr(.nextBookmark)) {
-                vm.jumpToNextBookmark(forward: true)
-            }
-            .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF2FunctionKey)!)), modifiers: [])
+                Button(vm.tr(.nextBookmark)) {
+                    vm.jumpToNextBookmark(forward: true)
+                }
+                .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF2FunctionKey)!)), modifiers: [])
 
-            Button(vm.tr(.previousBookmark)) {
-                vm.jumpToNextBookmark(forward: false)
-            }
-            .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF2FunctionKey)!)), modifiers: [.shift])
+                Button(vm.tr(.previousBookmark)) {
+                    vm.jumpToNextBookmark(forward: false)
+                }
+                .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF2FunctionKey)!)), modifiers: [.shift])
 
-            Button(vm.tr(.clearBookmarks)) {
-                vm.clearBookmarksInFocusedDocument()
+                Divider()
+
+                Button(vm.tr(.bookmarkMatchingLines)) {
+                    vm.bookmarkMatchingLinesInDocument()
+                }
+
+                Button(vm.tr(.copyBookmarkedLines)) {
+                    vm.copyBookmarkedLinesInDocument()
+                }
+
+                Button(vm.tr(.cutBookmarkedLines)) {
+                    vm.cutBookmarkedLinesInDocument()
+                }
+
+                Button(vm.tr(.deleteBookmarkedLines)) {
+                    vm.deleteBookmarkedLinesInDocument()
+                }
+
+                Button(vm.tr(.keepOnlyBookmarkedLines)) {
+                    vm.keepOnlyBookmarkedLinesInDocument()
+                }
+
+                Divider()
+
+                Button(vm.tr(.invertBookmarks)) {
+                    vm.invertBookmarksInFocusedDocument()
+                }
+
+                Button(vm.tr(.clearBookmarks)) {
+                    vm.clearBookmarksInFocusedDocument()
+                }
             }
         }
 
@@ -220,11 +270,43 @@ public struct GravityEditMenuCommands: Commands {
                 Button(vm.tr(.sortDescending)) {
                     vm.applyQuickStepToSelectionOrDocument(TextFactoryStep(operationType: .sortLines, sortDirection: .descending))
                 }
+                Button(vm.tr(.sortNaturalAscending)) {
+                    vm.applyEncodingUtility({ TextTransformEngine.sortLinesNatural($0, ascending: true) }, label: vm.tr(.sortNaturalAscending))
+                }
+                Button(vm.tr(.sortNaturalDescending)) {
+                    vm.applyEncodingUtility({ TextTransformEngine.sortLinesNatural($0, ascending: false) }, label: vm.tr(.sortNaturalDescending))
+                }
                 Button(vm.tr(.sortNumerically)) {
                     vm.applyQuickStepToSelectionOrDocument(TextFactoryStep(operationType: .sortLines, sortDirection: .ascending, sortNumeric: true))
                 }
                 Button(vm.tr(.reverseLineOrder)) {
                     vm.applyQuickStepToSelectionOrDocument(TextFactoryStep(operationType: .sortLines, sortDirection: .reverseOnly))
+                }
+            }
+
+            Menu(vm.tr(.blankOperationsMenu)) {
+                Button(vm.tr(.stripTrailingWhitespace)) {
+                    vm.applyQuickStepToSelectionOrDocument(TextFactoryStep(operationType: .stripTrailingWhitespace))
+                }
+                Button(vm.tr(.trimLeadingWhitespace)) {
+                    vm.applyEncodingUtility(TextTransformEngine.trimLeadingWhitespace, label: vm.tr(.trimLeadingWhitespace))
+                }
+                Button(vm.tr(.trimLeadingAndTrailing)) {
+                    vm.applyEncodingUtility(TextTransformEngine.trimLeadingAndTrailingWhitespace, label: vm.tr(.trimLeadingAndTrailing))
+                }
+                Divider()
+                Button(vm.tr(.removeEmptyLinesStrict)) {
+                    vm.applyEncodingUtility({ TextTransformEngine.removeEmptyLines($0, includeWhitespaceOnly: false) }, label: vm.tr(.removeEmptyLinesStrict))
+                }
+                Button(vm.tr(.removeBlankLines)) {
+                    vm.applyEncodingUtility({ TextTransformEngine.removeEmptyLines($0, includeWhitespaceOnly: true) }, label: vm.tr(.removeBlankLines))
+                }
+                Divider()
+                Button(vm.tr(.eolToSpace)) {
+                    vm.applyEncodingUtility(TextTransformEngine.eolToSpace, label: vm.tr(.eolToSpace))
+                }
+                Button(vm.tr(.removeUnnecessaryBlankAndEol)) {
+                    vm.applyEncodingUtility(TextTransformEngine.removeUnnecessaryBlankAndEol, label: vm.tr(.removeUnnecessaryBlankAndEol))
                 }
             }
 
@@ -422,63 +504,8 @@ public struct GravityEditMenuCommands: Commands {
                 .keyboardShortcut("0", modifiers: [.command])
         }
 
-        // 7. Tools Menu
+        // 7. Tools Menu (Text & File Utilities first, PowerShell Tools grouped cleanly)
         CommandMenu(vm.tr(.menuTools)) {
-            Button(vm.tr(.runPowerShellScript)) {
-                vm.runActiveScript()
-            }
-            .keyboardShortcut("r", modifiers: [.command])
-
-            Button(vm.tr(.runSelectionOrLine)) {
-                vm.runSelectionOrCurrentLine()
-            }
-            .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF8FunctionKey)!)), modifiers: [])
-
-            Button(vm.tr(.evaluateWorksheetInline)) {
-                vm.evaluateWorksheetInline()
-            }
-            .keyboardShortcut(.return, modifiers: [.control])
-
-            Button(vm.showRunnerDrawer ? vm.tr(.hideOutputDrawer) : vm.tr(.showOutputDrawer)) {
-                vm.showRunnerDrawer.toggle()
-            }
-            .keyboardShortcut("y", modifiers: [.command, .control])
-
-            Divider()
-
-            Button(vm.tr(.psShowCommandMenu)) {
-                vm.openParameterFormBuilder()
-            }
-            .keyboardShortcut("i", modifiers: [.command, .shift])
-
-            Button(vm.tr(.runPesterMenu)) {
-                vm.openAndRunPesterSuite()
-            }
-            .keyboardShortcut("t", modifiers: [.control, .shift])
-
-            Button(vm.tr(.psQuickHelpMenu)) {
-                vm.openQuickHelpForCursorOrSelection()
-            }
-            .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF1FunctionKey)!)), modifiers: [])
-
-            Menu(vm.tr(.gitWorkbenchMenu)) {
-                Button(vm.tr(.gitCompareWithHead)) {
-                    vm.compareFocusedFileWithGitHead()
-                }
-                Button(vm.tr(.gitStageActiveFile)) {
-                    vm.stageFocusedFileInGit()
-                }
-                Divider()
-                Button(vm.tr(.gitRevertActiveFile)) {
-                    vm.revertFocusedFileToBaseline()
-                }
-                Button(vm.tr(.gitRefreshStatus)) {
-                    vm.refreshGitContextIfNeeded(force: true)
-                }
-            }
-
-            Divider()
-
             Button(vm.tr(.commandPalette)) {
                 vm.showCommandPalette.toggle()
             }
@@ -503,16 +530,73 @@ public struct GravityEditMenuCommands: Commands {
                 vm.reloadFocusedDocumentFromDisk()
             }
 
+            Menu(vm.tr(.gitWorkbenchMenu)) {
+                Button(vm.tr(.gitCompareWithHead)) {
+                    vm.compareFocusedFileWithGitHead()
+                }
+                Button(vm.tr(.gitStageActiveFile)) {
+                    vm.stageFocusedFileInGit()
+                }
+                Divider()
+                Button(vm.tr(.gitRevertActiveFile)) {
+                    vm.revertFocusedFileToBaseline()
+                }
+                Button(vm.tr(.gitRefreshStatus)) {
+                    vm.refreshGitContextIfNeeded(force: true)
+                }
+            }
+
             Divider()
 
-            Button(vm.tr(.psDiagnosticsMenu)) {
-                vm.showDiagnosticsSheet = true
-            }
+            Menu(vm.tr(.powerShellToolsMenu)) {
+                Button(vm.tr(.runPowerShellScript)) {
+                    vm.runActiveScript()
+                }
+                .keyboardShortcut("r", modifiers: [.command])
 
-            Button(vm.tr(.quickFixAll)) {
-                vm.applyAllQuickFixes()
+                Button(vm.tr(.runSelectionOrLine)) {
+                    vm.runSelectionOrCurrentLine()
+                }
+                .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF8FunctionKey)!)), modifiers: [])
+
+                Button(vm.tr(.evaluateWorksheetInline)) {
+                    vm.evaluateWorksheetInline()
+                }
+                .keyboardShortcut(.return, modifiers: [.control])
+
+                Button(vm.showRunnerDrawer ? vm.tr(.hideOutputDrawer) : vm.tr(.showOutputDrawer)) {
+                    vm.showRunnerDrawer.toggle()
+                }
+                .keyboardShortcut("y", modifiers: [.command, .control])
+
+                Divider()
+
+                Button(vm.tr(.psShowCommandMenu)) {
+                    vm.openParameterFormBuilder()
+                }
+                .keyboardShortcut("i", modifiers: [.command, .shift])
+
+                Button(vm.tr(.runPesterMenu)) {
+                    vm.openAndRunPesterSuite()
+                }
+                .keyboardShortcut("t", modifiers: [.control, .shift])
+
+                Button(vm.tr(.psQuickHelpMenu)) {
+                    vm.openQuickHelpForCursorOrSelection()
+                }
+                .keyboardShortcut(KeyEquivalent(Character(UnicodeScalar(NSF1FunctionKey)!)), modifiers: [])
+
+                Divider()
+
+                Button(vm.tr(.psDiagnosticsMenu)) {
+                    vm.showDiagnosticsSheet = true
+                }
+
+                Button(vm.tr(.quickFixAll)) {
+                    vm.applyAllQuickFixes()
+                }
+                .keyboardShortcut("f", modifiers: [.option, .shift])
             }
-            .keyboardShortcut("f", modifiers: [.option, .shift])
 
             Divider()
 

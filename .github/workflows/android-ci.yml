@@ -80,10 +80,11 @@ jobs:
           APK_SHA256=$(sha256sum "$APK_FILE" | awk '{print $1}')
           echo "$APK_SHA256  $APK_FILE" > "${APK_FILE}.sha256"
           cat <<EOF > release-notes.md
-          ### GravityEdit ${TAG_NAME} — macOS 26 Editor Left-Edge Gutter Alignment & Reliable Self-Updater
-          - **Fixed macOS 26 Tahoe Editor Left-Edge Scroll Alignment (\`com.gravityedit.mac\`):** Accounts for macOS 26 \`NSClipView.contentInsets\` (\`left = 58pt\` under \`NSRulerView\`) in viewport sizing, soft-wrap width, and initial scroll positioning so documents always open with column 1 fully visible beside the line-number gutter.
-          - **Fixed macOS In-App Update & Relaunch (\`com.gravityedit.mac\`):** Dismisses attached modal sheets before terminating, flushes workspace sessions synchronously, and redirects read-only DMG/translocated installs to \`/Applications/GravityEdit.app\`.
-          - **Native Android Jetpack Compose Material 3 & macOS SwiftUI/AppKit Controls:** Native platform UI controls and complete 6-language localization (\`EN\`, \`DE\`, \`ES\`, \`IT\`, \`FR\`, \`GR\` / \`el\`) with **0 sensitive permissions** on Android (Google Play Protect 100% clean).
+          ### GravityEdit ${TAG_NAME} — Notepad++-Style Text-First Editor, Bookmark Line Filtering & Everyday Formats
+          - **Instant Plain Text Workflow & Hot-Exit Persistence:** \`+\` / \`Ctrl+N\` opens a clean \`Untitled-N.txt\` tab immediately without modal dialogs, \`Welcome.txt\` and \`Scratchpad.txt\` lead first launch, and unsaved tabs persist automatically across restarts.
+          - **Notepad++ Text-First Top Bar & Context-Aware PowerShell:** Primary top bar focuses on fast text editing (\`New\`, \`Open\`, \`Save\`, \`Find/Replace\`, \`Word Wrap\` toggle, \`¶\` Whitespace toggle, \`Text Factory\`, \`Diff\`), showing \`Run\` automatically only when editing PowerShell (\`.ps1\`/\`.psm1\`/\`.psd1\`).
+          - **Bookmark Line Filtering & Extended Line/Blank Operations:** 1-tap **Bookmark Matching Lines** in Find & Replace plus **Copy / Cut / Delete / Keep-Only Bookmarked Lines**, **Invert Bookmarks**, **Move Line Up/Down** (\`Alt+↑\` / \`Alt+↓\`), **Join Lines**, **Natural Sort**, **Remove Empty / Blank Lines**, and **Trim Leading & Trailing**.
+          - **Everyday File Formats & Log Highlighting:** First-class syntax & outline support for \`Log Files\` (\`.log\` timestamp & \`ERROR\`/\`WARN\`/\`INFO\` coloring), \`INI / Config / TOML\`, \`SQL\`, \`JavaScript / TypeScript\`, \`C / C++ / C#\`, and \`Swift\` — with **0 sensitive permissions** on Android (Google Play Protect 100% clean).
 
           ### Android APK Integrity
           - **Package ID:** \`com.gravityedit.app\`

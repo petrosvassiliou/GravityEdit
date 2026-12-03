@@ -270,4 +270,27 @@
     <string name="v150_grid_add_row">Γραμμή</string>
     <string name="v150_grid_code_view">Προβολή κώδικα</string>
     <string name="cd_delete_row">Διαγραφή γραμμής</string>
+    <string name="action_new_from_template">Νέο από πρότυπο…</string>
+    <string name="action_move_line_up">Μετακίνηση γραμμής πάνω</string>
+    <string name="action_move_line_down">Μετακίνηση γραμμής κάτω</string>
+    <string name="action_join_lines">Ένωση γραμμών</string>
+    <string name="action_line_operations">Ενέργειες γραμμών</string>
+    <string name="action_blank_operations">Ενέργειες κενών διαστημάτων</string>
+    <string name="action_remove_empty_lines">Αφαίρεση κενών γραμμών</string>
+    <string name="action_remove_blank_lines">Αφαίρεση λευκών γραμμών</string>
+    <string name="action_trim_leading_space">Περικοπή αρχικών κενών</string>
+    <string name="action_trim_leading_trailing">Περικοπή αρχικών και τελικών κενών</string>
+    <string name="action_eol_to_space">Αλλαγή γραμμής σε κενό</string>
+    <string name="action_remove_extra_blank_eol">Αφαίρεση περιττών κενών και αλλαγών γραμμής</string>
+    <string name="action_sort_natural_asc">Φυσική ταξινόμηση γραμμών (A → Z, 1 → 10)</string>
+    <string name="action_sort_natural_desc">Φυσική ταξινόμηση γραμμών (Z → A, 10 → 1)</string>
+    <string name="action_bookmarks_menu">Σελιδοδείκτες</string>
+    <string name="action_bookmark_matching">Προσθήκη σελιδοδείκτη στις γραμμές αποτελεσμάτων</string>
+    <string name="action_copy_bookmarked">Αντιγραφή γραμμών με σελιδοδείκτη</string>
+    <string name="action_cut_bookmarked">Αποκοπή γραμμών με σελιδοδείκτη</string>
+    <string name="action_delete_bookmarked">Διαγραφή γραμμών με σελιδοδείκτη</string>
+    <string name="action_keep_only_bookmarked">Αφαίρεση γραμμών χωρίς σελιδοδείκτη</string>
+    <string name="action_invert_bookmarks">Αντιστροφή σελιδοδεικτών</string>
+    <string name="action_clear_bookmarks">Εκκαθάριση όλων των σελιδοδεικτών</string>
+    <string name="action_powershell_tools">Εργαλεία PowerShell</string>
 </resources>

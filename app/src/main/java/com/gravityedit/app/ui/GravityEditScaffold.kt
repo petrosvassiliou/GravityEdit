@@ -157,6 +157,7 @@ import com.gravityedit.app.domain.engine.MarkdownPreviewRenderer
 import com.gravityedit.app.domain.engine.PowerShellEngine
 import com.gravityedit.app.domain.engine.ScriptOutputStreamKind
 import com.gravityedit.app.domain.engine.StructuredDataGridEngine
+import com.gravityedit.app.domain.engine.TextTransformEngine
 import com.gravityedit.app.domain.model.AstSymbol
 import com.gravityedit.app.domain.model.DiskBrowserNode
 import com.gravityedit.app.domain.model.DocumentEncoding
@@ -313,7 +314,14 @@ fun GravityEditScaffold(
                 showMultiFileReplacePreview = uiState.showMultiFileReplacePreview,
                 onPreviewMultiFileReplace = viewModel::previewMultiFileReplace,
                 onToggleMultiFilePreviewSelection = viewModel::toggleMultiFilePreviewSelection,
-                onCommitPreviewedMultiFileReplace = viewModel::commitPreviewedMultiFileReplace
+                onCommitPreviewedMultiFileReplace = viewModel::commitPreviewedMultiFileReplace,
+                onBookmarkMatchingLines = viewModel::bookmarkMatchingLinesInActiveDocument,
+                onCopyBookmarkedLines = viewModel::copyBookmarkedLinesInActiveDocument,
+                onCutBookmarkedLines = viewModel::cutBookmarkedLinesInActiveDocument,
+                onDeleteBookmarkedLines = viewModel::deleteBookmarkedLinesInActiveDocument,
+                onKeepOnlyBookmarkedLines = viewModel::keepOnlyBookmarkedLinesInActiveDocument,
+                onInvertBookmarks = viewModel::invertBookmarksInActiveDocument,
+                onClearBookmarks = viewModel::clearBookmarksInActiveDocument
             )
         }
 
@@ -529,7 +537,7 @@ fun GravityEditScaffold(
 }
 
 private fun cleanVersionLabel(rawVersionName: String): String {
-    return rawVersionName.removeSuffix("-debug").ifBlank { "1.6.2" }
+    return rawVersionName.removeSuffix("-debug").ifBlank { "1.7.0" }
 }
 
 private fun handleGlobalHardwareShortcuts(
@@ -542,6 +550,14 @@ private fun handleGlobalHardwareShortcuts(
     val shift = event.isShiftPressed
     val alt = event.isAltPressed
 
+    if (!ctrl && alt && event.key == Key.DirectionUp) {
+        viewModel.moveSelectedLines(up = true)
+        return true
+    }
+    if (!ctrl && alt && event.key == Key.DirectionDown) {
+        viewModel.moveSelectedLines(up = false)
+        return true
+    }
     if (!ctrl && event.key == Key.F1) {
         viewModel.openQuickHelpForCursor()
         return true
@@ -602,7 +618,11 @@ private fun handleGlobalHardwareShortcuts(
             true
         }
         Key.N -> {
-            viewModel.setNewDocumentDialogVisible(true)
+            if (shift) {
+                viewModel.setNewDocumentDialogVisible(true)
+            } else {
+                viewModel.createInstantUntitledTab()
+            }
             true
         }
         Key.O -> {
@@ -793,7 +813,7 @@ private fun GooglebookDesktopLayout(
                         onSaveDocument = viewModel::requestSaveDocument,
                         onCloseDocument = viewModel::closeDocument,
                         onCloseOtherDocuments = viewModel::closeOtherDocuments,
-                        onNewDocument = { viewModel.setNewDocumentDialogVisible(true) },
+                        onNewDocument = viewModel::createInstantUntitledTab,
                         onMountFolder = viewModel::requestMountProjectFolder,
                         onRefreshFolder = viewModel::refreshDiskBrowser,
                         onToggleDirectoryNode = viewModel::toggleDirectoryNode,
@@ -840,7 +860,7 @@ private fun GooglebookDesktopLayout(
                     onCloseOtherTabs = viewModel::closeOtherDocuments,
                     onMoveTab = viewModel::moveTab,
                     onSaveTab = viewModel::requestSaveDocument,
-                    onNewTab = { viewModel.setNewDocumentDialogVisible(true) }
+                    onNewTab = viewModel::createInstantUntitledTab
                 )
 
                 val focusedDesktopDoc = uiState.focusedDocument
@@ -951,7 +971,7 @@ private fun AndroidMobileCompactLayout(
                     onCloseOtherDocuments = viewModel::closeOtherDocuments,
                     onNewDocument = {
                         scope.launch { drawerState.close() }
-                        viewModel.setNewDocumentDialogVisible(true)
+                        viewModel.createInstantUntitledTab()
                     },
                     onMountFolder = {
                         viewModel.requestMountProjectFolder()
@@ -1013,7 +1033,7 @@ private fun AndroidMobileCompactLayout(
                 onCloseOtherTabs = viewModel::closeOtherDocuments,
                 onMoveTab = viewModel::moveTab,
                 onSaveTab = viewModel::requestSaveDocument,
-                onNewTab = { viewModel.setNewDocumentDialogVisible(true) }
+                onNewTab = viewModel::createInstantUntitledTab
             )
 
             val activeDoc = uiState.focusedDocument
@@ -1619,15 +1639,24 @@ private fun MobileTopActionBar(
             IconButton(onClick = viewModel::requestSaveActiveDocument) {
                 Icon(Icons.Default.Save, contentDescription = stringResource(R.string.action_save))
             }
-            IconButton(onClick = viewModel::runActiveScript) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = stringResource(R.string.action_run_powershell),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
             IconButton(onClick = { viewModel.setFindReplaceModalVisible(true, 0) }) {
                 Icon(Icons.Default.Search, contentDescription = stringResource(R.string.nav_find_replace))
+            }
+            IconButton(onClick = { viewModel.setSoftWrap(!uiState.softWrap) }) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Notes,
+                    contentDescription = stringResource(R.string.soft_wrap),
+                    tint = if (uiState.softWrap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (uiState.focusedDocument?.language == SyntaxLanguage.POWERSHELL || uiState.isScriptRunning) {
+                IconButton(onClick = viewModel::runActiveScript) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = stringResource(R.string.action_run_powershell),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             Box {
                 IconButton(onClick = { overflowMenuExpanded = true }) {
@@ -1707,7 +1736,7 @@ private fun DesktopTopActionBar(
             }
         },
         actions = {
-            IconButton(onClick = { viewModel.setNewDocumentDialogVisible(true) }) {
+            IconButton(onClick = viewModel::createInstantUntitledTab) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.action_new_file))
             }
             IconButton(onClick = viewModel::requestOpenFile) {
@@ -1745,11 +1774,22 @@ private fun DesktopTopActionBar(
                     .padding(horizontal = 4.dp)
             )
 
-            FilledTonalIconButton(onClick = viewModel::runActiveScript) {
-                Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.action_run_powershell))
-            }
             IconButton(onClick = { viewModel.setFindReplaceModalVisible(true, 0) }) {
                 Icon(Icons.Default.Search, contentDescription = stringResource(R.string.nav_find_replace))
+            }
+            IconButton(onClick = { viewModel.setSoftWrap(!uiState.softWrap) }) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Notes,
+                    contentDescription = stringResource(R.string.soft_wrap),
+                    tint = if (uiState.softWrap) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(onClick = { viewModel.setShowInvisibles(!uiState.showInvisibles) }) {
+                Text(
+                    text = "¶",
+                    fontWeight = FontWeight.Bold,
+                    color = if (uiState.showInvisibles) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             IconButton(onClick = { viewModel.setTextFactoryModalVisible(true) }) {
                 Icon(Icons.Default.AutoFixHigh, contentDescription = stringResource(R.string.nav_text_factory))
@@ -1757,8 +1797,10 @@ private fun DesktopTopActionBar(
             IconButton(onClick = { viewModel.setDiffModalVisible(true) }) {
                 Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = stringResource(R.string.nav_diff_tool))
             }
-            IconButton(onClick = { viewModel.setClippingsModalVisible(true) }) {
-                Icon(Icons.Default.Code, contentDescription = stringResource(R.string.nav_clippings))
+            if (uiState.focusedDocument?.language == SyntaxLanguage.POWERSHELL || uiState.isScriptRunning) {
+                FilledTonalIconButton(onClick = viewModel::runActiveScript) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = stringResource(R.string.action_run_powershell))
+                }
             }
 
             Spacer(modifier = Modifier.width(6.dp))
@@ -1818,6 +1860,15 @@ private fun WorkspaceOverflowDropdownMenu(
             leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
             text = { Text(stringResource(R.string.action_new_file)) },
             trailingIcon = { ShortcutBadge("Ctrl+N") },
+            onClick = {
+                onDismiss()
+                viewModel.createInstantUntitledTab()
+            }
+        )
+        DropdownMenuItem(
+            leadingIcon = { Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            text = { Text(stringResource(R.string.action_new_from_template)) },
+            trailingIcon = { ShortcutBadge("Ctrl+⇧+N") },
             onClick = {
                 onDismiss()
                 viewModel.setNewDocumentDialogVisible(true)
@@ -1899,6 +1950,53 @@ private fun WorkspaceOverflowDropdownMenu(
             onClick = {
                 onDismiss()
                 viewModel.duplicateCurrentLine()
+            }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_move_line_up)) },
+            trailingIcon = { ShortcutBadge("Alt+↑") },
+            onClick = {
+                onDismiss()
+                viewModel.moveSelectedLines(up = true)
+            }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_move_line_down)) },
+            trailingIcon = { ShortcutBadge("Alt+↓") },
+            onClick = {
+                onDismiss()
+                viewModel.moveSelectedLines(up = false)
+            }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_join_lines)) },
+            onClick = {
+                onDismiss()
+                viewModel.joinSelectedOrCurrentLines()
+            }
+        )
+        val removeEmptyLabel = stringResource(R.string.action_remove_empty_lines)
+        DropdownMenuItem(
+            text = { Text(removeEmptyLabel) },
+            onClick = {
+                onDismiss()
+                viewModel.applyDirectTextTransform(removeEmptyLabel) { TextTransformEngine.removeEmptyLines(it, includeWhitespaceOnly = false) }
+            }
+        )
+        val trimBothLabel = stringResource(R.string.action_trim_leading_trailing)
+        DropdownMenuItem(
+            text = { Text(trimBothLabel) },
+            onClick = {
+                onDismiss()
+                viewModel.applyDirectTextTransform(trimBothLabel) { TextTransformEngine.trimLeadingAndTrailingWhitespace(it) }
+            }
+        )
+        val natSortLabel = stringResource(R.string.action_sort_natural_asc)
+        DropdownMenuItem(
+            text = { Text(natSortLabel) },
+            onClick = {
+                onDismiss()
+                viewModel.applyDirectTextTransform(natSortLabel) { TextTransformEngine.sortLinesNatural(it, ascending = true) }
             }
         )
         DropdownMenuItem(
@@ -2028,6 +2126,38 @@ private fun WorkspaceOverflowDropdownMenu(
             onClick = {
                 onDismiss()
                 viewModel.jumpToNextBookmark(forward = true)
+            }
+        )
+        DropdownMenuItem(
+            leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            text = { Text(stringResource(R.string.action_copy_bookmarked)) },
+            onClick = {
+                onDismiss()
+                viewModel.copyBookmarkedLinesInActiveDocument()
+            }
+        )
+        DropdownMenuItem(
+            leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            text = { Text(stringResource(R.string.action_keep_only_bookmarked)) },
+            onClick = {
+                onDismiss()
+                viewModel.keepOnlyBookmarkedLinesInActiveDocument()
+            }
+        )
+        DropdownMenuItem(
+            leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            text = { Text(stringResource(R.string.action_delete_bookmarked)) },
+            onClick = {
+                onDismiss()
+                viewModel.deleteBookmarkedLinesInActiveDocument()
+            }
+        )
+        DropdownMenuItem(
+            leadingIcon = { Icon(Icons.Default.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            text = { Text(stringResource(R.string.action_invert_bookmarks)) },
+            onClick = {
+                onDismiss()
+                viewModel.invertBookmarksInActiveDocument()
             }
         )
         DropdownMenuItem(

@@ -304,9 +304,9 @@ public final class WorkspaceViewModel: ObservableObject {
                 reloadDiskBrowserTree()
             }
         } else {
-            let welcomeScript = Self.createWelcomePowerShellDocument()
-            self.documents = [welcomeScript, scratchpad]
-            self.activeDocumentId = welcomeScript.id
+            let welcomeNote = Self.createWelcomeTextDocument()
+            self.documents = [welcomeNote, scratchpad]
+            self.activeDocumentId = welcomeNote.id
             self.secondaryDocumentId = scratchpad.id
         }
 
@@ -326,6 +326,10 @@ public final class WorkspaceViewModel: ObservableObject {
     }
 
     private var scratchpadFileURL: URL {
+        appSupportDirectory.appendingPathComponent("Scratchpad.txt")
+    }
+
+    private var legacyScratchpadFileURL: URL {
         appSupportDirectory.appendingPathComponent("Scratchpad.ps1")
     }
 
@@ -356,99 +360,66 @@ public final class WorkspaceViewModel: ObservableObject {
            let str = String(data: data, encoding: .utf8) {
             return EditorDocument(
                 id: "scratchpad-permanent",
-                title: "Scratchpad.ps1",
+                title: "Scratchpad.txt",
                 fileURL: scratchpadFileURL,
                 content: LineEnding.normalizeToLf(str),
                 savedContent: LineEnding.normalizeToLf(str),
                 isScratchpad: true,
-                language: .powershell
+                language: .plainText
+            )
+        }
+        if let legacyData = try? Data(contentsOf: legacyScratchpadFileURL),
+           let legacyStr = String(data: legacyData, encoding: .utf8) {
+            let normalized = LineEnding.normalizeToLf(legacyStr)
+            try? Data(normalized.utf8).write(to: scratchpadFileURL, options: .atomic)
+            return EditorDocument(
+                id: "scratchpad-permanent",
+                title: "Scratchpad.txt",
+                fileURL: scratchpadFileURL,
+                content: normalized,
+                savedContent: normalized,
+                isScratchpad: true,
+                language: .plainText
             )
         }
         let starter = """
-        # GravityEdit Persistent Scratchpad (Auto-Saved on macOS)
-        # Notes, ad-hoc PowerShell pipelines, and regex snippets stay preserved across launches.
-
-        $psInfo = [ordered]@{
-            HostOS  = 'macOS Liquid Glass Edition'
-            Version = '\(MacAutoUpdateEngine.currentAppVersion)'
-        }
-        $psInfo | ConvertTo-Json
+        GravityEdit Persistent Scratchpad (Auto-Saved)
+        ----------------------------------------------
+        Jot down quick notes, checklists, log excerpts, or snippets here.
+        Everything in Scratchpad.txt is saved automatically across launches.
         """
         return EditorDocument(
             id: "scratchpad-permanent",
-            title: "Scratchpad.ps1",
+            title: "Scratchpad.txt",
             fileURL: scratchpadFileURL,
             content: starter,
             savedContent: starter,
             isScratchpad: true,
-            language: .powershell
+            language: .plainText
         )
     }
 
-    private static func createWelcomePowerShellDocument() -> EditorDocument {
-        let script = """
-        <#
-        .SYNOPSIS
-            GravityEdit for macOS — PowerShell & BBEdit Workbench (Liquid Glass Edition)
+    private static func createWelcomeTextDocument() -> EditorDocument {
+        let note = """
+        Welcome to GravityEdit — Fast Native Text & Code Editor
+        =======================================================
 
-        .DESCRIPTION
-            Native SwiftUI + AppKit code editor featuring PowerShell AST & Procedural Function Navigation,
-            live PSScriptAnalyzer linting with 1-click Quick Fixes, 14 BBEdit Text Factory transforms,
-            PCRE Regex Find/Replace, Myers Side-by-Side Diff, and Sparkle 2 automatic updates.
-        #>
+        Quick Text-Editing Essentials (Notepad++ Style):
+        • Instant Tabs (⌘N / +)      Open a clean Plain Text tab immediately — unsaved tabs auto-restore on launch.
+        • Find, Regex & Bookmarks    Press ⌘F to search/replace with PCRE Regex, or bookmark matching lines in 1 click.
+        • Bookmark Line Filtering    Copy, cut, delete, or keep ONLY bookmarked lines (Search → Bookmarks).
+        • Line & Blank Operations    Move lines (⌥↑ / ⌥↓), duplicate (⌘D), join (⌘J), trim spaces, or strip blank lines.
+        • Word Wrap & Symbols (¶)    Toggle Soft Wrap (⌥Z) and visible spaces/tabs/line endings right from the toolbar.
+        • Column / Block Edit        Rectangular column selection & numbering (⌃⇧B) and Side-by-Side Diff (⌃⌘D).
 
-        #region Initialization & Configuration
-        function Initialize-GravityWorkspace {
-            [CmdletBinding(SupportsShouldProcess = $true)]
-            param (
-                [Parameter(Mandatory = $true)]
-                [ValidateNotNullOrEmpty()]
-                [string]$WorkspacePath,
-
-                [Parameter(Mandatory = $false)]
-                [switch]$VerifySignatures
-            )
-
-            begin {
-                Write-Verbose "Mounting workspace: $WorkspacePath"
-            }
-
-            process {
-                if (Test-Path -Path $WorkspacePath) {
-                    Get-ChildItem -Path $WorkspacePath -Filter '*.ps1' |
-                        Where-Object { $_.Length -gt 0 } |
-                        Select-Object -Property Name, Length, LastWriteTime
-                }
-            }
-        }
-        #endregion
-
-        # === Health & Diagnostics Check ===
-        function Test-EndpointTelemetry {
-            param (
-                [uri]$Endpoint = 'https://api.github.com',
-                [int]$TimeoutSec = 15
-            )
-
-            try {
-                $response = Invoke-RestMethod -Uri $Endpoint -Method Get -TimeoutSec $TimeoutSec -ErrorAction Stop
-                return [pscustomobject]@{
-                    Endpoint = $Endpoint
-                    Status   = 'Healthy'
-                    Payload  = $response
-                }
-            }
-            catch {
-                Write-Error -Message "Endpoint check failed: $($_.Exception.Message)"
-                throw
-            }
-        }
+        Multi-Language & Scripting Support:
+        • Syntax highlighting for Plain Text, Log Files (.log), Markdown, INI/TOML/Conf, JSON, YAML, XML, SQL, JS/TS, Python, C/C++/C#, Swift, Shell, and PowerShell (.ps1 — with context-aware Run & Analyzer tools).
         """
         return EditorDocument(
-            title: "GravityWorkbench.ps1",
-            content: script,
-            savedContent: script,
-            language: .powershell,
+            title: "Welcome.txt",
+            content: note,
+            savedContent: note,
+            language: .plainText,
             encoding: .utf8,
             lineEnding: .lf
         )
@@ -532,7 +503,7 @@ public final class WorkspaceViewModel: ObservableObject {
             // Fast synchronous path for small/medium scripts or plainText/CSV (< 24 KB or non-parsed language)
             let isZeroParseLang: Bool = {
                 switch doc.language {
-                case .plainText: return true
+                case .plainText, .logFile: return true
                 default: return false
                 }
             }()
@@ -705,18 +676,38 @@ public final class WorkspaceViewModel: ObservableObject {
 
     // MARK: - Create, Open, Save & Close Documents (Native AppKit Panels & Alerts)
 
+    /// Opens an empty Plain Text tab (`Untitled-1.txt`, `Untitled-2.txt`, …) immediately with zero modal friction,
+    /// matching Notepad++'s instant `new 1` tab workflow and persisting unsaved tabs across restarts.
+    public func createInstantUntitledTab() {
+        createNewDocument(
+            baseName: "",
+            language: .plainText,
+            encoding: .utf8,
+            lineEnding: .lf,
+            includeStarterTemplate: false
+        )
+    }
+
     public func createNewDocument(
         baseName: String = "",
-        language: SyntaxLanguage = .powershell,
+        language: SyntaxLanguage = .plainText,
         encoding: DocumentEncoding = .utf8,
         lineEnding: LineEnding = .lf,
-        includeStarterTemplate: Bool = true
+        includeStarterTemplate: Bool = false
     ) {
-        let untitledIndex = documents.filter { !$0.isScratchpad }.count + 1
-        let stem = baseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? "Untitled-\(untitledIndex)"
-            : (baseName as NSString).deletingPathExtension
-        let title = "\(stem).\(language.primaryExtension)"
+        var nextNumber = documents.filter { !$0.isScratchpad }.count + 1
+        let existingTitles = Set(documents.map { $0.title.lowercased() })
+        let trimmedBase = baseName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title: String
+        if trimmedBase.isEmpty {
+            while existingTitles.contains("untitled-\(nextNumber).\(language.primaryExtension)") {
+                nextNumber += 1
+            }
+            title = "Untitled-\(nextNumber).\(language.primaryExtension)"
+        } else {
+            let stem = (trimmedBase as NSString).deletingPathExtension
+            title = "\(stem.isEmpty ? trimmedBase : stem).\(language.primaryExtension)"
+        }
         let body = includeStarterTemplate ? Self.starterTemplate(for: language, fileName: title) : ""
 
         let doc = EditorDocument(
@@ -727,13 +718,27 @@ public final class WorkspaceViewModel: ObservableObject {
             encoding: encoding,
             lineEnding: lineEnding
         )
-        documents.insert(doc, at: max(0, documents.count - 1))
+        let insertAt = max(0, documents.firstIndex(where: \.isScratchpad) ?? documents.count)
+        documents.insert(doc, at: insertAt)
         selectTab(doc.id)
         refreshActiveAnalysisImmediate()
+        scheduleSessionSave()
     }
 
     public static func starterTemplate(for language: SyntaxLanguage, fileName: String) -> String {
         switch language {
+        case .plainText:
+            return ""
+        case .logFile:
+            return "2026-12-03 09:00:00 [INFO]  Service started (\(fileName))\n"
+        case .iniConfig:
+            return "; \(fileName)\n[general]\nenabled = true\ntimeout_sec = 30\n"
+        case .sql:
+            return "-- \(fileName)\nSELECT id, created_at\nFROM events\nORDER BY created_at DESC\nLIMIT 50;\n"
+        case .javascript:
+            return "// \(fileName)\nexport function main() {\n  console.log(\"Hello from \(fileName)\");\n}\n"
+        case .cFamily:
+            return "// \(fileName)\n#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello from \(fileName)\\n\");\n    return 0;\n}\n"
         case .powershell:
             return """
             <#
@@ -776,8 +781,6 @@ public final class WorkspaceViewModel: ObservableObject {
             return "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\" />\n  <title>\(fileName)</title>\n</head>\n<body>\n  <h1>\(fileName)</h1>\n</body>\n</html>\n"
         case .shellBash:
             return "#!/usr/bin/env zsh\nset -euo pipefail\n\necho \"Running \(fileName)\"\n"
-        case .plainText:
-            return ""
         }
     }
 
@@ -959,10 +962,17 @@ public final class WorkspaceViewModel: ObservableObject {
             secondaryDocumentId = documents.last?.id ?? activeDocumentId
         }
         refreshActiveAnalysisImmediate()
+        scheduleSessionSave()
     }
 
-    /// Invoked by `NSApplicationDelegate.applicationShouldTerminate` per Apple HIG.
+    /// Invoked by `NSApplicationDelegate.applicationShouldTerminate`.
+    /// When `restoreSessionOnLaunch` is enabled (default, Notepad++ hot-exit style), unsaved tabs and drafts
+    /// are automatically persisted to `workspace_session.json` and restored on next launch without nagging.
     public func confirmQuitWithUnsavedDocuments() -> Bool {
+        if restoreSessionOnLaunch {
+            flushSessionSaveSynchronously()
+            return true
+        }
         let dirtyDocs = documents.filter(\.isDirty)
         guard !dirtyDocs.isEmpty else { return true }
 
@@ -1480,7 +1490,149 @@ public final class WorkspaceViewModel: ObservableObject {
         }
         persistScratchpadIfNeeded(at: idx)
         refreshActiveAnalysis()
+        scheduleSessionSave()
         postToast(label)
+    }
+
+    // MARK: - Notepad++ Line Operations, Blank Operations & Bookmark Line Filtering
+
+    public func moveSelectedLines(up: Bool) {
+        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        let doc = documents[idx]
+        let sel = NSRange(location: doc.safeSelectionStart, length: max(0, doc.safeSelectionEnd - doc.safeSelectionStart))
+        let res = TextTransformEngine.moveLines(doc.content, selectionRange: sel, moveUp: up)
+        guard res.updatedText != doc.content else { return }
+        documents[idx].content = res.updatedText
+        documents[idx].selectionStart = res.newSelection.location
+        documents[idx].selectionEnd = NSMaxRange(res.newSelection)
+        persistScratchpadIfNeeded(at: idx)
+        refreshActiveAnalysis()
+        scheduleSessionSave()
+    }
+
+    public func joinSelectedOrCurrentLines() {
+        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        let doc = documents[idx]
+        let ns = doc.content as NSString
+        if doc.safeSelectionEnd > doc.safeSelectionStart {
+            let lineSpan = ns.lineRange(for: NSRange(location: doc.safeSelectionStart, length: doc.safeSelectionEnd - doc.safeSelectionStart))
+            let slice = ns.substring(with: lineSpan)
+            let hasTrailingNL = slice.hasSuffix("\n")
+            let body = hasTrailingNL ? String(slice.dropLast()) : slice
+            let joined = TextTransformEngine.joinLines(body) + (hasTrailingNL ? "\n" : "")
+            documents[idx].content = ns.replacingCharacters(in: lineSpan, with: joined)
+            documents[idx].selectionStart = lineSpan.location
+            documents[idx].selectionEnd = lineSpan.location + (joined as NSString).length - (hasTrailingNL ? 1 : 0)
+        } else {
+            let curLineIdx = doc.lineIndexForUTF16Offset(doc.safeSelectionStart)
+            guard curLineIdx + 1 < doc.lineCount else { return }
+            let r1 = doc.nsRangeForLineIndex(curLineIdx)
+            let r2 = doc.nsRangeForLineIndex(curLineIdx + 1)
+            let combinedRange = NSRange(location: r1.location, length: NSMaxRange(r2) - r1.location)
+            let joined = TextTransformEngine.joinLines(ns.substring(with: combinedRange))
+            documents[idx].content = ns.replacingCharacters(in: combinedRange, with: joined)
+            documents[idx].selectionStart = r1.location + r1.length
+            documents[idx].selectionEnd = documents[idx].selectionStart
+        }
+        persistScratchpadIfNeeded(at: idx)
+        refreshActiveAnalysis()
+        scheduleSessionSave()
+        postToast(tr(.joinLines))
+    }
+
+    public func bookmarkMatchingLinesInDocument() {
+        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        guard !searchOptions.query.isEmpty else {
+            postToast("Enter a search query first to bookmark matching lines")
+            return
+        }
+        let matchedLines = TextTransformEngine.bookmarkLinesMatching(documents[idx].content, options: searchOptions)
+        guard !matchedLines.isEmpty else {
+            postToast("No lines matched '\(searchOptions.query)'")
+            return
+        }
+        documents[idx].bookmarkedLines.formUnion(matchedLines)
+        scheduleSessionSave()
+        postToast("Bookmarked \(matchedLines.count) matching line\(matchedLines.count == 1 ? "" : "s")")
+    }
+
+    public func copyBookmarkedLinesInDocument() {
+        guard let doc = focusedDocument else { return }
+        let extracted = TextTransformEngine.extractBookmarkedLines(doc.content, bookmarkedLines: doc.bookmarkedLines)
+        guard !extracted.isEmpty else {
+            postToast("No bookmarked lines to copy")
+            return
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(extracted, forType: .string)
+        postToast("Copied \(doc.bookmarkedLines.count) bookmarked line\(doc.bookmarkedLines.count == 1 ? "" : "s")")
+    }
+
+    public func cutBookmarkedLinesInDocument() {
+        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        let doc = documents[idx]
+        let extracted = TextTransformEngine.extractBookmarkedLines(doc.content, bookmarkedLines: doc.bookmarkedLines)
+        guard !extracted.isEmpty else {
+            postToast("No bookmarked lines to cut")
+            return
+        }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(extracted, forType: .string)
+        let res = TextTransformEngine.deleteBookmarkedLines(doc.content, bookmarkedLines: doc.bookmarkedLines)
+        documents[idx].content = res.updatedText
+        documents[idx].bookmarkedLines.removeAll()
+        documents[idx].selectionStart = min(documents[idx].selectionStart, (res.updatedText as NSString).length)
+        documents[idx].selectionEnd = documents[idx].selectionStart
+        persistScratchpadIfNeeded(at: idx)
+        refreshActiveAnalysisImmediate()
+        scheduleSessionSave()
+        postToast("Cut \(res.removedCount) bookmarked line\(res.removedCount == 1 ? "" : "s")")
+    }
+
+    public func deleteBookmarkedLinesInDocument() {
+        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        let doc = documents[idx]
+        guard !doc.bookmarkedLines.isEmpty else {
+            postToast("No bookmarked lines to delete")
+            return
+        }
+        let res = TextTransformEngine.deleteBookmarkedLines(doc.content, bookmarkedLines: doc.bookmarkedLines)
+        documents[idx].content = res.updatedText
+        documents[idx].bookmarkedLines.removeAll()
+        documents[idx].selectionStart = min(documents[idx].selectionStart, (res.updatedText as NSString).length)
+        documents[idx].selectionEnd = documents[idx].selectionStart
+        persistScratchpadIfNeeded(at: idx)
+        refreshActiveAnalysisImmediate()
+        scheduleSessionSave()
+        postToast("Deleted \(res.removedCount) bookmarked line\(res.removedCount == 1 ? "" : "s")")
+    }
+
+    public func keepOnlyBookmarkedLinesInDocument() {
+        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        let doc = documents[idx]
+        guard !doc.bookmarkedLines.isEmpty else {
+            postToast("No bookmarked lines to keep")
+            return
+        }
+        let res = TextTransformEngine.keepOnlyBookmarkedLines(doc.content, bookmarkedLines: doc.bookmarkedLines)
+        documents[idx].content = res.updatedText
+        documents[idx].bookmarkedLines = res.keptCount > 0 ? Set(1...res.keptCount) : []
+        documents[idx].selectionStart = 0
+        documents[idx].selectionEnd = 0
+        persistScratchpadIfNeeded(at: idx)
+        refreshActiveAnalysisImmediate()
+        scheduleSessionSave()
+        postToast("Kept \(res.keptCount) bookmarked line\(res.keptCount == 1 ? "" : "s")")
+    }
+
+    public func invertBookmarksInFocusedDocument() {
+        guard let idx = documents.firstIndex(where: { $0.id == focusedDocumentId }) else { return }
+        documents[idx].bookmarkedLines = TextTransformEngine.invertBookmarks(
+            lineCount: documents[idx].lineCount,
+            bookmarkedLines: documents[idx].bookmarkedLines
+        )
+        scheduleSessionSave()
+        postToast("Inverted bookmarks (\(documents[idx].bookmarkedLines.count) active)")
     }
 
     // MARK: - Find & Replace Actions
@@ -2317,7 +2469,7 @@ public final class WorkspaceViewModel: ObservableObject {
             }
         }
         if hydrated.isEmpty {
-            hydrated.append(Self.createWelcomePowerShellDocument())
+            hydrated.append(Self.createWelcomeTextDocument())
         }
         hydrated.append(scratchpad)
         decoded.openDocuments = hydrated
@@ -2868,7 +3020,10 @@ public final class WorkspaceViewModel: ObservableObject {
             CommandPaletteItem(id: "git_stage", title: tr(.gitStageActiveFile), subtitle: tr(.gitWorkbenchMenu), shortcutHint: "", sfSymbol: "plus.circle") { [weak self] in
                 self?.stageFocusedFileInGit()
             },
-            CommandPaletteItem(id: "new_doc", title: tr(.newDocument), subtitle: tr(.syntaxAndFileType), shortcutHint: "⌘N", sfSymbol: "doc.badge.plus") { [weak self] in
+            CommandPaletteItem(id: "new_doc", title: tr(.newDocument), subtitle: "Untitled.txt", shortcutHint: "⌘N", sfSymbol: "doc.badge.plus") { [weak self] in
+                self?.createInstantUntitledTab()
+            },
+            CommandPaletteItem(id: "new_doc_tpl", title: tr(.newFromTemplateMenu), subtitle: tr(.syntaxAndFileType), shortcutHint: "⇧⌘N", sfSymbol: "doc.text.fill.viewfinder") { [weak self] in
                 self?.showNewDocumentSheet = true
             },
             CommandPaletteItem(id: "open_file", title: tr(.openFile), subtitle: tr(.diskBrowser), shortcutHint: "⌘O", sfSymbol: "folder") { [weak self] in
@@ -2900,6 +3055,24 @@ public final class WorkspaceViewModel: ObservableObject {
             CommandPaletteItem(id: "bookmark_next", title: tr(.nextBookmark), subtitle: "F2", shortcutHint: "F2", sfSymbol: "bookmark") { [weak self] in
                 self?.jumpToNextBookmark(forward: true)
             },
+            CommandPaletteItem(id: "bookmark_match", title: tr(.bookmarkMatchingLines), subtitle: tr(.bookmarkLinesMenu), shortcutHint: "", sfSymbol: "text.magnifyingglass") { [weak self] in
+                self?.bookmarkMatchingLinesInDocument()
+            },
+            CommandPaletteItem(id: "bookmark_copy", title: tr(.copyBookmarkedLines), subtitle: tr(.bookmarkLinesMenu), shortcutHint: "", sfSymbol: "doc.on.doc") { [weak self] in
+                self?.copyBookmarkedLinesInDocument()
+            },
+            CommandPaletteItem(id: "bookmark_keep", title: tr(.keepOnlyBookmarkedLines), subtitle: tr(.bookmarkLinesMenu), shortcutHint: "", sfSymbol: "line.3.horizontal.decrease.circle") { [weak self] in
+                self?.keepOnlyBookmarkedLinesInDocument()
+            },
+            CommandPaletteItem(id: "bookmark_del", title: tr(.deleteBookmarkedLines), subtitle: tr(.bookmarkLinesMenu), shortcutHint: "", sfSymbol: "trash") { [weak self] in
+                self?.deleteBookmarkedLinesInDocument()
+            },
+            CommandPaletteItem(id: "bookmark_invert", title: tr(.invertBookmarks), subtitle: tr(.bookmarkLinesMenu), shortcutHint: "", sfSymbol: "arrow.triangle.swap") { [weak self] in
+                self?.invertBookmarksInFocusedDocument()
+            },
+            CommandPaletteItem(id: "scratchpad_txt", title: tr(.switchToScratchpadMenu), subtitle: "Scratchpad.txt", shortcutHint: "⇧⌘K", sfSymbol: "note.text") { [weak self] in
+                self?.switchToScratchpad()
+            },
             CommandPaletteItem(id: "live_tail", title: tr(.toggleLiveTailMenu), subtitle: tr(.liveTailActive), shortcutHint: "⌃⌘L", sfSymbol: "dot.radiowaves.left.and.right") { [weak self] in
                 self?.toggleLiveTailOnFocusedDocument()
             },
@@ -2927,9 +3100,6 @@ public final class WorkspaceViewModel: ObservableObject {
                 guard let self else { return }
                 self.splitMode = (self.splitMode == .horizontal) ? .none : .horizontal
                 self.refreshActiveAnalysisImmediate()
-            },
-            CommandPaletteItem(id: "scratchpad", title: tr(.switchToScratchpadMenu), subtitle: "Scratchpad.ps1", shortcutHint: "⇧⌘K", sfSymbol: "note.text") { [weak self] in
-                self?.switchToScratchpad()
             },
             CommandPaletteItem(id: "updates", title: tr(.checkForUpdates), subtitle: tr(.softwareUpdateTitle), shortcutHint: "", sfSymbol: "arrow.triangle.2.circlepath.circle") {
                 updateManager.openSoftwareUpdateCenter()

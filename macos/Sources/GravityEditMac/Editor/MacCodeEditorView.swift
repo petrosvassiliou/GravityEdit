@@ -1507,8 +1507,24 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
         private static let genericStringRegex = try! NSRegularExpression(pattern: #""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'"#)
         private static let genericNumberRegex = try! NSRegularExpression(pattern: #"\b(?:0x[0-9A-Fa-f]+|\d+(?:\.\d+)?)\b"#)
         private static let swiftKeywordsRegex = try! NSRegularExpression(
-            pattern: #"\b(import|struct|class|enum|actor|protocol|extension|func|init|deinit|var|let|if|else|guard|switch|case|default|for|while|repeat|return|throw|throws|try|catch|async|await|public|private|internal|fileprivate|open|static|final|override|mutating|some|any|where|true|false|nil|self|Self)\b"#
+            pattern: #"\b(import|struct|class|enum|actor|protocol|extension|func|init|deinit|var|let|if|else|guard|switch|case|default|for|while|repeat|return|throw|throws|try|catch|async|await|public|private|internal|fileprivate|open|static|final|override|mutating|some|any|where|true|false|nil|self|Self|const|function|interface|type|export|from|new|void|int|double|float|bool|string|namespace|using|auto|virtual|override|null|undefined)\b"#
         )
+        private static let sqlKeywordsRegex = try! NSRegularExpression(
+            pattern: #"\b(SELECT|FROM|WHERE|JOIN|LEFT|RIGHT|INNER|OUTER|FULL|ON|AS|AND|OR|NOT|IN|IS|NULL|LIKE|BETWEEN|EXISTS|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|ALTER|DROP|TABLE|VIEW|INDEX|TRIGGER|FUNCTION|PROCEDURE|PRIMARY|KEY|FOREIGN|REFERENCES|UNIQUE|DEFAULT|ORDER|GROUP|BY|HAVING|LIMIT|OFFSET|DISTINCT|UNION|ALL|CASE|WHEN|THEN|ELSE|END|BEGIN|COMMIT|ROLLBACK|COUNT|SUM|AVG|MIN|MAX)\b"#,
+            options: [.caseInsensitive]
+        )
+        private static let iniSectionRegex = try! NSRegularExpression(pattern: #"^\s*\[[^\]]+\]"#, options: [.anchorsMatchLines])
+        private static let iniKeyRegex = try! NSRegularExpression(pattern: #"^\s*([A-Za-z0-9_.\-]+)(?=\s*[:=])"#, options: [.anchorsMatchLines])
+        private static let iniCommentRegex = try! NSRegularExpression(pattern: #"[#;].*$"#, options: [.anchorsMatchLines])
+        private static let sqlCommentRegex = try! NSRegularExpression(pattern: #"--.*$"#, options: [.anchorsMatchLines])
+        private static let cPreprocessorRegex = try! NSRegularExpression(pattern: #"^\s*#\s*(?:include|define|ifdef|ifndef|endif|pragma|region|endregion)\b.*$"#, options: [.anchorsMatchLines])
+        private static let logTimestampRegex = try! NSRegularExpression(
+            pattern: #"\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+\-]\d{2}:?\d{2})?\b|\b\d{2}:\d{2}:\d{2}(?:[.,]\d+)?\b"#
+        )
+        private static let logErrorRegex = try! NSRegularExpression(pattern: #"\b(ERROR|FATAL|CRITICAL|SEVERE|PANIC|EXCEPTION|FAIL|FAILED)\b"#, options: [.caseInsensitive])
+        private static let logWarnRegex = try! NSRegularExpression(pattern: #"\b(WARN|WARNING|DEPRECATED|TIMEOUT|RETRY)\b"#, options: [.caseInsensitive])
+        private static let logInfoRegex = try! NSRegularExpression(pattern: #"\b(INFO|NOTICE|OK|SUCCESS|READY|STARTED|COMPLETED)\b"#, options: [.caseInsensitive])
+        private static let logDebugRegex = try! NSRegularExpression(pattern: #"\b(DEBUG|TRACE|VERBOSE)\b"#, options: [.caseInsensitive])
         private static let slashCommentRegex = try! NSRegularExpression(pattern: #"//.*$"#, options: [.anchorsMatchLines])
         private static let hashCommentRegex = try! NSRegularExpression(pattern: #"#.*$"#, options: [.anchorsMatchLines])
         private static let xmlTagRegex = try! NSRegularExpression(pattern: #"</?[A-Za-z0-9_:\-.]+|\s+[A-Za-z0-9_:\-]+(?==)|/?>"#)
@@ -1700,14 +1716,51 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
                     }
                     lineStartOffset += nsLine.length + 1
                 }
+            } else if lang == .logFile {
+                for m in Self.genericStringRegex.matches(in: text, options: [], range: targetRange) {
+                    storage.addAttributes([.foregroundColor: colors.stringLiteral, .font: regularFont], range: m.range)
+                }
+                for m in Self.logTimestampRegex.matches(in: text, options: [], range: targetRange) {
+                    storage.addAttributes([.foregroundColor: colors.variableScoped, .font: regularFont], range: m.range)
+                }
+                for m in Self.logDebugRegex.matches(in: text, options: [], range: targetRange) {
+                    storage.addAttributes([.foregroundColor: colors.comment, .font: regularFont], range: m.range)
+                }
+                for m in Self.logInfoRegex.matches(in: text, options: [], range: targetRange) {
+                    storage.addAttributes([.foregroundColor: colors.cmdlet, .font: semiboldFont], range: m.range)
+                }
+                for m in Self.logWarnRegex.matches(in: text, options: [], range: targetRange) {
+                    storage.addAttributes([.foregroundColor: NSColor.systemOrange, .font: semiboldFont], range: m.range)
+                }
+                for m in Self.logErrorRegex.matches(in: text, options: [], range: targetRange) {
+                    storage.addAttributes([.foregroundColor: NSColor.systemRed, .font: semiboldFont], range: m.range)
+                }
             } else {
                 // Fast regex highlighting over targetRange (full file or huge-file visible window)
                 for m in Self.genericNumberRegex.matches(in: text, options: [], range: targetRange) {
                     storage.addAttribute(.foregroundColor, value: colors.number, range: m.range)
                 }
-                if lang == .swift || lang == .kotlin {
+                if lang == .swift || lang == .kotlin || lang == .javascript || lang == .cFamily {
                     for m in Self.swiftKeywordsRegex.matches(in: text, options: [], range: targetRange) {
                         storage.addAttributes([.foregroundColor: colors.keyword, .font: semiboldFont], range: m.range)
+                    }
+                }
+                if lang == .cFamily {
+                    for m in Self.cPreprocessorRegex.matches(in: text, options: [], range: targetRange) {
+                        storage.addAttributes([.foregroundColor: colors.regionDirective, .font: semiboldFont], range: m.range)
+                    }
+                }
+                if lang == .sql {
+                    for m in Self.sqlKeywordsRegex.matches(in: text, options: [], range: targetRange) {
+                        storage.addAttributes([.foregroundColor: colors.keyword, .font: semiboldFont], range: m.range)
+                    }
+                }
+                if lang == .iniConfig {
+                    for m in Self.iniSectionRegex.matches(in: text, options: [], range: targetRange) {
+                        storage.addAttributes([.foregroundColor: colors.cmdlet, .font: semiboldFont], range: m.range)
+                    }
+                    for m in Self.iniKeyRegex.matches(in: text, options: [], range: targetRange) {
+                        storage.addAttributes([.foregroundColor: colors.variableNormal, .font: regularFont], range: m.range)
                     }
                 }
                 if lang == .xml || lang == .htmlCss {
@@ -1720,13 +1773,23 @@ private struct MacCodeEditorRepresentable: NSViewRepresentable {
                 for m in stringMatches {
                     storage.addAttributes([.foregroundColor: colors.stringLiteral, .font: regularFont], range: m.range)
                 }
-                if lang == .swift || lang == .kotlin {
+                if lang == .swift || lang == .kotlin || lang == .javascript || lang == .cFamily || lang == .json {
                     for m in Self.slashCommentRegex.matches(in: text, options: [], range: targetRange)
                     where !stringRanges.contains(where: { NSLocationInRange(m.range.location, $0) }) {
                         storage.addAttributes([.foregroundColor: colors.comment, .font: regularFont], range: m.range)
                     }
                 } else if lang == .python || lang == .shellBash || lang == .yaml {
                     for m in Self.hashCommentRegex.matches(in: text, options: [], range: targetRange)
+                    where !stringRanges.contains(where: { NSLocationInRange(m.range.location, $0) }) {
+                        storage.addAttributes([.foregroundColor: colors.comment, .font: regularFont], range: m.range)
+                    }
+                } else if lang == .iniConfig {
+                    for m in Self.iniCommentRegex.matches(in: text, options: [], range: targetRange)
+                    where !stringRanges.contains(where: { NSLocationInRange(m.range.location, $0) }) {
+                        storage.addAttributes([.foregroundColor: colors.comment, .font: regularFont], range: m.range)
+                    }
+                } else if lang == .sql {
+                    for m in Self.sqlCommentRegex.matches(in: text, options: [], range: targetRange)
                     where !stringRanges.contains(where: { NSLocationInRange(m.range.location, $0) }) {
                         storage.addAttributes([.foregroundColor: colors.comment, .font: regularFont], range: m.range)
                     }

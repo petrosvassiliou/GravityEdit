@@ -9,10 +9,10 @@ public struct NewDocumentSheetView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var baseName: String = ""
-    @State private var selectedLanguage: SyntaxLanguage = .powershell
+    @State private var selectedLanguage: SyntaxLanguage = .plainText
     @State private var selectedEncoding: DocumentEncoding = .utf8
     @State private var selectedLineEnding: LineEnding = .lf
-    @State private var includeStarterTemplate: Bool = true
+    @State private var includeStarterTemplate: Bool = false
 
     private var previewFileName: String {
         let untitledIndex = vm.documents.filter { !$0.isScratchpad }.count + 1
@@ -51,6 +51,8 @@ public struct NewDocumentSheetView: View {
                     }
                     if newLang == .plainText {
                         includeStarterTemplate = false
+                    } else if baseName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        includeStarterTemplate = true
                     }
                 }
                 Picker(vm.tr(.charEncodingLabel), selection: $selectedEncoding) {
@@ -228,6 +230,26 @@ public struct FindReplaceSheetView: View {
                 Button(vm.tr(.replaceAll)) { vm.replaceAllInDocument() }
                     .buttonStyle(.bordered)
                 Spacer()
+                Button {
+                    vm.bookmarkMatchingLinesInDocument()
+                } label: {
+                    Label(vm.tr(.bookmarkMatchingLines), systemImage: "bookmark.fill")
+                }
+                .buttonStyle(.bordered)
+
+                Menu {
+                    Button(vm.tr(.copyBookmarkedLines)) { vm.copyBookmarkedLinesInDocument() }
+                    Button(vm.tr(.cutBookmarkedLines)) { vm.cutBookmarkedLinesInDocument() }
+                    Button(vm.tr(.deleteBookmarkedLines), role: .destructive) { vm.deleteBookmarkedLinesInDocument() }
+                    Button(vm.tr(.keepOnlyBookmarkedLines)) { vm.keepOnlyBookmarkedLinesInDocument() }
+                    Divider()
+                    Button(vm.tr(.invertBookmarks)) { vm.invertBookmarksInFocusedDocument() }
+                    Button(vm.tr(.clearBookmarks)) { vm.clearBookmarksInFocusedDocument() }
+                } label: {
+                    Label(vm.tr(.bookmarkLinesMenu), systemImage: "bookmark.circle")
+                }
+                .fixedSize()
+
                 Button(vm.tr(.extractMatchesToNewDoc)) {
                     vm.extractMatchesToNewDocument()
                 }

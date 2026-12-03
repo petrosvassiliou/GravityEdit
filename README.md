@@ -2,7 +2,7 @@
 
 # GravityEdit
 
-**The 1:1 PowerShell-First BBEdit Workbench — Engineered Natively for macOS (Apple Liquid Glass) and Googlebook OS & Android (Material 3 Expressive)**
+**Fast, Zero-Bloat Native Text & Code Editor (Notepad++ & BBEdit Style) — Built Natively for macOS and Googlebook OS & Android**
 
 [![Latest Release](https://img.shields.io/github/v/release/petrosvassiliou/GravityEdit?style=for-the-badge&color=26469C&label=Latest%20Release)](https://github.com/petrosvassiliou/GravityEdit/releases/latest)
 [![macOS CI](https://img.shields.io/github/actions/workflow/status/petrosvassiliou/GravityEdit/macos-ci.yml?branch=main&style=for-the-badge&logo=apple&label=macOS%20CI)](https://github.com/petrosvassiliou/GravityEdit/actions/workflows/macos-ci.yml)
@@ -11,7 +11,7 @@
 [![Compose M3](https://img.shields.io/badge/Android-Material%203%20Expressive-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](#android--googlebook-os-edition-material-3-expressive)
 
 <p align="center">
-  <a href="https://github.com/petrosvassiliou/GravityEdit/releases/latest"><strong>⬇ Download macOS DMG &amp; Android APK (v1.6.2)</strong></a>
+  <a href="https://github.com/petrosvassiliou/GravityEdit/releases/latest"><strong>⬇ Download macOS DMG &amp; Android APK (v1.7.0)</strong></a>
   &nbsp;•&nbsp;
   <a href="#macos-edition-apple-liquid-glass--sparkle-2-auto-updates">macOS Liquid Glass</a>
   &nbsp;•&nbsp;
@@ -30,7 +30,7 @@
 
 ## Overview
 
-**GravityEdit** brings the rock-solid text engineering philosophy of **BBEdit** (*zero bloat, instant startup, industrial PCRE regex, deterministic text pipelines*) paired with a **first-class PowerShell AST, syntax, inline completion, and `PSScriptAnalyzer`-grade diagnostic engine** to two native desktop & mobile ecosystems:
+**GravityEdit** combines the everyday speed and ergonomics of **Notepad++** and **BBEdit** (*instant `Untitled.txt` tabs, hot-exit unsaved tab persistence, industrial PCRE regex, bookmark-line log filtering, column block editing, and deterministic text pipelines*) with multi-language syntax highlighting (`Plain Text`, `Log Files`, `Markdown`, `INI/TOML/Conf`, `JSON`, `YAML`, `XML`, `SQL`, `JavaScript/TypeScript`, `Python`, `C/C++/C#`, `Swift`, `Kotlin`, `Shell`) and context-aware **PowerShell** tooling:
 
 1. **GravityEdit for macOS (`com.gravityedit.mac`)** — 100% native **Swift, SwiftUI, and AppKit (`NSTextView` + `NSRulerView`)** engineered for **macOS 26 Tahoe Liquid Glass** (with graceful vibrancy fallback on macOS 15 Sequoia), full Apple Human Interface Guidelines compliance, native Menu Bar commands, and **in-app automatic updates** powered by **Sparkle 2 + CryptoKit SHA-256**.
 2. **GravityEdit for Googlebook OS & Android (`com.gravityedit.app`)** — 100% native **Kotlin & Jetpack Compose (Material 3 Expressive)** with adaptive freeform desktop/tablet/mobile layouts and **Google Play Protect–compliant (`0` sensitive permissions)** update verification.
@@ -210,7 +210,7 @@ Full desktop layout featuring the Expressive `NavigationRail`, drag-resizable **
 | Column / Rectangular Block Edit | `⌃⇧B` (or `⌥`-drag) | `Ctrl + Shift + B` |
 | Toggle / Next / Prev Bookmark | `⌘F2` • `F2` • `⇧F2` | `Ctrl + F2` • `F2` • `Shift + F2` |
 | Live Log Tail Mode | `⌃⌘L` | Overflow → Live Log Tail |
-| Check for Software Updates | `⌥⌘U` (or `v1.6.2` button) | Tap `v1.6.2` button |
+| Check for Software Updates | `⌥⌘U` (or `v1.7.0` button) | Tap `v1.7.0` button |
 | Settings | `⌘,` | Sidebar / Overflow Settings |
 
 ---
@@ -245,13 +245,13 @@ brew install --cask gravityedit
 ```
 
 **Option B — Direct DMG Download:**
-1. Download **`GravityEdit-macOS-v1.6.2.dmg`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest).
+1. Download **`GravityEdit-macOS-v1.7.0.dmg`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest).
 2. Open the disk image and drag **`GravityEdit.app`** to **`/Applications`**.
 3. *(Optional CLI Helper)* Symlink the bundled `gravity` tool (`sudo ln -sf "/Applications/GravityEdit.app/Contents/MacOS/gravity" /usr/local/bin/gravity`) to open `gravity script.ps1:42`, `--diff`, or pipe stdin (`pwsh -c ... | gravity`).
 4. *(First launch without Apple Notarization)* If macOS Gatekeeper prompts on an unsigned/ad-hoc GitHub build, Control-click **`GravityEdit.app`** → **Open** (or run `xattr -dr com.apple.quarantine /Applications/GravityEdit.app`). Subsequent updates can be installed directly inside the app via **GravityEdit → Check for Updates…** (`⌥⌘U`)!
 
 ### Android & Googlebook OS (Android 8.0+ / API 26+)
-1. Download **`GravityEdit-v1.6.2.apk`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest) and open to install or upgrade in-place.
+1. Download **`GravityEdit-v1.7.0.apk`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest) and open to install or upgrade in-place.
 
 ---
 

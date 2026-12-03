@@ -904,10 +904,31 @@ object PowerShellEngine {
 
             when (language) {
                 SyntaxLanguage.POWERSHELL -> applyPowerShellSpans(line, lineLexState, palette)
+                SyntaxLanguage.LOG_FILE -> applyLogFileSpans(line, palette)
+                SyntaxLanguage.INI_CONFIG -> applyIniConfigSpans(line, palette)
                 SyntaxLanguage.JSON -> applyJsonSpans(line, palette)
                 SyntaxLanguage.XML, SyntaxLanguage.HTML_CSS -> applyXmlHtmlSpans(line, palette)
                 SyntaxLanguage.YAML -> applyYamlSpans(line, palette)
                 SyntaxLanguage.MARKDOWN -> applyMarkdownSpans(line, palette)
+                SyntaxLanguage.SQL -> applyGenericCodeSpans(
+                    line = line,
+                    palette = palette,
+                    keywords = SQL_KEYWORDS,
+                    commentPrefix = "--",
+                    caseInsensitiveKeywords = true
+                )
+                SyntaxLanguage.JAVASCRIPT -> applyGenericCodeSpans(
+                    line = line,
+                    palette = palette,
+                    keywords = JS_TS_KEYWORDS,
+                    commentPrefix = "//"
+                )
+                SyntaxLanguage.C_FAMILY, SyntaxLanguage.SWIFT -> applyGenericCodeSpans(
+                    line = line,
+                    palette = palette,
+                    keywords = C_SWIFT_KEYWORDS,
+                    commentPrefix = "//"
+                )
                 SyntaxLanguage.PYTHON -> applyGenericCodeSpans(
                     line = line,
                     palette = palette,
@@ -1198,12 +1219,95 @@ object PowerShellEngine {
         "cd", "pwd", "test", "true", "false"
     )
 
+    private val SQL_KEYWORDS = setOf(
+        "select", "from", "where", "join", "left", "right", "inner", "outer", "full", "on",
+        "as", "and", "or", "not", "in", "is", "null", "like", "between", "exists", "insert",
+        "into", "values", "update", "set", "delete", "create", "alter", "drop", "table",
+        "view", "index", "trigger", "function", "procedure", "primary", "key", "foreign",
+        "references", "unique", "default", "order", "group", "by", "having", "limit", "offset",
+        "distinct", "union", "all", "case", "when", "then", "else", "end", "begin", "commit",
+        "rollback", "count", "sum", "avg", "min", "max"
+    )
+
+    private val JS_TS_KEYWORDS = setOf(
+        "const", "let", "var", "function", "async", "await", "class", "interface", "type",
+        "enum", "import", "export", "from", "default", "return", "if", "else", "switch",
+        "case", "for", "of", "in", "while", "do", "try", "catch", "finally", "throw", "new",
+        "this", "super", "true", "false", "null", "undefined", "typeof", "instanceof", "void"
+    )
+
+    private val C_SWIFT_KEYWORDS = setOf(
+        "include", "define", "ifdef", "ifndef", "endif", "pragma", "import", "namespace",
+        "using", "struct", "class", "enum", "protocol", "extension", "func", "init", "void",
+        "int", "long", "short", "char", "float", "double", "bool", "string", "auto", "var",
+        "let", "const", "static", "public", "private", "protected", "internal", "virtual",
+        "override", "final", "if", "else", "guard", "switch", "case", "default", "for",
+        "while", "do", "return", "break", "continue", "try", "catch", "throw", "throws",
+        "async", "await", "new", "true", "false", "null", "nil", "self", "this"
+    )
+
+    private val LOG_TIMESTAMP_REGEX = Regex("""\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}([.,]\d+)?(Z|[+\-]\d{2}:?\d{2})?\b|\b\d{2}:\d{2}:\d{2}([.,]\d+)?\b""")
+    private val LOG_ERROR_REGEX = Regex("""\b(ERROR|FATAL|CRITICAL|SEVERE|PANIC|EXCEPTION|FAIL|FAILED)\b""", RegexOption.IGNORE_CASE)
+    private val LOG_WARN_REGEX = Regex("""\b(WARN|WARNING|DEPRECATED|TIMEOUT|RETRY)\b""", RegexOption.IGNORE_CASE)
+    private val LOG_INFO_REGEX = Regex("""\b(INFO|NOTICE|OK|SUCCESS|READY|STARTED|COMPLETED)\b""", RegexOption.IGNORE_CASE)
+    private val LOG_DEBUG_REGEX = Regex("""\b(DEBUG|TRACE|VERBOSE)\b""", RegexOption.IGNORE_CASE)
+    private val INI_KEY_REGEX = Regex("""^\s*([A-Za-z0-9_.\-]+)(?=\s*[:=])""")
+
+    private fun AnnotatedString.Builder.applyLogFileSpans(
+        line: String,
+        palette: EditorSyntaxPalette
+    ) {
+        for (m in GENERIC_STRING_REGEX.findAll(line)) {
+            addStyle(SpanStyle(color = palette.stringLiteral), m.range.first, m.range.last + 1)
+        }
+        for (m in LOG_TIMESTAMP_REGEX.findAll(line)) {
+            addStyle(SpanStyle(color = palette.variableScoped), m.range.first, m.range.last + 1)
+        }
+        for (m in LOG_DEBUG_REGEX.findAll(line)) {
+            addStyle(SpanStyle(color = palette.comment), m.range.first, m.range.last + 1)
+        }
+        for (m in LOG_INFO_REGEX.findAll(line)) {
+            addStyle(SpanStyle(color = palette.cmdlet, fontWeight = FontWeight.SemiBold), m.range.first, m.range.last + 1)
+        }
+        for (m in LOG_WARN_REGEX.findAll(line)) {
+            addStyle(SpanStyle(color = palette.variableNormal, fontWeight = FontWeight.Bold), m.range.first, m.range.last + 1)
+        }
+        for (m in LOG_ERROR_REGEX.findAll(line)) {
+            addStyle(SpanStyle(color = palette.variableAutomatic, fontWeight = FontWeight.Bold), m.range.first, m.range.last + 1)
+        }
+    }
+
+    private fun AnnotatedString.Builder.applyIniConfigSpans(
+        line: String,
+        palette: EditorSyntaxPalette
+    ) {
+        val trimmed = line.trim()
+        if (trimmed.startsWith("#") || trimmed.startsWith(";")) {
+            addStyle(SpanStyle(color = palette.comment, fontStyle = FontStyle.Italic), 0, line.length)
+            return
+        }
+        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+            addStyle(SpanStyle(color = palette.cmdlet, fontWeight = FontWeight.SemiBold), 0, line.length)
+            return
+        }
+        for (m in GENERIC_NUMBER_REGEX.findAll(line)) {
+            addStyle(SpanStyle(color = palette.number), m.range.first, m.range.last + 1)
+        }
+        for (m in INI_KEY_REGEX.findAll(line)) {
+            addStyle(SpanStyle(color = palette.variableNormal), m.range.first, m.range.last + 1)
+        }
+        for (m in GENERIC_STRING_REGEX.findAll(line)) {
+            addStyle(SpanStyle(color = palette.stringLiteral), m.range.first, m.range.last + 1)
+        }
+    }
+
     private fun AnnotatedString.Builder.applyGenericCodeSpans(
         line: String,
         palette: EditorSyntaxPalette,
         keywords: Set<String>,
         commentPrefix: String,
-        highlightDollarVars: Boolean = false
+        highlightDollarVars: Boolean = false,
+        caseInsensitiveKeywords: Boolean = false
     ) {
         val commentIdx = line.indexOf(commentPrefix)
         val codeEnd = if (commentIdx >= 0) commentIdx else line.length
@@ -1213,13 +1317,14 @@ object PowerShellEngine {
             addStyle(SpanStyle(color = palette.number), m.range.first, m.range.last + 1)
         }
         for (m in GENERIC_WORD_REGEX.findAll(codeSegment)) {
-            if (m.value in keywords) {
+            val probe = if (caseInsensitiveKeywords) m.value.lowercase() else m.value
+            if (probe in keywords) {
                 addStyle(
                     SpanStyle(color = palette.keyword, fontWeight = FontWeight.SemiBold),
                     m.range.first,
                     m.range.last + 1
                 )
-            } else if (m.value.firstOrNull()?.isUpperCase() == true) {
+            } else if (!caseInsensitiveKeywords && m.value.firstOrNull()?.isUpperCase() == true) {
                 addStyle(SpanStyle(color = palette.typeAttribute), m.range.first, m.range.last + 1)
             }
         }
@@ -1265,6 +1370,7 @@ object PowerShellEngine {
         if (content.isEmpty()) return emptyList()
         when (language) {
             SyntaxLanguage.PLAIN_TEXT,
+            SyntaxLanguage.LOG_FILE,
             SyntaxLanguage.JSON,
             SyntaxLanguage.XML,
             SyntaxLanguage.YAML,
@@ -1762,6 +1868,64 @@ object PowerShellEngine {
                     }
                 }
 
+                SyntaxLanguage.INI_CONFIG -> {
+                    if (!trimmed.startsWith("#") && !trimmed.startsWith(";") &&
+                        trimmed.startsWith("[") && trimmed.endsWith("]") && trimmed.length > 2
+                    ) {
+                        val sectionName = trimmed.substring(1, trimmed.length - 1).trim()
+                        if (sectionName.isNotEmpty()) {
+                            symbols.add(
+                                AstSymbol(
+                                    name = sectionName,
+                                    kind = SymbolKind.SECTION,
+                                    lineIndex = lineIdx,
+                                    lineNumber = lineIdx + 1,
+                                    signature = "[$sectionName]"
+                                )
+                            )
+                        }
+                    }
+                }
+
+                SyntaxLanguage.SQL -> {
+                    if (!trimmed.startsWith("--")) {
+                        val sqlMatch = Regex(
+                            """^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?(TABLE|VIEW|FUNCTION|PROCEDURE|INDEX|TRIGGER)\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z0-9_."`\[\]]+)""",
+                            RegexOption.IGNORE_CASE
+                        ).find(line)
+                        if (sqlMatch != null) {
+                            val name = sqlMatch.groupValues[2]
+                            val header = sqlMatch.value.trim().replace(Regex("\\s+"), " ")
+                            symbols.add(
+                                AstSymbol(
+                                    name = name,
+                                    kind = SymbolKind.DATA_TABLE,
+                                    lineIndex = lineIdx,
+                                    lineNumber = lineIdx + 1,
+                                    signature = header
+                                )
+                            )
+                        }
+                    }
+                }
+
+                SyntaxLanguage.JAVASCRIPT, SyntaxLanguage.C_FAMILY, SyntaxLanguage.SWIFT -> {
+                    if (!trimmed.startsWith("//") && !trimmed.startsWith("/*") && !trimmed.startsWith("*")) {
+                        val fnMatch = Regex("""^\s*(?:export\s+)?(?:default\s+)?(?:public\s+|private\s+|internal\s+|static\s+|async\s+)*(?:function|func)\s+([A-Za-z_$][A-Za-z0-9_$]*)""").find(line)
+                        if (fnMatch != null) {
+                            val name = fnMatch.groupValues[1]
+                            symbols.add(AstSymbol(name = name, kind = SymbolKind.FUNCTION, lineIndex = lineIdx, lineNumber = lineIdx + 1, signature = "$name()"))
+                        } else {
+                            val clsMatch = Regex("""^\s*(?:export\s+)?(?:public\s+|private\s+|internal\s+|abstract\s+|final\s+)*(class|struct|interface|enum)\s+([A-Za-z_][A-Za-z0-9_]*)""").find(line)
+                            if (clsMatch != null) {
+                                val kw = clsMatch.groupValues[1]
+                                val name = clsMatch.groupValues[2]
+                                symbols.add(AstSymbol(name = name, kind = SymbolKind.CLASS, lineIndex = lineIdx, lineNumber = lineIdx + 1, signature = "$kw $name"))
+                            }
+                        }
+                    }
+                }
+
                 else -> Unit
             }
         }
@@ -2036,7 +2200,7 @@ object PowerShellEngine {
         content: String,
         language: SyntaxLanguage = SyntaxLanguage.POWERSHELL
     ): List<FoldRegion> {
-        if (content.isEmpty() || language == SyntaxLanguage.PLAIN_TEXT) return emptyList()
+        if (content.isEmpty() || language == SyntaxLanguage.PLAIN_TEXT || language == SyntaxLanguage.LOG_FILE) return emptyList()
         if (content.isBlank()) return emptyList()
         val lines = content.split('\n').map { it.trimEnd('\r') }
         val lineStates = computeLineStates(lines, language)

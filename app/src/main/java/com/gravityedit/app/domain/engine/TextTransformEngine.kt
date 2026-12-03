@@ -1041,4 +1041,190 @@ object TextTransformEngine {
         }
         return modified to scanned
     }
+
+    // =========================================================================
+    // 17. NOTEPAD++ BOOKMARK LINE FILTERING & BLANK / LINE OPERATIONS
+    // =========================================================================
+
+    fun bookmarkLinesMatching(
+        text: String,
+        options: com.gravityedit.app.domain.model.SearchOptions
+    ): Set<Int> {
+        if (options.query.isEmpty()) return emptySet()
+        val normalized = LineEnding.normalizeToLf(text)
+        val matches = FindReplaceEngine.findAllMatches(normalized, options)
+        return matches.map { it.lineNumber }.toSet()
+    }
+
+    fun extractBookmarkedLines(
+        text: String,
+        bookmarkedLines: Set<Int>
+    ): String {
+        if (bookmarkedLines.isEmpty()) return ""
+        val lines = LineEnding.normalizeToLf(text).split('\n')
+        return lines.filterIndexed { idx, _ -> (idx + 1) in bookmarkedLines }.joinToString("\n")
+    }
+
+    fun deleteBookmarkedLines(
+        text: String,
+        bookmarkedLines: Set<Int>
+    ): Pair<String, Int> {
+        val normalized = LineEnding.normalizeToLf(text)
+        if (bookmarkedLines.isEmpty()) return normalized to 0
+        val lines = normalized.split('\n')
+        val kept = ArrayList<String>(lines.size)
+        var removed = 0
+        for ((idx, line) in lines.withIndex()) {
+            if ((idx + 1) in bookmarkedLines) {
+                removed++
+            } else {
+                kept.add(line)
+            }
+        }
+        return kept.joinToString("\n") to removed
+    }
+
+    fun keepOnlyBookmarkedLines(
+        text: String,
+        bookmarkedLines: Set<Int>
+    ): Pair<String, Int> {
+        val normalized = LineEnding.normalizeToLf(text)
+        if (bookmarkedLines.isEmpty()) return "" to 0
+        val lines = normalized.split('\n')
+        val kept = lines.filterIndexed { idx, _ -> (idx + 1) in bookmarkedLines }
+        return kept.joinToString("\n") to kept.size
+    }
+
+    fun invertBookmarks(
+        lineCount: Int,
+        bookmarkedLines: Set<Int>
+    ): Set<Int> {
+        val total = lineCount.coerceAtLeast(1)
+        val inverted = LinkedHashSet<Int>(total)
+        for (ln in 1..total) {
+            if (ln !in bookmarkedLines) inverted.add(ln)
+        }
+        return inverted
+    }
+
+    fun removeEmptyLines(
+        text: String,
+        includeWhitespaceOnly: Boolean = false
+    ): String {
+        val lines = LineEnding.normalizeToLf(text).split('\n')
+        return lines.filter { line ->
+            if (includeWhitespaceOnly) line.isNotBlank() else line.isNotEmpty()
+        }.joinToString("\n")
+    }
+
+    fun trimLeadingWhitespace(text: String): String =
+        LineEnding.normalizeToLf(text).split('\n').joinToString("\n") { line ->
+            line.dropWhile { it == ' ' || it == '\t' }
+        }
+
+    fun trimLeadingAndTrailingWhitespace(text: String): String =
+        LineEnding.normalizeToLf(text).split('\n').joinToString("\n") { line ->
+            line.trim(' ', '\t')
+        }
+
+    fun eolToSpace(text: String): String =
+        LineEnding.normalizeToLf(text).split('\n').joinToString(" ")
+
+    fun removeUnnecessaryBlankAndEol(text: String): String =
+        LineEnding.normalizeToLf(text)
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+
+    fun joinLines(text: String): String {
+        val lines = LineEnding.normalizeToLf(text).split('\n')
+        if (lines.size <= 1) return text
+        val sb = StringBuilder(lines[0].trimEnd(' ', '\t'))
+        for (idx in 1..lines.lastIndex) {
+            val trimmedLead = lines[idx].dropWhile { it == ' ' || it == '\t' }
+            if (sb.isEmpty()) {
+                sb.append(trimmedLead)
+            } else if (trimmedLead.isNotEmpty()) {
+                sb.append(' ').append(trimmedLead)
+            }
+        }
+        return sb.toString()
+    }
+
+    fun moveLines(
+        text: String,
+        selectionStart: Int,
+        selectionEnd: Int,
+        moveUp: Boolean
+    ): Triple<String, Int, Int> {
+        val normalized = LineEnding.normalizeToLf(text)
+        val lines = normalized.split('\n').toMutableList()
+        if (lines.size <= 1) return Triple(normalized, selectionStart, selectionEnd)
+
+        val safeStart = selectionStart.coerceIn(0, normalized.length)
+        val safeEnd = selectionEnd.coerceIn(safeStart, normalized.length)
+        val lineStarts = IntArray(lines.size)
+        var offset = 0
+        for (i in lines.indices) {
+            lineStarts[i] = offset
+            offset += lines[i].length + 1
+        }
+        fun lineIdxFor(charPos: Int): Int {
+            var idx = 0
+            for (i in lineStarts.indices) {
+                if (charPos >= lineStarts[i]) idx = i else break
+            }
+            return idx
+        }
+        val startLine = lineIdxFor(safeStart)
+        var endLine = lineIdxFor(safeEnd)
+        if (safeEnd > safeStart && endLine > startLine && safeEnd == lineStarts[endLine]) {
+            endLine--
+        }
+        val relStart = safeStart - lineStarts[startLine]
+        val selLen = safeEnd - safeStart
+
+        return if (moveUp) {
+            if (startLine == 0) return Triple(normalized, safeStart, safeEnd)
+            val displaced = lines.removeAt(startLine - 1)
+            lines.add(endLine, displaced)
+            val updated = lines.joinToString("\n")
+            val newStart = lineStarts[startLine - 1] + relStart
+            Triple(updated, newStart, newStart + selLen)
+        } else {
+            if (endLine >= lines.lastIndex) return Triple(normalized, safeStart, safeEnd)
+            val displaced = lines.removeAt(endLine + 1)
+            lines.add(startLine, displaced)
+            val updated = lines.joinToString("\n")
+            val newStart = lineStarts[startLine] + displaced.length + 1 + relStart
+            Triple(updated, newStart, newStart + selLen)
+        }
+    }
+
+    private val NATURAL_TOKEN_REGEX = Regex("(\\d+)|(\\D+)")
+
+    fun sortLinesNatural(text: String, ascending: Boolean = true): String {
+        val lines = LineEnding.normalizeToLf(text).split('\n')
+        if (lines.size <= 1) return text
+        val comparator = Comparator<String> { a, b ->
+            val ta = NATURAL_TOKEN_REGEX.findAll(a).map { it.value }.toList()
+            val tb = NATURAL_TOKEN_REGEX.findAll(b).map { it.value }.toList()
+            val minSize = minOf(ta.size, tb.size)
+            for (i in 0 until minSize) {
+                val pa = ta[i]
+                val pb = tb[i]
+                val na = pa.toBigIntegerOrNull()
+                val nb = pb.toBigIntegerOrNull()
+                val cmp = if (na != null && nb != null) {
+                    na.compareTo(nb).let { if (it != 0) it else pa.length.compareTo(pb.length) }
+                } else {
+                    pa.compareTo(pb, ignoreCase = true).let { if (it != 0) it else pa.compareTo(pb) }
+                }
+                if (cmp != 0) return@Comparator if (ascending) cmp else -cmp
+            }
+            val lenCmp = ta.size.compareTo(tb.size)
+            if (ascending) lenCmp else -lenCmp
+        }
+        return lines.sortedWith(comparator).joinToString("\n")
+    }
 }

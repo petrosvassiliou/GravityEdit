@@ -3,49 +3,64 @@ import Foundation
 // MARK: - Syntax Languages, Encodings & Line Endings
 
 public enum SyntaxLanguage: String, CaseIterable, Codable, Identifiable, Sendable {
-    case powershell = "POWERSHELL"
-    case swift = "SWIFT"
-    case json = "JSON"
-    case xml = "XML"
-    case yaml = "YAML"
-    case markdown = "MARKDOWN"
-    case python = "PYTHON"
-    case kotlin = "KOTLIN"
-    case htmlCss = "HTML_CSS"
-    case shellBash = "SHELL_BASH"
     case plainText = "PLAIN_TEXT"
+    case logFile = "LOG_FILE"
+    case markdown = "MARKDOWN"
+    case iniConfig = "INI_CONFIG"
+    case json = "JSON"
+    case yaml = "YAML"
+    case xml = "XML"
+    case htmlCss = "HTML_CSS"
+    case sql = "SQL"
+    case javascript = "JAVASCRIPT"
+    case python = "PYTHON"
+    case cFamily = "C_FAMILY"
+    case swift = "SWIFT"
+    case kotlin = "KOTLIN"
+    case shellBash = "SHELL_BASH"
+    case powershell = "POWERSHELL"
 
     public var id: String { rawValue }
 
     public var displayName: String {
         switch self {
-        case .powershell: return "PowerShell"
-        case .swift: return "Swift"
-        case .json: return "JSON"
-        case .xml: return "XML / Plist"
-        case .yaml: return "YAML"
-        case .markdown: return "Markdown"
-        case .python: return "Python"
-        case .kotlin: return "Kotlin"
-        case .htmlCss: return "HTML / CSS"
-        case .shellBash: return "Shell / Zsh"
         case .plainText: return "Plain Text"
+        case .logFile: return "Log File"
+        case .markdown: return "Markdown"
+        case .iniConfig: return "INI / Config / TOML"
+        case .json: return "JSON"
+        case .yaml: return "YAML"
+        case .xml: return "XML / Plist"
+        case .htmlCss: return "HTML / CSS"
+        case .sql: return "SQL"
+        case .javascript: return "JavaScript / TypeScript"
+        case .python: return "Python"
+        case .cFamily: return "C / C++ / C#"
+        case .swift: return "Swift"
+        case .kotlin: return "Kotlin"
+        case .shellBash: return "Shell / Zsh"
+        case .powershell: return "PowerShell"
         }
     }
 
     public var extensions: [String] {
         switch self {
-        case .powershell: return ["ps1", "psm1", "psd1"]
-        case .swift: return ["swift"]
-        case .json: return ["json", "jsonc"]
-        case .xml: return ["xml", "xsd", "svg", "plist", "csproj", "props"]
-        case .yaml: return ["yaml", "yml"]
+        case .plainText: return ["txt", "text", "log", "csv", "ini", "conf"]
+        case .logFile: return ["log", "out", "err", "trace"]
         case .markdown: return ["md", "markdown"]
-        case .python: return ["py", "pyw"]
-        case .kotlin: return ["kt", "kts"]
+        case .iniConfig: return ["ini", "conf", "cfg", "toml", "properties"]
+        case .json: return ["json", "jsonc"]
+        case .yaml: return ["yaml", "yml"]
+        case .xml: return ["xml", "xsd", "svg", "plist", "csproj", "props"]
         case .htmlCss: return ["html", "htm", "css"]
+        case .sql: return ["sql"]
+        case .javascript: return ["js", "mjs", "cjs", "ts", "tsx", "jsx"]
+        case .python: return ["py", "pyw"]
+        case .cFamily: return ["c", "h", "cpp", "hpp", "cc", "cs"]
+        case .swift: return ["swift"]
+        case .kotlin: return ["kt", "kts"]
         case .shellBash: return ["sh", "bash", "zsh", "env"]
-        case .plainText: return ["txt", "log", "csv", "ini", "conf"]
+        case .powershell: return ["ps1", "psm1", "psd1"]
         }
     }
 
@@ -55,10 +70,12 @@ public enum SyntaxLanguage: String, CaseIterable, Codable, Identifiable, Sendabl
 
     public var singleLineCommentPrefix: String? {
         switch self {
-        case .powershell, .yaml, .python, .shellBash, .plainText:
+        case .powershell, .yaml, .python, .shellBash, .iniConfig, .plainText, .logFile:
             return "#"
-        case .swift, .json, .kotlin:
+        case .swift, .json, .kotlin, .javascript, .cFamily:
             return "//"
+        case .sql:
+            return "--"
         case .xml, .markdown, .htmlCss:
             return nil
         }
@@ -66,24 +83,32 @@ public enum SyntaxLanguage: String, CaseIterable, Codable, Identifiable, Sendabl
 
     public var sfSymbolName: String {
         switch self {
-        case .powershell: return "terminal.fill"
-        case .swift: return "swift"
-        case .json: return "curlybraces"
-        case .xml: return "chevron.left.forwardslash.chevron.right"
-        case .yaml: return "list.bullet.indent"
-        case .markdown: return "text.document"
-        case .python: return "sparkles.rectangle.stack"
-        case .kotlin: return "k.square.fill"
-        case .htmlCss: return "globe"
-        case .shellBash: return "apple.terminal"
         case .plainText: return "doc.plaintext"
+        case .logFile: return "doc.text.magnifyingglass"
+        case .markdown: return "text.document"
+        case .iniConfig: return "slider.horizontal.3"
+        case .json: return "curlybraces"
+        case .yaml: return "list.bullet.indent"
+        case .xml: return "chevron.left.forwardslash.chevron.right"
+        case .htmlCss: return "globe"
+        case .sql: return "cylinder.split.1x2"
+        case .javascript: return "curlybraces.square"
+        case .python: return "sparkles.rectangle.stack"
+        case .cFamily: return "cpu"
+        case .swift: return "swift"
+        case .kotlin: return "k.square.fill"
+        case .shellBash: return "apple.terminal"
+        case .powershell: return "terminal.fill"
         }
     }
 
     public static func fromFileName(_ fileName: String) -> SyntaxLanguage {
         let ext = (fileName as NSString).pathExtension.lowercased()
         guard !ext.isEmpty else { return .plainText }
-        return allCases.first(where: { $0.extensions.contains(ext) }) ?? .plainText
+        if let specific = allCases.first(where: { $0 != .plainText && $0.extensions.contains(ext) }) {
+            return specific
+        }
+        return .plainText
     }
 }
 
@@ -545,7 +570,7 @@ public struct EditorDocument: Identifiable, Equatable, Codable, Sendable {
         content: String = "",
         savedContent: String = "",
         isScratchpad: Bool = false,
-        language: SyntaxLanguage = .powershell,
+        language: SyntaxLanguage = .plainText,
         encoding: DocumentEncoding = .utf8,
         lineEnding: LineEnding = .lf,
         selectionStart: Int = 0,
@@ -883,7 +908,7 @@ public struct ClippingExpansionContext: Equatable, Sendable {
     public init(
         selectedText: String = "",
         clipboardText: String = "",
-        fileName: String = "Untitled.ps1",
+        fileName: String = "Untitled.txt",
         userName: String = NSFullUserName().isEmpty ? NSUserName() : NSFullUserName(),
         baseIndentation: String = ""
     ) {

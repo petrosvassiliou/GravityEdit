@@ -270,4 +270,27 @@
     <string name="v150_grid_add_row">Riga</string>
     <string name="v150_grid_code_view">Vista codice</string>
     <string name="cd_delete_row">Elimina riga</string>
+    <string name="action_new_from_template">Nuovo da modello…</string>
+    <string name="action_move_line_up">Sposta riga in alto</string>
+    <string name="action_move_line_down">Sposta riga in basso</string>
+    <string name="action_join_lines">Unisci righe</string>
+    <string name="action_line_operations">Operazioni sulle righe</string>
+    <string name="action_blank_operations">Operazioni sugli spazi bianchi</string>
+    <string name="action_remove_empty_lines">Rimuovi righe vuote</string>
+    <string name="action_remove_blank_lines">Rimuovi righe bianche</string>
+    <string name="action_trim_leading_space">Rimuovi spazi iniziali</string>
+    <string name="action_trim_leading_trailing">Rimuovi spazi iniziali e finali</string>
+    <string name="action_eol_to_space">Fine riga in spazio</string>
+    <string name="action_remove_extra_blank_eol">Rimuovi spazi e a capo superflui</string>
+    <string name="action_sort_natural_asc">Ordina righe naturalmente (A → Z, 1 → 10)</string>
+    <string name="action_sort_natural_desc">Ordina righe naturalmente (Z → A, 10 → 1)</string>
+    <string name="action_bookmarks_menu">Segnalibri</string>
+    <string name="action_bookmark_matching">Aggiungi segnalibro alle righe corrispondenti</string>
+    <string name="action_copy_bookmarked">Copia righe con segnalibro</string>
+    <string name="action_cut_bookmarked">Taglia righe con segnalibro</string>
+    <string name="action_delete_bookmarked">Elimina righe con segnalibro</string>
+    <string name="action_keep_only_bookmarked">Rimuovi righe senza segnalibro</string>
+    <string name="action_invert_bookmarks">Inverti segnalibri</string>
+    <string name="action_clear_bookmarks">Cancella tutti i segnalibri</string>
+    <string name="action_powershell_tools">Strumenti PowerShell</string>
 </resources>

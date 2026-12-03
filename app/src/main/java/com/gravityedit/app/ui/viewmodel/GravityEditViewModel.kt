@@ -1,6 +1,9 @@
 package com.gravityedit.app.ui.viewmodel
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.appcompat.app.AppCompatDelegate
@@ -247,121 +250,27 @@ private val DEFAULT_TEXT_FACTORY_STEPS = listOf(
     TextFactoryStep(operationType = TextOperationType.FORMAT_PRETTIFY, enabled = false)
 )
 
-private val INITIAL_POWERSHELL_SCRIPT = """
-<#
-.SYNOPSIS
-    GravityEdit PowerShell Workspace Demonstration & Telemetry Inspector.
+private val INITIAL_WELCOME_NOTE = """
+Welcome to GravityEdit — Fast Native Text & Code Editor
+=======================================================
 
-.DESCRIPTION
-    Demonstrates first-class PowerShell syntax highlighting, AST Function Navigation,
-    code folding regions, expandable strings, and BBEdit Text Factory readiness.
+Quick Text-Editing Essentials (Notepad++ Style):
+• Instant Tabs (+ / Ctrl+N)  Open a clean Plain Text tab immediately — unsaved tabs auto-restore on launch.
+• Find, Regex & Bookmarks    Search/replace with PCRE Regex, or bookmark matching lines in 1 tap.
+• Bookmark Line Filtering    Copy, cut, delete, or keep ONLY bookmarked lines from Find & Replace or Menus.
+• Line & Blank Operations    Move lines up/down, duplicate, join, trim spaces, or strip blank lines.
+• Word Wrap & Symbols (¶)    Toggle Soft Wrap and visible spaces/tabs right from the top bar.
+• Column Block & Diff        Rectangular column selection/numbering and Side-by-Side Diff.
 
-.PARAMETER Environment
-    Target deployment environment (Production, Staging, Development).
-
-.EXAMPLE
-    PS> Invoke-GravityHealthCheck -Environment 'Production' -Verbose
-#>
-
-#region Configuration & Constants
-${'$'}script:DefaultTimeoutSec = 30
-${'$'}global:GravityTelemetryRoot = "${'$'}env:HOME/gravity-logs"
-#endregion
-
-class ServiceEndpoint {
-    [string]${'$'}Name
-    [uri]${'$'}EndpointUri
-    [int]${'$'}TimeoutSeconds
-
-    ServiceEndpoint([string]${'$'}name, [string]${'$'}uri, [int]${'$'}timeout) {
-        ${'$'}this.Name = ${'$'}name
-        ${'$'}this.EndpointUri = [uri]${'$'}uri
-        ${'$'}this.TimeoutSeconds = ${'$'}timeout
-    }
-}
-
-function Get-GravitySystemMetrics {
-    [CmdletBinding()]
-    [OutputType([pscustomobject])]
-    param (
-        [Parameter(Mandatory = ${'$'}false)]
-        [ValidateSet('Production', 'Staging', 'Development')]
-        [string]${'$'}Environment = 'Production',
-
-        [Parameter(Mandatory = ${'$'}false)]
-        [switch]${'$'}IncludeDiagnostics
-    )
-
-    ${'$'}timestamp = (Get-Date).ToString('O')
-    ${'$'}metrics = [ordered]@{
-        Environment = ${'$'}Environment
-        Timestamp   = ${'$'}timestamp
-        Runtime     = ${'$'}PSVersionTable.PSVersion.ToString()
-        ScriptRoot  = ${'$'}PSScriptRoot
-        Healthy     = ${'$'}true
-    }
-
-    if (${'$'}IncludeDiagnostics -and ${'$'}metrics.Healthy -eq ${'$'}true) {
-        Write-Verbose "Diagnostics collected for ${'$'}Environment at ${'$'}(Get-Date -Format 'HH:mm:ss')"
-    }
-
-    return [pscustomobject]${'$'}metrics
-}
-
-filter Select-CriticalEvents {
-    param (
-        [string]${'$'}SeverityPattern = '^(ERROR|CRITICAL|FATAL)'
-    )
-    if (${'$'}_.Severity -match ${'$'}SeverityPattern) {
-        ${'$'}PSItem
-    }
-}
-
-function Invoke-GravityHealthCheck {
-    [CmdletBinding(SupportsShouldProcess = ${'$'}true)]
-    param (
-        [Parameter(Mandatory = ${'$'}true, Position = 0)]
-        [string[]]${'$'}TargetHosts,
-
-        [Parameter(Mandatory = ${'$'}false)]
-        [int]${'$'}RetryCount = 3
-    )
-
-    begin {
-        Write-Host "Initializing GravityEdit health check across ${'$'}(${'$'}TargetHosts.Count) host(s)..."
-    }
-
-    process {
-        foreach (${'$'}hostName in ${'$'}TargetHosts) {
-            if (${'$'}PSCmdlet.ShouldProcess(${'$'}hostName, 'Execute HTTPS telemetry probe')) {
-                try {
-                    ${'$'}status = Get-GravitySystemMetrics -Environment 'Production' -IncludeDiagnostics
-                    Write-Output ${'$'}status
-                }
-                catch {
-                    Write-Error "Health check failed on ${'$'}hostName: ${'$'}(${'$'}_.Exception.Message)"
-                }
-            }
-        }
-    }
-}
+Multi-Language & Scripting Support:
+• Syntax highlighting for Plain Text, Log Files (.log), Markdown, INI/TOML/Conf, JSON, YAML, XML, SQL, JS/TS, Python, C/C++/C#, Swift, Kotlin, Shell, and PowerShell (.ps1 — with context-aware Run & Analyzer tools).
 """.trimIndent()
 
 private val INITIAL_SCRATCHPAD_CONTENT = """
-# =====================================================================
-# Scratchpad.ps1 — Persistent Auto-Saved PowerShell & Text Scratchpad
-# Any notes or quick scripts typed here are automatically persisted.
-# =====================================================================
-
-${'$'}items = @(
-    [pscustomobject]@{ Id = 101; Service = 'AuthGateway'; Status = 'Online'; LatencyMs = 12 }
-    [pscustomobject]@{ Id = 102; Service = 'SearchIndex'; Status = 'Degraded'; LatencyMs = 248 }
-    [pscustomobject]@{ Id = 103; Service = 'StorageNode'; Status = 'Online'; LatencyMs = 9 }
-)
-
-${'$'}items | Where-Object { ${'$'}_.LatencyMs -lt 50 } | ForEach-Object {
-    "Service [${'$'}(${'$'}_.Service)] responded in ${'$'}(${'$'}_.LatencyMs) ms"
-}
+GravityEdit Persistent Scratchpad (Auto-Saved)
+----------------------------------------------
+Jot down quick notes, checklists, log excerpts, or snippets here.
+Everything in Scratchpad.txt is saved automatically across launches.
 """.trimIndent()
 
 class GravityEditViewModel(application: Application) : AndroidViewModel(application) {
@@ -419,34 +328,32 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
 
     private fun createInitialState(): GravityEditUiState {
         val mainDoc = EditorDocument(
-            id = "doc_main_ps1",
-            title = "GravityTelemetry.ps1",
-            content = INITIAL_POWERSHELL_SCRIPT,
-            savedContent = INITIAL_POWERSHELL_SCRIPT,
+            id = "doc_welcome_txt",
+            title = "Welcome.txt",
+            content = INITIAL_WELCOME_NOTE,
+            savedContent = INITIAL_WELCOME_NOTE,
             isScratchpad = false,
-            language = SyntaxLanguage.POWERSHELL,
+            language = SyntaxLanguage.PLAIN_TEXT,
             encoding = DocumentEncoding.UTF_8,
             lineEnding = LineEnding.LF
         )
         val scratchpadDoc = EditorDocument(
             id = SCRATCHPAD_DOC_ID,
-            title = "Scratchpad.ps1",
+            title = "Scratchpad.txt",
             content = INITIAL_SCRATCHPAD_CONTENT,
             savedContent = INITIAL_SCRATCHPAD_CONTENT,
             isScratchpad = true,
-            language = SyntaxLanguage.POWERSHELL,
+            language = SyntaxLanguage.PLAIN_TEXT,
             encoding = DocumentEncoding.UTF_8,
             lineEnding = LineEnding.LF
         )
-        val symbols = PowerShellEngine.extractAstSymbols(mainDoc.content, mainDoc.language)
-        val folds = PowerShellEngine.extractFoldRegions(mainDoc.content, mainDoc.language)
         val channel = AppUpdateManagerEngine.detectDistributionChannel(getApplication())
         return GravityEditUiState(
             documents = listOf(mainDoc, scratchpadDoc),
             activeDocumentId = mainDoc.id,
             secondaryDocumentId = scratchpadDoc.id,
-            astSymbols = symbols,
-            foldRegions = folds,
+            astSymbols = emptyList(),
+            foldRegions = emptyList(),
             diffLeftDocId = mainDoc.id,
             diffRightDocId = scratchpadDoc.id,
             updateDistributionChannel = channel
@@ -542,6 +449,17 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun createInstantUntitledTab() {
+        createNewDocument(
+            initialTitle = null,
+            initialContent = "",
+            language = SyntaxLanguage.PLAIN_TEXT,
+            encoding = DocumentEncoding.UTF_8,
+            lineEnding = LineEnding.LF,
+            useStarterTemplate = false
+        )
+    }
+
     fun createNewDocument(
         initialTitle: String? = null,
         initialContent: String = "",
@@ -551,8 +469,13 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
         useStarterTemplate: Boolean = false
     ) {
         val ext = language.extensions.firstOrNull() ?: "txt"
-        val resolvedTitle = initialTitle?.trim()?.takeIf { it.isNotEmpty() }
-            ?: "Untitled-${untitledCounter++}.$ext"
+        val existingTitles = _uiState.value.documents.map { it.title.lowercase() }.toSet()
+        val resolvedTitle = initialTitle?.trim()?.takeIf { it.isNotEmpty() } ?: run {
+            while ("untitled-$untitledCounter.$ext" in existingTitles) {
+                untitledCounter++
+            }
+            "Untitled-${untitledCounter++}.$ext"
+        }
         if (initialTitle != null && initialTitle.startsWith("Untitled-")) {
             untitledCounter++
         }
@@ -572,14 +495,21 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
             lineEnding = lineEnding
         )
         _uiState.update { state ->
+            val scratchIdx = state.documents.indexOfFirst { it.isScratchpad }
+            val updatedDocs = if (scratchIdx >= 0) {
+                state.documents.toMutableList().apply { add(scratchIdx, newDoc) }
+            } else {
+                state.documents + newDoc
+            }
             state.copy(
-                documents = state.documents + newDoc,
+                documents = updatedDocs,
                 activeDocumentId = newDoc.id,
                 showNewDocumentDialog = false,
                 nextUntitledNumber = untitledCounter,
                 statusBannerMessage = "Created $resolvedTitle (${language.displayName}, ${encoding.displayName}, ${lineEnding.badge})"
             )
         }
+        scheduleSessionPersistence()
         refreshAstAndFoldsForActiveDocument()
         refreshActiveDocSearchMatches()
     }
@@ -698,6 +628,12 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                 </body>
                 </html>
             """.trimIndent()
+            language == SyntaxLanguage.LOG_FILE -> "2026-12-03 09:00:00 [INFO]  Service started ($fileName)"
+            language == SyntaxLanguage.INI_CONFIG -> "; $fileName\n[general]\nenabled = true\ntimeout_sec = 30"
+            language == SyntaxLanguage.SQL -> "-- $fileName\nSELECT id, created_at\nFROM events\nORDER BY created_at DESC\nLIMIT 50;"
+            language == SyntaxLanguage.JAVASCRIPT -> "// $fileName\nexport function main() {\n  console.log(\"Hello from $fileName\");\n}"
+            language == SyntaxLanguage.C_FAMILY -> "// $fileName\n#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello from $fileName\\n\");\n    return 0;\n}"
+            language == SyntaxLanguage.SWIFT -> "import Foundation\n\nprint(\"Hello from $fileName\")"
             else -> ""
         }
     }
@@ -787,6 +723,7 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                 secondaryDocumentId = nextSecondaryId
             )
         }
+        scheduleSessionPersistence()
         refreshAstAndFoldsForActiveDocument()
         refreshActiveDocSearchMatches()
     }
@@ -803,6 +740,7 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                 secondaryDocumentId = kept.last().id
             )
         }
+        scheduleSessionPersistence()
         refreshAstAndFoldsForActiveDocument()
         refreshActiveDocSearchMatches()
     }
@@ -830,11 +768,11 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
             } else {
                 val scratchpad = EditorDocument(
                     id = SCRATCHPAD_DOC_ID,
-                    title = "Scratchpad.ps1",
+                    title = "Scratchpad.txt",
                     content = INITIAL_SCRATCHPAD_CONTENT,
                     savedContent = INITIAL_SCRATCHPAD_CONTENT,
                     isScratchpad = true,
-                    language = SyntaxLanguage.POWERSHELL
+                    language = SyntaxLanguage.PLAIN_TEXT
                 )
                 state.copy(
                     documents = state.documents + scratchpad,
@@ -1209,7 +1147,7 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
             return
         }
 
-        if (languageSnapshot == SyntaxLanguage.PLAIN_TEXT) {
+        if (languageSnapshot == SyntaxLanguage.PLAIN_TEXT || languageSnapshot == SyntaxLanguage.LOG_FILE) {
             val emptyEntry = CachedDocAnalysis(
                 contentLength = contentLen,
                 contentHash = contentHash,
@@ -2818,6 +2756,159 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
         scheduleSessionPersistence()
     }
 
+    fun moveSelectedLines(up: Boolean) {
+        val doc = _uiState.value.focusedDocument ?: return
+        val (updated, newStart, newEnd) = TextTransformEngine.moveLines(
+            text = doc.content,
+            selectionStart = doc.safeSelectionStart,
+            selectionEnd = doc.safeSelectionEnd,
+            moveUp = up
+        )
+        if (updated != doc.content) {
+            updateDocumentContent(doc.id, updated, newStart, newEnd)
+        }
+    }
+
+    fun joinSelectedOrCurrentLines() {
+        val doc = _uiState.value.focusedDocument ?: return
+        if (doc.safeSelectionEnd > doc.safeSelectionStart) {
+            val startLine = doc.lineIndexForOffset(doc.safeSelectionStart)
+            val endLine = doc.lineIndexForOffset(doc.safeSelectionEnd)
+            val lines = doc.lines.toMutableList()
+            val joined = TextTransformEngine.joinLines(lines.subList(startLine, endLine + 1).joinToString("\n"))
+            for (i in endLine downTo startLine + 1) lines.removeAt(i)
+            lines[startLine] = joined
+            val newContent = lines.joinToString("\n")
+            val newStart = doc.lineOffsetRange(startLine).first
+            updateDocumentContent(doc.id, newContent, newStart, (newStart + joined.length).coerceAtMost(newContent.length))
+        } else {
+            val curLine = doc.lineIndexForOffset(doc.safeSelectionStart)
+            val lines = doc.lines.toMutableList()
+            if (curLine + 1 !in lines.indices) return
+            val joined = TextTransformEngine.joinLines(lines[curLine] + "\n" + lines[curLine + 1])
+            lines.removeAt(curLine + 1)
+            lines[curLine] = joined
+            val newContent = lines.joinToString("\n")
+            val cursor = (doc.lineOffsetRange(curLine).first + joined.length).coerceAtMost(newContent.length)
+            updateDocumentContent(doc.id, newContent, cursor, cursor)
+        }
+    }
+
+    fun applyDirectTextTransform(label: String, transform: (String) -> String) {
+        val doc = _uiState.value.focusedDocument ?: return
+        val hasSel = doc.safeSelectionEnd > doc.safeSelectionStart
+        if (hasSel) {
+            val slice = doc.content.substring(doc.safeSelectionStart, doc.safeSelectionEnd)
+            val replaced = transform(slice)
+            val updated = doc.content.replaceRange(doc.safeSelectionStart, doc.safeSelectionEnd, replaced)
+            updateDocumentContent(doc.id, updated, doc.safeSelectionStart, doc.safeSelectionStart + replaced.length)
+        } else {
+            val replaced = transform(doc.content)
+            updateDocumentContent(doc.id, replaced, 0, 0)
+        }
+        _uiState.update { it.copy(statusBannerMessage = label) }
+    }
+
+    fun bookmarkMatchingLinesInActiveDocument() {
+        val state = _uiState.value
+        val doc = state.focusedDocument ?: return
+        if (state.searchOptions.query.isEmpty()) {
+            _uiState.update { it.copy(statusBannerMessage = "Enter a search query first to bookmark matching lines") }
+            return
+        }
+        val matched = TextTransformEngine.bookmarkLinesMatching(doc.content, state.searchOptions)
+        if (matched.isEmpty()) {
+            _uiState.update { it.copy(statusBannerMessage = "No lines matched '${state.searchOptions.query}'") }
+            return
+        }
+        _uiState.update { st ->
+            st.copy(
+                documents = st.documents.map { if (it.id == doc.id) it.copy(bookmarkedLines = it.bookmarkedLines + matched) else it },
+                statusBannerMessage = "Bookmarked ${matched.size} matching line(s)"
+            )
+        }
+        scheduleSessionPersistence()
+    }
+
+    fun copyBookmarkedLinesInActiveDocument() {
+        val doc = _uiState.value.focusedDocument ?: return
+        val extracted = TextTransformEngine.extractBookmarkedLines(doc.content, doc.bookmarkedLines)
+        if (extracted.isEmpty()) {
+            _uiState.update { it.copy(statusBannerMessage = "No bookmarked lines to copy") }
+            return
+        }
+        val cm = getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("Bookmarked Lines", extracted))
+        _uiState.update { it.copy(statusBannerMessage = "Copied ${doc.bookmarkedLines.size} bookmarked line(s)") }
+    }
+
+    fun cutBookmarkedLinesInActiveDocument() {
+        val doc = _uiState.value.focusedDocument ?: return
+        val extracted = TextTransformEngine.extractBookmarkedLines(doc.content, doc.bookmarkedLines)
+        if (extracted.isEmpty()) {
+            _uiState.update { it.copy(statusBannerMessage = "No bookmarked lines to cut") }
+            return
+        }
+        val cm = getApplication<Application>().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText("Bookmarked Lines", extracted))
+        val (updatedText, removed) = TextTransformEngine.deleteBookmarkedLines(doc.content, doc.bookmarkedLines)
+        updateDocumentContent(doc.id, updatedText, 0, 0)
+        _uiState.update { st ->
+            st.copy(
+                documents = st.documents.map { if (it.id == doc.id) it.copy(bookmarkedLines = emptySet()) else it },
+                statusBannerMessage = "Cut $removed bookmarked line(s)"
+            )
+        }
+        scheduleSessionPersistence()
+    }
+
+    fun deleteBookmarkedLinesInActiveDocument() {
+        val doc = _uiState.value.focusedDocument ?: return
+        if (doc.bookmarkedLines.isEmpty()) {
+            _uiState.update { it.copy(statusBannerMessage = "No bookmarked lines to delete") }
+            return
+        }
+        val (updatedText, removed) = TextTransformEngine.deleteBookmarkedLines(doc.content, doc.bookmarkedLines)
+        updateDocumentContent(doc.id, updatedText, 0, 0)
+        _uiState.update { st ->
+            st.copy(
+                documents = st.documents.map { if (it.id == doc.id) it.copy(bookmarkedLines = emptySet()) else it },
+                statusBannerMessage = "Deleted $removed bookmarked line(s)"
+            )
+        }
+        scheduleSessionPersistence()
+    }
+
+    fun keepOnlyBookmarkedLinesInActiveDocument() {
+        val doc = _uiState.value.focusedDocument ?: return
+        if (doc.bookmarkedLines.isEmpty()) {
+            _uiState.update { it.copy(statusBannerMessage = "No bookmarked lines to keep") }
+            return
+        }
+        val (updatedText, keptCount) = TextTransformEngine.keepOnlyBookmarkedLines(doc.content, doc.bookmarkedLines)
+        updateDocumentContent(doc.id, updatedText, 0, 0)
+        val reindexed = if (keptCount > 0) (1..keptCount).toSet() else emptySet()
+        _uiState.update { st ->
+            st.copy(
+                documents = st.documents.map { if (it.id == doc.id) it.copy(bookmarkedLines = reindexed) else it },
+                statusBannerMessage = "Kept $keptCount bookmarked line(s)"
+            )
+        }
+        scheduleSessionPersistence()
+    }
+
+    fun invertBookmarksInActiveDocument() {
+        val doc = _uiState.value.focusedDocument ?: return
+        val inverted = TextTransformEngine.invertBookmarks(doc.lineCount, doc.bookmarkedLines)
+        _uiState.update { st ->
+            st.copy(
+                documents = st.documents.map { if (it.id == doc.id) it.copy(bookmarkedLines = inverted) else it },
+                statusBannerMessage = "Inverted bookmarks (${inverted.size} active)"
+            )
+        }
+        scheduleSessionPersistence()
+    }
+
     fun toggleLiveTailOnActiveDocument() {
         val doc = _uiState.value.focusedDocument ?: return
         if (doc.uriString == null) {
@@ -3001,7 +3092,7 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                         content = obj.optString("content", ""),
                         savedContent = obj.optString("savedContent", ""),
                         isScratchpad = false,
-                        language = runCatching { SyntaxLanguage.valueOf(obj.getString("language")) }.getOrDefault(SyntaxLanguage.POWERSHELL),
+                        language = runCatching { SyntaxLanguage.valueOf(obj.getString("language")) }.getOrDefault(SyntaxLanguage.PLAIN_TEXT),
                         encoding = runCatching { DocumentEncoding.valueOf(obj.getString("encoding")) }.getOrDefault(DocumentEncoding.UTF_8),
                         lineEnding = runCatching { LineEnding.valueOf(obj.getString("lineEnding")) }.getOrDefault(LineEnding.LF),
                         selectionStart = obj.optInt("selectionStart", 0),
@@ -3014,11 +3105,11 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
             val scratchBody = savedScratchpad?.takeIf { it.isNotEmpty() } ?: INITIAL_SCRATCHPAD_CONTENT
             val scratchpad = EditorDocument(
                 id = SCRATCHPAD_DOC_ID,
-                title = "Scratchpad.ps1",
+                title = "Scratchpad.txt",
                 content = scratchBody,
                 savedContent = scratchBody,
                 isScratchpad = true,
-                language = SyntaxLanguage.POWERSHELL
+                language = SyntaxLanguage.PLAIN_TEXT
             )
             val fullList = restored + scratchpad
             val validActive = if (fullList.any { it.id == activeId }) activeId else fullList.first().id

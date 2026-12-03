@@ -1291,4 +1291,68 @@ class GravityEditEnginesTest {
         )
         assertEquals("sftp://ops@node.example.com:2222/etc/nginx/nginx.conf", remoteLoc.displayBadge)
     }
+
+    @Test
+    fun notepadPlusPlusTextFirstDefaultsBookmarksAndLineOperations_behaveDeterministically() {
+        // 1. Plain Text is the #1 default language & new document type
+        assertEquals(SyntaxLanguage.PLAIN_TEXT, SyntaxLanguage.entries.first())
+        val defaultDoc = EditorDocument(title = "Untitled-1.txt")
+        assertEquals(SyntaxLanguage.PLAIN_TEXT, defaultDoc.language)
+
+        // 2. Everyday file format detection (.log, .ini/.toml, .sql, .js/.ts, .c/.cpp/.cs, .swift)
+        assertEquals(SyntaxLanguage.LOG_FILE, SyntaxLanguage.fromFileName("server.log"))
+        assertEquals(SyntaxLanguage.INI_CONFIG, SyntaxLanguage.fromFileName("Cargo.toml"))
+        assertEquals(SyntaxLanguage.INI_CONFIG, SyntaxLanguage.fromFileName("nginx.conf"))
+        assertEquals(SyntaxLanguage.SQL, SyntaxLanguage.fromFileName("schema.sql"))
+        assertEquals(SyntaxLanguage.JAVASCRIPT, SyntaxLanguage.fromFileName("index.ts"))
+        assertEquals(SyntaxLanguage.C_FAMILY, SyntaxLanguage.fromFileName("engine.cpp"))
+        assertEquals(SyntaxLanguage.SWIFT, SyntaxLanguage.fromFileName("App.swift"))
+        assertEquals(SyntaxLanguage.PLAIN_TEXT, SyntaxLanguage.fromFileName("notes.txt"))
+        assertEquals(SyntaxLanguage.POWERSHELL, SyntaxLanguage.fromFileName("deploy.ps1"))
+
+        // 3. INI & SQL outline symbols
+        val iniSymbols = PowerShellEngine.extractAstSymbols("[general]\nport = 8080\n[database]\nhost = localhost", SyntaxLanguage.INI_CONFIG)
+        assertEquals(listOf("general", "database"), iniSymbols.map { it.name })
+        val sqlSymbols = PowerShellEngine.extractAstSymbols("CREATE TABLE audit_events (\n  id INT\n);", SyntaxLanguage.SQL)
+        assertEquals(listOf("audit_events"), sqlSymbols.map { it.name })
+
+        // 4. Notepad++ Bookmark Line Filtering
+        val sampleLog = """
+            2026-12-03 10:00:01 [INFO]  Boot complete
+            2026-12-03 10:00:04 [ERROR] Disk quota exceeded
+            2026-12-03 10:00:07 [INFO]  Heartbeat OK
+            2026-12-03 10:00:11 [ERROR] Upstream timeout
+        """.trimIndent()
+        val matched = TextTransformEngine.bookmarkLinesMatching(
+            sampleLog,
+            SearchOptions(query = """\[ERROR\]""", grepRegex = true)
+        )
+        assertEquals(setOf(2, 4), matched)
+        val extracted = TextTransformEngine.extractBookmarkedLines(sampleLog, matched)
+        assertTrue(extracted.contains("Disk quota exceeded"))
+        assertFalse(extracted.contains("Heartbeat OK"))
+
+        val (keptText, keptCount) = TextTransformEngine.keepOnlyBookmarkedLines(sampleLog, matched)
+        assertEquals(2, keptCount)
+        assertEquals(2, keptText.lines().size)
+
+        val (deletedText, removedCount) = TextTransformEngine.deleteBookmarkedLines(sampleLog, matched)
+        assertEquals(2, removedCount)
+        assertFalse(deletedText.contains("[ERROR]"))
+        assertEquals(setOf(1, 3), TextTransformEngine.invertBookmarks(4, setOf(2, 4)))
+
+        // 5. Notepad++ Line & Blank Operations + Natural Sort
+        val (movedDown, newStart, newEnd) = TextTransformEngine.moveLines("Alpha\nBeta\nGamma", 0, 0, moveUp = false)
+        assertEquals("Beta\nAlpha\nGamma", movedDown)
+        val (movedBackUp, _, _) = TextTransformEngine.moveLines(movedDown, newStart, newEnd, moveUp = true)
+        assertEquals("Alpha\nBeta\nGamma", movedBackUp)
+
+        assertEquals("Hello World !", TextTransformEngine.joinLines("Hello   \n   World\n  !"))
+        assertEquals("A\n  \nB", TextTransformEngine.removeEmptyLines("A\n\n  \nB", includeWhitespaceOnly = false))
+        assertEquals("A\nB", TextTransformEngine.removeEmptyLines("A\n\n  \nB", includeWhitespaceOnly = true))
+        assertEquals("foo\nbar", TextTransformEngine.trimLeadingAndTrailingWhitespace("  foo \t\n\t bar  "))
+        assertEquals("one two three", TextTransformEngine.eolToSpace("one\ntwo\nthree"))
+        assertEquals("one two three", TextTransformEngine.removeUnnecessaryBlankAndEol("  one \n\n   two\t three "))
+        assertEquals("file1.txt\nfile2.txt\nfile10.txt", TextTransformEngine.sortLinesNatural("file10.txt\nfile2.txt\nfile1.txt", ascending = true))
+    }
 }

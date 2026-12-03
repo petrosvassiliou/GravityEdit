@@ -926,6 +926,70 @@ final class GravityEditCoreTests: XCTestCase {
         XCTAssertEqual(updatedVersion, "1.6.1")
         XCTAssertFalse(fm.fileExists(atPath: stagedApp.path))
     }
+
+    func testNotepadPlusPlusTextFirstDefaultsBookmarksAndLineOperations() {
+        // 1. Plain Text is the #1 default language & new document type
+        XCTAssertEqual(SyntaxLanguage.allCases.first, .plainText)
+        let defaultDoc = EditorDocument(title: "Untitled-1.txt")
+        XCTAssertEqual(defaultDoc.language, .plainText)
+
+        // 2. Everyday file format detection (.log, .ini/.toml, .sql, .js/.ts, .c/.cpp/.cs)
+        XCTAssertEqual(SyntaxLanguage.fromFileName("server.log"), .logFile)
+        XCTAssertEqual(SyntaxLanguage.fromFileName("Cargo.toml"), .iniConfig)
+        XCTAssertEqual(SyntaxLanguage.fromFileName("nginx.conf"), .iniConfig)
+        XCTAssertEqual(SyntaxLanguage.fromFileName("schema.sql"), .sql)
+        XCTAssertEqual(SyntaxLanguage.fromFileName("index.ts"), .javascript)
+        XCTAssertEqual(SyntaxLanguage.fromFileName("engine.cpp"), .cFamily)
+        XCTAssertEqual(SyntaxLanguage.fromFileName("notes.txt"), .plainText)
+        XCTAssertEqual(SyntaxLanguage.fromFileName("deploy.ps1"), .powershell)
+
+        // 3. INI & SQL outline symbols
+        let iniSymbols = PowerShellEngine.extractAstSymbols("[general]\nport = 8080\n[database]\nhost = localhost", language: .iniConfig)
+        XCTAssertEqual(iniSymbols.map(\.name), ["general", "database"])
+        let sqlSymbols = PowerShellEngine.extractAstSymbols("CREATE TABLE audit_events (\n  id INT\n);", language: .sql)
+        XCTAssertEqual(sqlSymbols.map(\.name), ["audit_events"])
+
+        // 4. Notepad++ Bookmark Line Filtering (Bookmark matching lines, Keep-only, Delete, Invert)
+        let sampleLog = """
+        2026-12-03 10:00:01 [INFO]  Boot complete
+        2026-12-03 10:00:04 [ERROR] Disk quota exceeded
+        2026-12-03 10:00:07 [INFO]  Heartbeat OK
+        2026-12-03 10:00:11 [ERROR] Upstream timeout
+        """
+        let matchedBookmarks = TextTransformEngine.bookmarkLinesMatching(
+            sampleLog,
+            options: SearchOptions(query: #"\[ERROR\]"#, grepRegex: true)
+        )
+        XCTAssertEqual(matchedBookmarks, [2, 4])
+
+        let extracted = TextTransformEngine.extractBookmarkedLines(sampleLog, bookmarkedLines: matchedBookmarks)
+        XCTAssertTrue(extracted.contains("Disk quota exceeded"))
+        XCTAssertFalse(extracted.contains("Heartbeat OK"))
+
+        let kept = TextTransformEngine.keepOnlyBookmarkedLines(sampleLog, bookmarkedLines: matchedBookmarks)
+        XCTAssertEqual(kept.keptCount, 2)
+        XCTAssertEqual(kept.updatedText.components(separatedBy: "\n").count, 2)
+
+        let deleted = TextTransformEngine.deleteBookmarkedLines(sampleLog, bookmarkedLines: matchedBookmarks)
+        XCTAssertEqual(deleted.removedCount, 2)
+        XCTAssertFalse(deleted.updatedText.contains("[ERROR]"))
+
+        XCTAssertEqual(TextTransformEngine.invertBookmarks(lineCount: 4, bookmarkedLines: [2, 4]), [1, 3])
+
+        // 5. Notepad++ Line & Blank Operations + Natural Sort
+        let movedDown = TextTransformEngine.moveLines("Alpha\nBeta\nGamma", selectionRange: NSRange(location: 0, length: 0), moveUp: false)
+        XCTAssertEqual(movedDown.updatedText, "Beta\nAlpha\nGamma")
+        let movedBackUp = TextTransformEngine.moveLines(movedDown.updatedText, selectionRange: movedDown.newSelection, moveUp: true)
+        XCTAssertEqual(movedBackUp.updatedText, "Alpha\nBeta\nGamma")
+
+        XCTAssertEqual(TextTransformEngine.joinLines("Hello   \n   World\n  !"), "Hello World !")
+        XCTAssertEqual(TextTransformEngine.removeEmptyLines("A\n\n  \nB", includeWhitespaceOnly: false), "A\n  \nB")
+        XCTAssertEqual(TextTransformEngine.removeEmptyLines("A\n\n  \nB", includeWhitespaceOnly: true), "A\nB")
+        XCTAssertEqual(TextTransformEngine.trimLeadingAndTrailingWhitespace("  foo \t\n\t bar  "), "foo\nbar")
+        XCTAssertEqual(TextTransformEngine.eolToSpace("one\ntwo\nthree"), "one two three")
+        XCTAssertEqual(TextTransformEngine.removeUnnecessaryBlankAndEol("  one \n\n   two\t three "), "one two three")
+        XCTAssertEqual(TextTransformEngine.sortLinesNatural("file10.txt\nfile2.txt\nfile1.txt", ascending: true), "file1.txt\nfile2.txt\nfile10.txt")
+    }
 }
 
 

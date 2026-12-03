@@ -420,6 +420,31 @@ public enum L10nKey: String, CaseIterable, Sendable {
     case revertGitPromptFormat
     case revertGitInformative
     case revertChanges
+
+    // v1.7.0 Notepad++ Text-First Workflow, Line/Blank Operations & Bookmark Filtering
+    case newFromTemplateMenu
+    case moveLineUp
+    case moveLineDown
+    case joinLines
+    case lineOperationsMenu
+    case blankOperationsMenu
+    case removeEmptyLinesStrict
+    case trimLeadingWhitespace
+    case trimLeadingAndTrailing
+    case eolToSpace
+    case removeUnnecessaryBlankAndEol
+    case sortNaturalAscending
+    case sortNaturalDescending
+    case bookmarkLinesMenu
+    case bookmarkMatchingLines
+    case copyBookmarkedLines
+    case cutBookmarkedLines
+    case deleteBookmarkedLines
+    case keepOnlyBookmarkedLines
+    case invertBookmarks
+    case powerShellToolsMenu
+    case toggleWordWrapToolbar
+    case toggleShowSymbolsToolbar
 }
 
 public enum LocalizationCatalog {
@@ -759,7 +784,30 @@ public enum LocalizationCatalog {
             .quitWithoutSaving: "Quit Without Saving",
             .revertGitPromptFormat: "Revert “%@” to Git HEAD / Saved Baseline?",
             .revertGitInformative: "All uncommitted or unsaved edits in this file will be discarded.",
-            .revertChanges: "Revert Changes"
+            .revertChanges: "Revert Changes",
+            .newFromTemplateMenu: "New from Template…",
+            .moveLineUp: "Move Line Up",
+            .moveLineDown: "Move Line Down",
+            .joinLines: "Join Lines",
+            .lineOperationsMenu: "Line Operations",
+            .blankOperationsMenu: "Blank Operations",
+            .removeEmptyLinesStrict: "Remove Empty Lines",
+            .trimLeadingWhitespace: "Trim Leading Space",
+            .trimLeadingAndTrailing: "Trim Leading and Trailing Space",
+            .eolToSpace: "EOL to Space",
+            .removeUnnecessaryBlankAndEol: "Remove Unnecessary Blank and EOL",
+            .sortNaturalAscending: "Sort Lines Naturally (A → Z, 1 → 10)",
+            .sortNaturalDescending: "Sort Lines Naturally (Z → A, 10 → 1)",
+            .bookmarkLinesMenu: "Bookmarks",
+            .bookmarkMatchingLines: "Bookmark Matching Lines",
+            .copyBookmarkedLines: "Copy Bookmarked Lines",
+            .cutBookmarkedLines: "Cut Bookmarked Lines",
+            .deleteBookmarkedLines: "Delete Bookmarked Lines",
+            .keepOnlyBookmarkedLines: "Remove Unbookmarked Lines",
+            .invertBookmarks: "Invert Bookmarks",
+            .powerShellToolsMenu: "PowerShell Tools",
+            .toggleWordWrapToolbar: "Word Wrap",
+            .toggleShowSymbolsToolbar: "Show Whitespace & EOL"
         ],
 
         // MARK: - 2. Deutsch (DE)
@@ -1080,7 +1128,30 @@ public enum LocalizationCatalog {
             .quitWithoutSaving: "Ohne Sichern beenden",
             .revertGitPromptFormat: "„%@“ auf Git HEAD / letzten Stand zurücksetzen?",
             .revertGitInformative: "Alle ungesicherten Änderungen in dieser Datei werden verworfen.",
-            .revertChanges: "Änderungen verwerfen"
+            .revertChanges: "Änderungen verwerfen",
+            .newFromTemplateMenu: "Neu aus Vorlage…",
+            .moveLineUp: "Zeile nach oben verschieben",
+            .moveLineDown: "Zeile nach unten verschieben",
+            .joinLines: "Zeilen verbinden",
+            .lineOperationsMenu: "Zeilenoperationen",
+            .blankOperationsMenu: "Leerzeichen-Operationen",
+            .removeEmptyLinesStrict: "Leere Zeilen entfernen",
+            .trimLeadingWhitespace: "Führende Leerzeichen entfernen",
+            .trimLeadingAndTrailing: "Führende und nachfolgende Leerzeichen entfernen",
+            .eolToSpace: "Zeilenumbruch in Leerzeichen",
+            .removeUnnecessaryBlankAndEol: "Überflüssige Leerzeichen und Umbrüche entfernen",
+            .sortNaturalAscending: "Natürlich sortieren (A → Z, 1 → 10)",
+            .sortNaturalDescending: "Natürlich sortieren (Z → A, 10 → 1)",
+            .bookmarkLinesMenu: "Lesezeichen",
+            .bookmarkMatchingLines: "Trefferzeilen mit Lesezeichen markieren",
+            .copyBookmarkedLines: "Lesezeichen-Zeilen kopieren",
+            .cutBookmarkedLines: "Lesezeichen-Zeilen ausschneiden",
+            .deleteBookmarkedLines: "Lesezeichen-Zeilen löschen",
+            .keepOnlyBookmarkedLines: "Zeilen ohne Lesezeichen entfernen",
+            .invertBookmarks: "Lesezeichen umkehren",
+            .powerShellToolsMenu: "PowerShell-Werkzeuge",
+            .toggleWordWrapToolbar: "Zeilenumbruch",
+            .toggleShowSymbolsToolbar: "Leerzeichen & Zeilenenden anzeigen"
         ],
 
         // MARK: - 3. Español (ES)
@@ -1401,7 +1472,30 @@ public enum LocalizationCatalog {
             .quitWithoutSaving: "Salir sin guardar",
             .revertGitPromptFormat: "¿Revertir «%@» a Git HEAD / último estado guardado?",
             .revertGitInformative: "Se descartarán todos los cambios no confirmados o sin guardar en este archivo.",
-            .revertChanges: "Revertir cambios"
+            .revertChanges: "Revertir cambios",
+            .newFromTemplateMenu: "Nuevo desde plantilla…",
+            .moveLineUp: "Mover línea hacia arriba",
+            .moveLineDown: "Mover línea hacia abajo",
+            .joinLines: "Unir líneas",
+            .lineOperationsMenu: "Operaciones de línea",
+            .blankOperationsMenu: "Operaciones de espacios en blanco",
+            .removeEmptyLinesStrict: "Eliminar líneas vacías",
+            .trimLeadingWhitespace: "Recortar espacios iniciales",
+            .trimLeadingAndTrailing: "Recortar espacios iniciales y finales",
+            .eolToSpace: "Fin de línea a espacio",
+            .removeUnnecessaryBlankAndEol: "Eliminar espacios y saltos innecesarios",
+            .sortNaturalAscending: "Ordenar líneas naturalmente (A → Z, 1 → 10)",
+            .sortNaturalDescending: "Ordenar líneas naturalmente (Z → A, 10 → 1)",
+            .bookmarkLinesMenu: "Marcadores",
+            .bookmarkMatchingLines: "Marcar líneas coincidentes",
+            .copyBookmarkedLines: "Copiar líneas marcadas",
+            .cutBookmarkedLines: "Cortar líneas marcadas",
+            .deleteBookmarkedLines: "Eliminar líneas marcadas",
+            .keepOnlyBookmarkedLines: "Eliminar líneas no marcadas",
+            .invertBookmarks: "Invertir marcadores",
+            .powerShellToolsMenu: "Herramientas PowerShell",
+            .toggleWordWrapToolbar: "Ajuste de línea",
+            .toggleShowSymbolsToolbar: "Mostrar espacios y saltos"
         ],
 
         // MARK: - 4. Italiano (IT)
@@ -1722,7 +1816,30 @@ public enum LocalizationCatalog {
             .quitWithoutSaving: "Esci senza salvare",
             .revertGitPromptFormat: "Ripristinare «%@» a Git HEAD / ultimo salvataggio?",
             .revertGitInformative: "Tutte le modifiche non salvate in questo file verranno annullate.",
-            .revertChanges: "Ripristina modifiche"
+            .revertChanges: "Ripristina modifiche",
+            .newFromTemplateMenu: "Nuovo da modello…",
+            .moveLineUp: "Sposta riga in alto",
+            .moveLineDown: "Sposta riga in basso",
+            .joinLines: "Unisci righe",
+            .lineOperationsMenu: "Operazioni sulle righe",
+            .blankOperationsMenu: "Operazioni sugli spazi bianchi",
+            .removeEmptyLinesStrict: "Rimuovi righe vuote",
+            .trimLeadingWhitespace: "Rimuovi spazi iniziali",
+            .trimLeadingAndTrailing: "Rimuovi spazi iniziali e finali",
+            .eolToSpace: "Fine riga in spazio",
+            .removeUnnecessaryBlankAndEol: "Rimuovi spazi e a capo superflui",
+            .sortNaturalAscending: "Ordina righe naturalmente (A → Z, 1 → 10)",
+            .sortNaturalDescending: "Ordina righe naturalmente (Z → A, 10 → 1)",
+            .bookmarkLinesMenu: "Segnalibri",
+            .bookmarkMatchingLines: "Aggiungi segnalibro alle righe corrispondenti",
+            .copyBookmarkedLines: "Copia righe con segnalibro",
+            .cutBookmarkedLines: "Taglia righe con segnalibro",
+            .deleteBookmarkedLines: "Elimina righe con segnalibro",
+            .keepOnlyBookmarkedLines: "Rimuovi righe senza segnalibro",
+            .invertBookmarks: "Inverti segnalibri",
+            .powerShellToolsMenu: "Strumenti PowerShell",
+            .toggleWordWrapToolbar: "A capo automatico",
+            .toggleShowSymbolsToolbar: "Mostra spazi e fine riga"
         ],
 
         // MARK: - 5. Français (FR)
@@ -2043,7 +2160,30 @@ public enum LocalizationCatalog {
             .quitWithoutSaving: "Quitter sans enregistrer",
             .revertGitPromptFormat: "Rétablir « %@ » vers Git HEAD / le dernier état enregistré ?",
             .revertGitInformative: "Toutes les modifications non enregistrées de ce fichier seront annulées.",
-            .revertChanges: "Rétablir les modifications"
+            .revertChanges: "Rétablir les modifications",
+            .newFromTemplateMenu: "Nouveau depuis un modèle…",
+            .moveLineUp: "Déplacer la ligne vers le haut",
+            .moveLineDown: "Déplacer la ligne vers le bas",
+            .joinLines: "Joindre les lignes",
+            .lineOperationsMenu: "Opérations sur les lignes",
+            .blankOperationsMenu: "Opérations sur les blancs",
+            .removeEmptyLinesStrict: "Supprimer les lignes vides",
+            .trimLeadingWhitespace: "Supprimer les espaces en début de ligne",
+            .trimLeadingAndTrailing: "Supprimer les espaces en début et fin de ligne",
+            .eolToSpace: "Fin de ligne en espace",
+            .removeUnnecessaryBlankAndEol: "Supprimer les blancs et retours superflus",
+            .sortNaturalAscending: "Tri naturel des lignes (A → Z, 1 → 10)",
+            .sortNaturalDescending: "Tri naturel des lignes (Z → A, 10 → 1)",
+            .bookmarkLinesMenu: "Signets",
+            .bookmarkMatchingLines: "Marquer les lignes correspondantes",
+            .copyBookmarkedLines: "Copier les lignes marquées",
+            .cutBookmarkedLines: "Couper les lignes marquées",
+            .deleteBookmarkedLines: "Supprimer les lignes marquées",
+            .keepOnlyBookmarkedLines: "Supprimer les lignes non marquées",
+            .invertBookmarks: "Inverser les signets",
+            .powerShellToolsMenu: "Outils PowerShell",
+            .toggleWordWrapToolbar: "Retour automatique à la ligne",
+            .toggleShowSymbolsToolbar: "Afficher espaces et fins de ligne"
         ],
 
         // MARK: - 6. Ελληνικά (GR / el)
@@ -2364,7 +2504,30 @@ public enum LocalizationCatalog {
             .quitWithoutSaving: "Έξοδος χωρίς αποθήκευση",
             .revertGitPromptFormat: "Επαναφορά του «%@» στο Git HEAD / τελευταία αποθήκευση;",
             .revertGitInformative: "Όλες οι μη αποθηκευμένες αλλαγές σε αυτό το αρχείο θα απορριφθούν.",
-            .revertChanges: "Επαναφορά αλλαγών"
+            .revertChanges: "Επαναφορά αλλαγών",
+            .newFromTemplateMenu: "Νέο από πρότυπο…",
+            .moveLineUp: "Μετακίνηση γραμμής πάνω",
+            .moveLineDown: "Μετακίνηση γραμμής κάτω",
+            .joinLines: "Ένωση γραμμών",
+            .lineOperationsMenu: "Ενέργειες γραμμών",
+            .blankOperationsMenu: "Ενέργειες κενών διαστημάτων",
+            .removeEmptyLinesStrict: "Αφαίρεση κενών γραμμών",
+            .trimLeadingWhitespace: "Περικοπή αρχικών κενών",
+            .trimLeadingAndTrailing: "Περικοπή αρχικών και τελικών κενών",
+            .eolToSpace: "Αλλαγή γραμμής σε κενό",
+            .removeUnnecessaryBlankAndEol: "Αφαίρεση περιττών κενών και αλλαγών γραμμής",
+            .sortNaturalAscending: "Φυσική ταξινόμηση γραμμών (A → Z, 1 → 10)",
+            .sortNaturalDescending: "Φυσική ταξινόμηση γραμμών (Z → A, 10 → 1)",
+            .bookmarkLinesMenu: "Σελιδοδείκτες",
+            .bookmarkMatchingLines: "Προσθήκη σελιδοδείκτη στις γραμμές αποτελεσμάτων",
+            .copyBookmarkedLines: "Αντιγραφή γραμμών με σελιδοδείκτη",
+            .cutBookmarkedLines: "Αποκοπή γραμμών με σελιδοδείκτη",
+            .deleteBookmarkedLines: "Διαγραφή γραμμών με σελιδοδείκτη",
+            .keepOnlyBookmarkedLines: "Αφαίρεση γραμμών χωρίς σελιδοδείκτη",
+            .invertBookmarks: "Αντιστροφή σελιδοδεικτών",
+            .powerShellToolsMenu: "Εργαλεία PowerShell",
+            .toggleWordWrapToolbar: "Αναδίπλωση λέξεων",
+            .toggleShowSymbolsToolbar: "Εμφάνιση κενών & τελών γραμμής"
         ]
     ]
 }

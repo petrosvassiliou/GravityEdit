@@ -270,4 +270,27 @@
     <string name="v150_grid_add_row">Ligne</string>
     <string name="v150_grid_code_view">Vue code</string>
     <string name="cd_delete_row">Supprimer la ligne</string>
+    <string name="action_new_from_template">Nouveau depuis un modèle…</string>
+    <string name="action_move_line_up">Déplacer la ligne vers le haut</string>
+    <string name="action_move_line_down">Déplacer la ligne vers le bas</string>
+    <string name="action_join_lines">Joindre les lignes</string>
+    <string name="action_line_operations">Opérations sur les lignes</string>
+    <string name="action_blank_operations">Opérations sur les blancs</string>
+    <string name="action_remove_empty_lines">Supprimer les lignes vides</string>
+    <string name="action_remove_blank_lines">Supprimer les lignes blanches</string>
+    <string name="action_trim_leading_space">Supprimer les espaces en début de ligne</string>
+    <string name="action_trim_leading_trailing">Supprimer les espaces en début et fin de ligne</string>
+    <string name="action_eol_to_space">Fin de ligne en espace</string>
+    <string name="action_remove_extra_blank_eol">Supprimer les blancs et retours superflus</string>
+    <string name="action_sort_natural_asc">Tri naturel des lignes (A → Z, 1 → 10)</string>
+    <string name="action_sort_natural_desc">Tri naturel des lignes (Z → A, 10 → 1)</string>
+    <string name="action_bookmarks_menu">Signets</string>
+    <string name="action_bookmark_matching">Marquer les lignes correspondantes</string>
+    <string name="action_copy_bookmarked">Copier les lignes marquées</string>
+    <string name="action_cut_bookmarked">Couper les lignes marquées</string>
+    <string name="action_delete_bookmarked">Supprimer les lignes marquées</string>
+    <string name="action_keep_only_bookmarked">Supprimer les lignes non marquées</string>
+    <string name="action_invert_bookmarks">Inverser les signets</string>
+    <string name="action_clear_bookmarks">Effacer tous les signets</string>
+    <string name="action_powershell_tools">Outils PowerShell</string>
 </resources>

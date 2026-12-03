@@ -270,4 +270,27 @@
     <string name="v150_grid_add_row">Zeile</string>
     <string name="v150_grid_code_view">Codeansicht</string>
     <string name="cd_delete_row">Zeile löschen</string>
+    <string name="action_new_from_template">Neu aus Vorlage…</string>
+    <string name="action_move_line_up">Zeile nach oben verschieben</string>
+    <string name="action_move_line_down">Zeile nach unten verschieben</string>
+    <string name="action_join_lines">Zeilen verbinden</string>
+    <string name="action_line_operations">Zeilenoperationen</string>
+    <string name="action_blank_operations">Leerzeichen-Operationen</string>
+    <string name="action_remove_empty_lines">Leere Zeilen entfernen</string>
+    <string name="action_remove_blank_lines">Leerzeilen (inkl. Leerzeichen) entfernen</string>
+    <string name="action_trim_leading_space">Führende Leerzeichen entfernen</string>
+    <string name="action_trim_leading_trailing">Führende und nachfolgende Leerzeichen entfernen</string>
+    <string name="action_eol_to_space">Zeilenumbruch in Leerzeichen</string>
+    <string name="action_remove_extra_blank_eol">Überflüssige Leerzeichen und Umbrüche entfernen</string>
+    <string name="action_sort_natural_asc">Natürlich sortieren (A → Z, 1 → 10)</string>
+    <string name="action_sort_natural_desc">Natürlich sortieren (Z → A, 10 → 1)</string>
+    <string name="action_bookmarks_menu">Lesezeichen</string>
+    <string name="action_bookmark_matching">Trefferzeilen mit Lesezeichen markieren</string>
+    <string name="action_copy_bookmarked">Lesezeichen-Zeilen kopieren</string>
+    <string name="action_cut_bookmarked">Lesezeichen-Zeilen ausschneiden</string>
+    <string name="action_delete_bookmarked">Lesezeichen-Zeilen löschen</string>
+    <string name="action_keep_only_bookmarked">Zeilen ohne Lesezeichen entfernen</string>
+    <string name="action_invert_bookmarks">Lesezeichen umkehren</string>
+    <string name="action_clear_bookmarks">Alle Lesezeichen löschen</string>
+    <string name="action_powershell_tools">PowerShell-Werkzeuge</string>
 </resources>

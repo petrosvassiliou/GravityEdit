@@ -174,10 +174,23 @@ public struct GravityEditMainWindow: View {
 
     // MARK: - Native macOS Sidebar (NSSegmentedControl + Sidebar List + ContentUnavailableView)
 
+    private var isPowerShellContextActive: Bool {
+        vm.focusedDocument?.language == .powershell || vm.isScriptRunning
+    }
+
+    private var visibleSidebarSections: [SidebarSection] {
+        SidebarSection.allCases.filter { section in
+            if section == .diagnostics {
+                return vm.focusedDocument?.language == .powershell || vm.sidebarSection == .diagnostics
+            }
+            return true
+        }
+    }
+
     private var sidebarContent: some View {
         VStack(spacing: 0) {
             Picker(vm.tr(.openDocuments), selection: $vm.sidebarSection) {
-                ForEach(SidebarSection.allCases) { section in
+                ForEach(visibleSidebarSections) { section in
                     Image(systemName: section.sfSymbol)
                         .help(sidebarSectionTitle(section))
                         .tag(section)
@@ -266,9 +279,16 @@ public struct GravityEditMainWindow: View {
 
             Section(vm.tr(.quickActions)) {
                 Button {
-                    vm.showNewDocumentSheet = true
+                    vm.createInstantUntitledTab()
                 } label: {
                     Label(vm.tr(.newDocument), systemImage: "doc.badge.plus")
+                }
+                .buttonStyle(.borderless)
+
+                Button {
+                    vm.showNewDocumentSheet = true
+                } label: {
+                    Label(vm.tr(.newFromTemplateMenu), systemImage: "doc.text.fill.viewfinder")
                 }
                 .buttonStyle(.borderless)
 
@@ -572,19 +592,25 @@ public struct GravityEditMainWindow: View {
     @ViewBuilder
     private var toolbarWorkbenchButtons: some View {
         Button {
-            if vm.isScriptRunning {
-                vm.cancelRunningScript()
-            } else {
-                vm.runActiveScript()
-            }
+            vm.createInstantUntitledTab()
         } label: {
-            Label(
-                vm.isScriptRunning ? vm.tr(.stopRunningScript) : vm.tr(.runPowerShellScript),
-                systemImage: vm.isScriptRunning ? "stop.fill" : "play.fill"
-            )
-            .foregroundStyle(vm.isScriptRunning ? Color.red : Color.green)
+            Label(vm.tr(.newDocument), systemImage: "doc.badge.plus")
         }
-        .help(vm.isScriptRunning ? vm.tr(.stopRunningScript) : "\(vm.tr(.runPowerShellScript)) (⌘R)")
+        .help("\(vm.tr(.newDocument)) (⌘N)")
+
+        Button {
+            vm.openDocumentWithPanel()
+        } label: {
+            Label(vm.tr(.openFile), systemImage: "folder")
+        }
+        .help("\(vm.tr(.openFile)) (⌘O)")
+
+        Button {
+            _ = vm.saveFocusedDocument()
+        } label: {
+            Label(vm.tr(.save), systemImage: "square.and.arrow.down")
+        }
+        .help("\(vm.tr(.save)) (⌘S)")
 
         Button {
             vm.findSheetInitialTab = .document
@@ -593,6 +619,22 @@ public struct GravityEditMainWindow: View {
             Label(vm.tr(.findReplace), systemImage: "magnifyingglass")
         }
         .help("\(vm.tr(.findReplace)) (⌘F)")
+
+        Button {
+            vm.softWrap.toggle()
+        } label: {
+            Label(vm.tr(.toggleWordWrapToolbar), systemImage: "text.word.spacing")
+                .foregroundStyle(vm.softWrap ? Color.accentColor : Color.primary)
+        }
+        .help("\(vm.tr(.softWrap)) (⌥Z)")
+
+        Button {
+            vm.showInvisibles.toggle()
+        } label: {
+            Label(vm.tr(.toggleShowSymbolsToolbar), systemImage: "paragraphsign")
+                .foregroundStyle(vm.showInvisibles ? Color.accentColor : Color.primary)
+        }
+        .help(vm.tr(.toggleShowSymbolsToolbar))
 
         Button {
             vm.showTextFactorySheet = true
@@ -608,26 +650,36 @@ public struct GravityEditMainWindow: View {
         }
         .help("\(vm.tr(.compareDiff)) (⌃⌘D)")
 
-        Button {
-            vm.showClippingsSheet = true
-        } label: {
-            Label(vm.tr(.clippings), systemImage: "text.badge.plus")
-        }
-        .help("\(vm.tr(.clippings)) (⌃⌘C)")
+        if isPowerShellContextActive {
+            Button {
+                if vm.isScriptRunning {
+                    vm.cancelRunningScript()
+                } else {
+                    vm.runActiveScript()
+                }
+            } label: {
+                Label(
+                    vm.isScriptRunning ? vm.tr(.stopRunningScript) : vm.tr(.runPowerShellScript),
+                    systemImage: vm.isScriptRunning ? "stop.fill" : "play.fill"
+                )
+                .foregroundStyle(vm.isScriptRunning ? Color.red : Color.green)
+            }
+            .help(vm.isScriptRunning ? vm.tr(.stopRunningScript) : "\(vm.tr(.runPowerShellScript)) (⌘R)")
 
-        Button {
-            vm.showDiagnosticsSheet = true
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: vm.focusedDiagnostics.isEmpty ? "checkmark.shield" : "exclamationmark.shield.fill")
-                    .foregroundStyle(vm.focusedDiagnostics.isEmpty ? Color.green : Color.orange)
-                if !vm.focusedDiagnostics.isEmpty {
-                    Text("\(vm.focusedDiagnostics.count)")
-                        .font(.caption2.monospacedDigit().weight(.bold))
+            Button {
+                vm.showDiagnosticsSheet = true
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: vm.focusedDiagnostics.isEmpty ? "checkmark.shield" : "exclamationmark.shield.fill")
+                        .foregroundStyle(vm.focusedDiagnostics.isEmpty ? Color.green : Color.orange)
+                    if !vm.focusedDiagnostics.isEmpty {
+                        Text("\(vm.focusedDiagnostics.count)")
+                            .font(.caption2.monospacedDigit().weight(.bold))
+                    }
                 }
             }
+            .help(vm.tr(.diagnostics))
         }
-        .help(vm.tr(.diagnostics))
 
         Button {
             vm.showCommandPalette.toggle()
@@ -655,7 +707,7 @@ public struct GravityEditMainWindow: View {
                 .frame(height: 20)
 
             Button {
-                vm.showNewDocumentSheet = true
+                vm.createInstantUntitledTab()
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 12, weight: .medium))
@@ -1191,22 +1243,24 @@ public struct GravityEditMainWindow: View {
                 .help("\(vm.tr(.toggleLiveTailMenu)) (⌃⌘L)")
             }
 
-            // PowerShell Output Drawer Toggle
-            Button {
-                withAnimation(.snappy(duration: 0.18)) {
-                    vm.showRunnerDrawer.toggle()
+            // Script Output Drawer Toggle (Context-aware for script languages or active output)
+            if doc?.language == .powershell || doc?.language == .shellBash || doc?.language == .python || vm.showRunnerDrawer || vm.lastExecutionResult != nil {
+                Button {
+                    withAnimation(.snappy(duration: 0.18)) {
+                        vm.showRunnerDrawer.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "terminal")
+                            .foregroundStyle(vm.showRunnerDrawer ? Color.accentColor : Color.secondary)
+                        Text(vm.tr(.outputPill))
+                            .font(.system(size: 11))
+                    }
                 }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "terminal")
-                        .foregroundStyle(vm.showRunnerDrawer ? Color.accentColor : Color.secondary)
-                    Text(vm.tr(.outputPill))
-                        .font(.system(size: 11))
-                }
+                .buttonStyle(.accessoryBar)
+                .controlSize(.small)
+                .help("\(vm.tr(.showOutputDrawer)) (⌃⌘Y)")
             }
-            .buttonStyle(.accessoryBar)
-            .controlSize(.small)
-            .help("\(vm.tr(.showOutputDrawer)) (⌃⌘Y)")
 
             // PSScriptAnalyzer Status
             if doc?.language == .powershell {
