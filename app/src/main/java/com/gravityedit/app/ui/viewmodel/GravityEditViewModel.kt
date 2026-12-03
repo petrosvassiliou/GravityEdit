@@ -120,8 +120,10 @@ data class GravityEditUiState(
     val focusedPane: Int = 0,
     val splitViewMode: SplitViewMode = SplitViewMode.NONE,
     val activeToolPanel: WorkspaceToolPanel = WorkspaceToolPanel.DISK_BROWSER,
-    val isLeftSidebarVisible: Boolean = true,
-    val leftSidebarWidthDp: Float = 272f,
+    val isNavigationRailVisible: Boolean = false,
+    val isLeftSidebarVisible: Boolean = false,
+    val leftSidebarWidthDp: Float = 240f,
+    val editorFocusRequestNonce: Long = 1L,
 
     // Live AST, Code Folding & PSScriptAnalyzer Diagnostics for Active Document
     val astSymbols: List<AstSymbol> = emptyList(),
@@ -431,6 +433,9 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                     documents = updatedDocs,
                     activeDocumentId = restoredSession?.second ?: state.activeDocumentId,
                     splitViewMode = restoredSession?.third ?: state.splitViewMode,
+                    isNavigationRailVisible = false,
+                    isLeftSidebarVisible = false,
+                    editorFocusRequestNonce = state.editorFocusRequestNonce + 1L,
                     recentFileUris = parsedRecents,
                     sftpProfiles = restoredSftpProfiles,
                     savedMacros = NotepadPlusPlusToolsEngine.builtInMacros + restoredCustomMacros,
@@ -529,6 +534,9 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
             state.copy(
                 documents = updatedDocs,
                 activeDocumentId = newDoc.id,
+                isNavigationRailVisible = false,
+                isLeftSidebarVisible = false,
+                editorFocusRequestNonce = state.editorFocusRequestNonce + 1L,
                 showNewDocumentDialog = false,
                 nextUntitledNumber = untitledCounter,
                 statusBannerMessage = "Created $resolvedTitle (${language.displayName}, ${encoding.displayName}, ${lineEnding.badge})"
@@ -666,9 +674,19 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
     fun selectDocument(documentId: String) {
         _uiState.update { state ->
             if (state.focusedPane == 1 && state.splitViewMode != SplitViewMode.NONE) {
-                state.copy(secondaryDocumentId = documentId)
+                state.copy(
+                    secondaryDocumentId = documentId,
+                    isNavigationRailVisible = false,
+                    isLeftSidebarVisible = false,
+                    editorFocusRequestNonce = state.editorFocusRequestNonce + 1L
+                )
             } else {
-                state.copy(activeDocumentId = documentId)
+                state.copy(
+                    activeDocumentId = documentId,
+                    isNavigationRailVisible = false,
+                    isLeftSidebarVisible = false,
+                    editorFocusRequestNonce = state.editorFocusRequestNonce + 1L
+                )
             }
         }
         refreshAstAndFoldsForActiveDocument()
@@ -712,9 +730,21 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     fun setFocusedPane(paneIndex: Int) {
-        _uiState.update { it.copy(focusedPane = paneIndex.coerceIn(0, 1)) }
+        _uiState.update {
+            it.copy(
+                focusedPane = paneIndex.coerceIn(0, 1),
+                isNavigationRailVisible = false,
+                isLeftSidebarVisible = false
+            )
+        }
         refreshAstAndFoldsForActiveDocument()
         refreshActiveDocSearchMatches()
+    }
+
+    fun requestEditorContentFocus() {
+        _uiState.update { state ->
+            state.copy(editorFocusRequestNonce = state.editorFocusRequestNonce + 1L)
+        }
     }
 
     fun closeDocument(documentId: String) {
@@ -750,7 +780,8 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
             state.copy(
                 documents = remaining,
                 activeDocumentId = nextActiveId,
-                secondaryDocumentId = nextSecondaryId
+                secondaryDocumentId = nextSecondaryId,
+                editorFocusRequestNonce = state.editorFocusRequestNonce + 1L
             )
         }
         scheduleSessionPersistence()
@@ -767,7 +798,10 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
             state.copy(
                 documents = kept,
                 activeDocumentId = keepDocumentId,
-                secondaryDocumentId = kept.last().id
+                secondaryDocumentId = kept.last().id,
+                isNavigationRailVisible = false,
+                isLeftSidebarVisible = false,
+                editorFocusRequestNonce = state.editorFocusRequestNonce + 1L
             )
         }
         scheduleSessionPersistence()
@@ -793,7 +827,10 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
             if (existingScratchpad != null) {
                 state.copy(
                     activeDocumentId = existingScratchpad.id,
-                    activeToolPanel = WorkspaceToolPanel.SCRATCHPAD
+                    activeToolPanel = WorkspaceToolPanel.SCRATCHPAD,
+                    isNavigationRailVisible = false,
+                    isLeftSidebarVisible = false,
+                    editorFocusRequestNonce = state.editorFocusRequestNonce + 1L
                 )
             } else {
                 val scratchpad = EditorDocument(
@@ -807,7 +844,10 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                 state.copy(
                     documents = state.documents + scratchpad,
                     activeDocumentId = scratchpad.id,
-                    activeToolPanel = WorkspaceToolPanel.SCRATCHPAD
+                    activeToolPanel = WorkspaceToolPanel.SCRATCHPAD,
+                    isNavigationRailVisible = false,
+                    isLeftSidebarVisible = false,
+                    editorFocusRequestNonce = state.editorFocusRequestNonce + 1L
                 )
             }
         }
@@ -870,7 +910,11 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                     redoStack = if (recordUndo && normalized != doc.content) emptyList() else doc.redoStack
                 )
             }
-            state.copy(documents = updatedDocs)
+            state.copy(
+                documents = updatedDocs,
+                isNavigationRailVisible = false,
+                isLeftSidebarVisible = false
+            )
         }
 
         if (isScratchpadModified) {
@@ -917,7 +961,11 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                     redoStack = (doc.redoStack + currentSnapshot).takeLast(MAX_UNDO_HISTORY)
                 )
             }
-            state.copy(documents = updatedDocs)
+            state.copy(
+                documents = updatedDocs,
+                isNavigationRailVisible = false,
+                isLeftSidebarVisible = false
+            )
         }
         refreshAstAndFoldsForActiveDocument()
         refreshActiveDocSearchMatches()
@@ -942,7 +990,11 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                     redoStack = doc.redoStack.dropLast(1)
                 )
             }
-            state.copy(documents = updatedDocs)
+            state.copy(
+                documents = updatedDocs,
+                isNavigationRailVisible = false,
+                isLeftSidebarVisible = false
+            )
         }
         refreshAstAndFoldsForActiveDocument()
         refreshActiveDocSearchMatches()
@@ -1122,7 +1174,11 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                 }
                 doc.copy(foldedStartLines = nextSet)
             }
-            state.copy(documents = updatedDocs)
+            state.copy(
+                documents = updatedDocs,
+                isNavigationRailVisible = false,
+                isLeftSidebarVisible = false
+            )
         }
     }
 
@@ -1358,14 +1414,21 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
 
     fun selectToolPanel(panel: WorkspaceToolPanel) {
         _uiState.update { state ->
-            val toggleSidebar = if (panel == WorkspaceToolPanel.DISK_BROWSER || panel == WorkspaceToolPanel.OPEN_DOCUMENTS) {
-                if (state.activeToolPanel == panel) !state.isLeftSidebarVisible else true
+            val isBrowserOrDocs = panel == WorkspaceToolPanel.DISK_BROWSER || panel == WorkspaceToolPanel.OPEN_DOCUMENTS
+            val nextSidebarVisible = if (isBrowserOrDocs) {
+                if (state.activeToolPanel == panel && state.isLeftSidebarVisible) false else true
             } else {
-                state.isLeftSidebarVisible
+                false
+            }
+            val nextRailVisible = if (isBrowserOrDocs) {
+                true
+            } else {
+                false
             }
             state.copy(
                 activeToolPanel = panel,
-                isLeftSidebarVisible = toggleSidebar,
+                isNavigationRailVisible = nextRailVisible,
+                isLeftSidebarVisible = nextSidebarVisible,
                 showFindReplaceModal = panel == WorkspaceToolPanel.FIND_REPLACE,
                 showTextFactoryModal = panel == WorkspaceToolPanel.TEXT_FACTORY,
                 showDiffModal = panel == WorkspaceToolPanel.DIFF_TOOL,
@@ -1380,8 +1443,46 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun toggleLeftNavigationPanes() {
+        _uiState.update { state ->
+            val anyOpen = state.isNavigationRailVisible || state.isLeftSidebarVisible
+            if (anyOpen) {
+                state.copy(
+                    isNavigationRailVisible = false,
+                    isLeftSidebarVisible = false,
+                    editorFocusRequestNonce = state.editorFocusRequestNonce + 1L
+                )
+            } else {
+                state.copy(
+                    isNavigationRailVisible = true,
+                    isLeftSidebarVisible = false
+                )
+            }
+        }
+    }
+
+    fun collapseLeftPanesWhenNotNeeded() {
+        _uiState.update { state ->
+            if (!state.isNavigationRailVisible && !state.isLeftSidebarVisible) {
+                state
+            } else {
+                state.copy(
+                    isNavigationRailVisible = false,
+                    isLeftSidebarVisible = false
+                )
+            }
+        }
+    }
+
     fun toggleLeftSidebar() {
-        _uiState.update { it.copy(isLeftSidebarVisible = !it.isLeftSidebarVisible) }
+        _uiState.update { state ->
+            val nextVisible = !state.isLeftSidebarVisible
+            state.copy(
+                isLeftSidebarVisible = nextVisible,
+                isNavigationRailVisible = nextVisible,
+                editorFocusRequestNonce = if (!nextVisible) state.editorFocusRequestNonce + 1L else state.editorFocusRequestNonce
+            )
+        }
     }
 
     fun updateLeftSidebarWidth(deltaDp: Float) {
@@ -1495,6 +1596,9 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                     state.copy(
                         documents = state.documents + openedDoc,
                         activeDocumentId = openedDoc.id,
+                        isNavigationRailVisible = false,
+                        isLeftSidebarVisible = false,
+                        editorFocusRequestNonce = state.editorFocusRequestNonce + 1L,
                         statusBannerMessage = "Opened $resolvedName (${detectedEncoding.displayName}, ${detectedLineEnding.badge}$fastBadge)"
                     )
                 }
@@ -1587,7 +1691,8 @@ class GravityEditViewModel(application: Application) : AndroidViewModel(applicat
                         diskBrowserRootName = rootName,
                         diskBrowserNodes = children,
                         gitStatusSummary = gitSummary,
-                        isLeftSidebarVisible = true,
+                        isNavigationRailVisible = if (persist) true else state.isNavigationRailVisible,
+                        isLeftSidebarVisible = if (persist) true else state.isLeftSidebarVisible,
                         activeToolPanel = WorkspaceToolPanel.DISK_BROWSER
                     )
                 }

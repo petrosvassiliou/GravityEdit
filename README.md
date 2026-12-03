@@ -11,7 +11,7 @@
 [![Compose M3](https://img.shields.io/badge/Android-Material%203%20Expressive-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](#android--googlebook-os-edition-material-3-expressive)
 
 <p align="center">
-  <a href="https://github.com/petrosvassiliou/GravityEdit/releases/latest"><strong>⬇ Download macOS DMG &amp; Android APK (v1.8.0)</strong></a>
+  <a href="https://github.com/petrosvassiliou/GravityEdit/releases/latest"><strong>⬇ Download macOS DMG &amp; Android APK (v1.8.1)</strong></a>
   &nbsp;•&nbsp;
   <a href="#macos-edition-apple-liquid-glass--sparkle-2-auto-updates">macOS Liquid Glass</a>
   &nbsp;•&nbsp;
@@ -210,7 +210,7 @@ Full desktop layout featuring the Expressive `NavigationRail`, drag-resizable **
 | Column / Rectangular Block Edit | `⌃⇧B` (or `⌥`-drag) | `Ctrl + Shift + B` |
 | Toggle / Next / Prev Bookmark | `⌘F2` • `F2` • `⇧F2` | `Ctrl + F2` • `F2` • `Shift + F2` |
 | Live Log Tail Mode | `⌃⌘L` | Overflow → Live Log Tail |
-| Check for Software Updates | `⌥⌘U` (or `v1.8.0` button) | Tap `v1.8.0` button |
+| Check for Software Updates | `⌥⌘U` (or `v1.8.1` button) | Tap `v1.8.1` button |
 | Settings | `⌘,` | Sidebar / Overflow Settings |
 
 ---
@@ -245,13 +245,13 @@ brew install --cask gravityedit
 ```
 
 **Option B — Direct DMG Download:**
-1. Download **`GravityEdit-macOS-v1.8.0.dmg`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest).
+1. Download **`GravityEdit-macOS-v1.8.1.dmg`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest).
 2. Open the disk image and drag **`GravityEdit.app`** to **`/Applications`**.
 3. *(Optional CLI Helper)* Symlink the bundled `gravity` tool (`sudo ln -sf "/Applications/GravityEdit.app/Contents/MacOS/gravity" /usr/local/bin/gravity`) to open `gravity script.ps1:42`, `--diff`, or pipe stdin (`pwsh -c ... | gravity`).
 4. *(First launch without Apple Notarization)* If macOS Gatekeeper prompts on an unsigned/ad-hoc GitHub build, Control-click **`GravityEdit.app`** → **Open** (or run `xattr -dr com.apple.quarantine /Applications/GravityEdit.app`). Subsequent updates can be installed directly inside the app via **GravityEdit → Check for Updates…** (`⌥⌘U`)!
 
 ### Android & Googlebook OS (Android 8.0+ / API 26+)
-1. Download **`GravityEdit-v1.8.0.apk`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest) and open to install or upgrade in-place.
+1. Download **`GravityEdit-v1.8.1.apk`** from [**GitHub Releases**](https://github.com/petrosvassiliou/GravityEdit/releases/latest) and open to install or upgrade in-place.
 
 ---
 

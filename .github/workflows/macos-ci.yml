@@ -63,7 +63,7 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             REL_VER="${GITHUB_REF#refs/tags/v}"
           else
-            REL_VER="1.8.0"
+            REL_VER="1.8.1"
           fi
           ./macos/scripts/package_app.sh "${REL_VER}"
 

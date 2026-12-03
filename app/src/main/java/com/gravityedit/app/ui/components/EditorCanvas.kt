@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -56,6 +58,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +78,8 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -147,6 +152,7 @@ fun EditorCanvas(
     onSelectionChange: (selStart: Int, selEnd: Int) -> Unit,
     onToggleFold: (startLine: Int) -> Unit,
     modifier: Modifier = Modifier,
+    focusRequestNonce: Long = 0L,
     scrollRequestId: Long = 0L,
     astSymbols: List<AstSymbol> = emptyList(),
     diagnostics: List<PowerShellDiagnostic> = emptyList(),
@@ -257,6 +263,18 @@ fun EditorCanvas(
         }
     }
 
+    // Ensure the active cursor line of the selected document is composed in the viewport so it can receive focus
+    LaunchedEffect(document.id, focusRequestNonce, isFocusedPane) {
+        if (!isFocusedPane) return@LaunchedEffect
+        val activeVisibleIdx = visibleEntries.indexOfFirst { it.lineIndex == activeLineIndex }
+        if (activeVisibleIdx >= 0) {
+            val currentlyVisible = listState.layoutInfo.visibleItemsInfo.any { it.index == activeVisibleIdx }
+            if (!currentlyVisible) {
+                listState.scrollToItem((activeVisibleIdx - 2).coerceAtLeast(0))
+            }
+        }
+    }
+
     val gutterDigits = remember(lines.size) {
         lines.size.toString().length.coerceAtLeast(3)
     }
@@ -287,6 +305,12 @@ fun EditorCanvas(
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
                 }
             )
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    onFocusPane()
+                }
+            }
             .clickable(
                 interactionSource = null,
                 indication = null,
@@ -464,6 +488,7 @@ fun EditorCanvas(
                                 entry = entry,
                                 document = document,
                                 isCurrentLine = isCurrentLine && isFocusedPane,
+                                focusRequestNonce = focusRequestNonce,
                                 palette = palette,
                                 codeStyle = codeStyle,
                                 tabWidth = tabWidth,
@@ -774,6 +799,7 @@ private fun VirtualizedEditableCodeLine(
     entry: VisibleLineEntry,
     document: EditorDocument,
     isCurrentLine: Boolean,
+    focusRequestNonce: Long,
     palette: EditorSyntaxPalette,
     codeStyle: androidx.compose.ui.text.TextStyle,
     tabWidth: Int,
@@ -843,9 +869,16 @@ private fun VirtualizedEditableCodeLine(
     val focusRequester = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isCurrentLine, document.selectionStart, document.selectionEnd) {
+    LaunchedEffect(document.id, focusRequestNonce, isCurrentLine, document.selectionStart, document.selectionEnd) {
         if (isCurrentLine && !hasFocus) {
+            withFrameNanos { }
             runCatching { focusRequester.requestFocus() }
+            if (!hasFocus) {
+                kotlinx.coroutines.delay(48L)
+                if (isCurrentLine && !hasFocus) {
+                    runCatching { focusRequester.requestFocus() }
+                }
+            }
         }
     }
 
@@ -887,11 +920,7 @@ private fun VirtualizedEditableCodeLine(
             .then(if (softWrap) Modifier.fillMaxWidth() else Modifier.width(2200.dp))
             .focusRequester(focusRequester)
             .onFocusChanged { focusState ->
-                val newlyFocused = focusState.isFocused
-                if (newlyFocused && !hasFocus) {
-                    onSelectionInLineChanged(textFieldValue.selection.start, textFieldValue.selection.end)
-                }
-                hasFocus = newlyFocused
+                hasFocus = focusState.isFocused
             }
             .onPreviewKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false

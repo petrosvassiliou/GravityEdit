@@ -1457,4 +1457,51 @@ class GravityEditEnginesTest {
         assertTrue(hexDump.contains("UTF-8 BOM (EF BB BF)"))
         assertTrue(hexDump.contains("EF BB BF 4F 4B 0D 0A"))
     }
+
+    @Test
+    fun foldableAndPhoneWorkspace_enforcesMinimizedLeftPanesAndSelectedFileFocus() {
+        val defaultState = com.gravityedit.app.ui.viewmodel.GravityEditUiState()
+        assertFalse(
+            "NavigationRail must start minimized on Android foldables",
+            defaultState.isNavigationRailVisible
+        )
+        assertFalse(
+            "LeftSidebarContent must start minimized on Android foldables",
+            defaultState.isLeftSidebarVisible
+        )
+        assertTrue(
+            "Initial editor focus nonce must be positive so selected file content focuses on launch",
+            defaultState.editorFocusRequestNonce >= 1L
+        )
+
+        val scaffoldFile = java.io.File("src/main/java/com/gravityedit/app/ui/GravityEditScaffold.kt").takeIf { it.isFile }
+            ?: java.io.File("app/src/main/java/com/gravityedit/app/ui/GravityEditScaffold.kt")
+        assertTrue("Expected GravityEditScaffold.kt", scaffoldFile.isFile)
+        val scaffoldSrc = scaffoldFile.readText(Charsets.UTF_8)
+        assertTrue(
+            "GooglebookDesktopLayout must gate NavigationRail behind uiState.isNavigationRailVisible",
+            scaffoldSrc.contains("if (uiState.isNavigationRailVisible)")
+        )
+        assertTrue(
+            "GooglebookDesktopLayout must gate LeftSidebarContent behind uiState.isLeftSidebarVisible",
+            scaffoldSrc.contains("if (uiState.isLeftSidebarVisible)")
+        )
+        assertTrue(
+            "DesktopTopActionBar must expose toggleLeftNavigationPanes in navigationIcon",
+            scaffoldSrc.contains("viewModel::toggleLeftNavigationPanes")
+        )
+        assertTrue(
+            "AndroidMobileCompactLayout must forward editorFocusRequestNonce to EditorCanvas",
+            scaffoldSrc.contains("focusRequestNonce = uiState.editorFocusRequestNonce")
+        )
+
+        val canvasFile = java.io.File("src/main/java/com/gravityedit/app/ui/components/EditorCanvas.kt").takeIf { it.isFile }
+            ?: java.io.File("app/src/main/java/com/gravityedit/app/ui/components/EditorCanvas.kt")
+        assertTrue("Expected EditorCanvas.kt", canvasFile.isFile)
+        val canvasSrc = canvasFile.readText(Charsets.UTF_8)
+        assertTrue(
+            "VirtualizedEditableCodeLine must re-request focus when document.id or focusRequestNonce changes",
+            canvasSrc.contains("LaunchedEffect(document.id, focusRequestNonce, isCurrentLine")
+        )
+    }
 }

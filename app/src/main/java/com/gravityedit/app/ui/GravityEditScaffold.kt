@@ -140,6 +140,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -580,7 +581,7 @@ fun GravityEditScaffold(
 }
 
 private fun cleanVersionLabel(rawVersionName: String): String {
-    return rawVersionName.removeSuffix("-debug").ifBlank { "1.8.0" }
+    return rawVersionName.removeSuffix("-debug").ifBlank { "1.8.1" }
 }
 
 private fun handleGlobalHardwareShortcuts(
@@ -778,83 +779,85 @@ private fun GooglebookDesktopLayout(
                 .weight(1f)
                 .fillMaxWidth()
         ) {
-            // 1. Native Material 3 NavigationRail
-            NavigationRail(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxHeight()
-            ) {
-                NavigationRailItem(
-                    selected = uiState.activeToolPanel == WorkspaceToolPanel.DISK_BROWSER && uiState.isLeftSidebarVisible,
-                    onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.DISK_BROWSER) },
-                    icon = { Icon(Icons.Default.Folder, contentDescription = stringResource(R.string.nav_disk_browser)) },
-                    label = { Text(stringResource(R.string.nav_disk_browser), maxLines = 1, fontSize = 10.sp) }
-                )
-                NavigationRailItem(
-                    selected = uiState.activeToolPanel == WorkspaceToolPanel.OPEN_DOCUMENTS && uiState.isLeftSidebarVisible,
-                    onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.OPEN_DOCUMENTS) },
-                    icon = {
-                        BadgedBox(
-                            badge = {
-                                if (uiState.documents.any { it.isDirty }) {
-                                    Badge()
+            // 1. Native Material 3 NavigationRail (minimized on startup & when not needed)
+            if (uiState.isNavigationRailVisible) {
+                NavigationRail(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxHeight()
+                ) {
+                    NavigationRailItem(
+                        selected = uiState.activeToolPanel == WorkspaceToolPanel.DISK_BROWSER && uiState.isLeftSidebarVisible,
+                        onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.DISK_BROWSER) },
+                        icon = { Icon(Icons.Default.Folder, contentDescription = stringResource(R.string.nav_disk_browser)) },
+                        label = { Text(stringResource(R.string.nav_disk_browser), maxLines = 1, fontSize = 10.sp) }
+                    )
+                    NavigationRailItem(
+                        selected = uiState.activeToolPanel == WorkspaceToolPanel.OPEN_DOCUMENTS && uiState.isLeftSidebarVisible,
+                        onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.OPEN_DOCUMENTS) },
+                        icon = {
+                            BadgedBox(
+                                badge = {
+                                    if (uiState.documents.any { it.isDirty }) {
+                                        Badge()
+                                    }
                                 }
+                            ) {
+                                Icon(Icons.Default.Description, contentDescription = stringResource(R.string.nav_open_documents))
                             }
-                        ) {
-                            Icon(Icons.Default.Description, contentDescription = stringResource(R.string.nav_open_documents))
-                        }
-                    },
-                    label = { Text(stringResource(R.string.nav_open_documents), maxLines = 1, fontSize = 10.sp) }
-                )
-                NavigationRailItem(
-                    selected = uiState.showTextFactoryModal,
-                    onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.TEXT_FACTORY) },
-                    icon = { Icon(Icons.Default.AutoFixHigh, contentDescription = stringResource(R.string.nav_text_factory)) },
-                    label = { Text(stringResource(R.string.nav_text_factory), maxLines = 1, fontSize = 10.sp) }
-                )
-                NavigationRailItem(
-                    selected = uiState.showFindReplaceModal,
-                    onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.FIND_REPLACE) },
-                    icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.nav_find_replace)) },
-                    label = { Text(stringResource(R.string.nav_find_replace), maxLines = 1, fontSize = 10.sp) }
-                )
-                NavigationRailItem(
-                    selected = uiState.showDiffModal,
-                    onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.DIFF_TOOL) },
-                    icon = { Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = stringResource(R.string.nav_diff_tool)) },
-                    label = { Text(stringResource(R.string.nav_diff_tool), maxLines = 1, fontSize = 10.sp) }
-                )
-                NavigationRailItem(
-                    selected = uiState.showClippingsModal,
-                    onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.CLIPPINGS) },
-                    icon = { Icon(Icons.Default.Code, contentDescription = stringResource(R.string.nav_clippings)) },
-                    label = { Text(stringResource(R.string.nav_clippings), maxLines = 1, fontSize = 10.sp) }
-                )
-                NavigationRailItem(
-                    selected = uiState.focusedDocument?.isScratchpad == true,
-                    onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.SCRATCHPAD) },
-                    icon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = stringResource(R.string.nav_scratchpad)) },
-                    label = { Text(stringResource(R.string.nav_scratchpad), maxLines = 1, fontSize = 10.sp) }
-                )
-                Spacer(modifier = Modifier.weight(1f))
-                NavigationRailItem(
-                    selected = uiState.showSettingsDialog,
-                    onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.SETTINGS) },
-                    icon = {
-                        BadgedBox(
-                            badge = {
-                                if (uiState.updateCheckStatus == AppUpdateCheckStatus.UPDATE_AVAILABLE) {
-                                    Badge()
+                        },
+                        label = { Text(stringResource(R.string.nav_open_documents), maxLines = 1, fontSize = 10.sp) }
+                    )
+                    NavigationRailItem(
+                        selected = uiState.showTextFactoryModal,
+                        onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.TEXT_FACTORY) },
+                        icon = { Icon(Icons.Default.AutoFixHigh, contentDescription = stringResource(R.string.nav_text_factory)) },
+                        label = { Text(stringResource(R.string.nav_text_factory), maxLines = 1, fontSize = 10.sp) }
+                    )
+                    NavigationRailItem(
+                        selected = uiState.showFindReplaceModal,
+                        onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.FIND_REPLACE) },
+                        icon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.nav_find_replace)) },
+                        label = { Text(stringResource(R.string.nav_find_replace), maxLines = 1, fontSize = 10.sp) }
+                    )
+                    NavigationRailItem(
+                        selected = uiState.showDiffModal,
+                        onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.DIFF_TOOL) },
+                        icon = { Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = stringResource(R.string.nav_diff_tool)) },
+                        label = { Text(stringResource(R.string.nav_diff_tool), maxLines = 1, fontSize = 10.sp) }
+                    )
+                    NavigationRailItem(
+                        selected = uiState.showClippingsModal,
+                        onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.CLIPPINGS) },
+                        icon = { Icon(Icons.Default.Code, contentDescription = stringResource(R.string.nav_clippings)) },
+                        label = { Text(stringResource(R.string.nav_clippings), maxLines = 1, fontSize = 10.sp) }
+                    )
+                    NavigationRailItem(
+                        selected = uiState.focusedDocument?.isScratchpad == true,
+                        onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.SCRATCHPAD) },
+                        icon = { Icon(Icons.AutoMirrored.Filled.Notes, contentDescription = stringResource(R.string.nav_scratchpad)) },
+                        label = { Text(stringResource(R.string.nav_scratchpad), maxLines = 1, fontSize = 10.sp) }
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    NavigationRailItem(
+                        selected = uiState.showSettingsDialog,
+                        onClick = { viewModel.selectToolPanel(WorkspaceToolPanel.SETTINGS) },
+                        icon = {
+                            BadgedBox(
+                                badge = {
+                                    if (uiState.updateCheckStatus == AppUpdateCheckStatus.UPDATE_AVAILABLE) {
+                                        Badge()
+                                    }
                                 }
+                            ) {
+                                Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings))
                             }
-                        ) {
-                            Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.nav_settings))
-                        }
-                    },
-                    label = { Text(stringResource(R.string.nav_settings), maxLines = 1, fontSize = 10.sp) }
-                )
-            }
+                        },
+                        label = { Text(stringResource(R.string.nav_settings), maxLines = 1, fontSize = 10.sp) }
+                    )
+                }
 
-            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
 
             // 2. Resizable Left Navigation Drawer Panel
             if (uiState.isLeftSidebarVisible) {
@@ -1036,6 +1039,14 @@ private fun AndroidMobileCompactLayout(
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    var wasDrawerOpen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(drawerState.isOpen) {
+        if (wasDrawerOpen && !drawerState.isOpen) {
+            viewModel.requestEditorContentFocus()
+        }
+        wasDrawerOpen = drawerState.isOpen
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -1201,6 +1212,7 @@ private fun AndroidMobileCompactLayout(
                             showPageGuide120 = uiState.showPageGuide120,
                             enableCodeFolding = uiState.enableCodeFolding,
                             isFocusedPane = true,
+                            focusRequestNonce = uiState.editorFocusRequestNonce,
                             scrollTargetLine = mobileScroll?.lineIndex,
                             scrollRequestId = mobileScroll?.requestId ?: 0L,
                             onFocusPane = { viewModel.setFocusedPane(0) },
@@ -1246,6 +1258,7 @@ private fun AndroidMobileCompactLayout(
                         showPageGuide120 = uiState.showPageGuide120,
                         enableCodeFolding = uiState.enableCodeFolding,
                         isFocusedPane = true,
+                        focusRequestNonce = uiState.editorFocusRequestNonce,
                         scrollTargetLine = mobileScroll?.lineIndex,
                         scrollRequestId = mobileScroll?.requestId ?: 0L,
                         onFocusPane = { viewModel.setFocusedPane(0) },
@@ -1792,47 +1805,77 @@ private fun DesktopTopActionBar(
     onFunctionMenuExpandedChange: (Boolean) -> Unit
 ) {
     var overflowMenuExpanded by remember { mutableStateOf(false) }
+    val isWideDesktopToolbar = LocalConfiguration.current.screenWidthDp >= 960
+    val anyLeftPaneOpen = uiState.isNavigationRailVisible || uiState.isLeftSidebarVisible
 
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
+        navigationIcon = {
+            IconButton(onClick = viewModel::toggleLeftNavigationPanes) {
+                Icon(
+                    imageVector = if (anyLeftPaneOpen) Icons.Default.Close else Icons.Default.Menu,
+                    contentDescription = stringResource(R.string.nav_disk_browser),
+                    tint = if (anyLeftPaneOpen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+            }
+        },
         title = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = uiState.focusedDocument?.title ?: stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 220.dp)
+                    modifier = Modifier.widthIn(max = if (isWideDesktopToolbar) 220.dp else 132.dp)
                 )
                 Box {
-                    AssistChip(
-                        onClick = { onFunctionMenuExpandedChange(true) },
-                        leadingIcon = {
+                    if (isWideDesktopToolbar) {
+                        AssistChip(
+                            onClick = { onFunctionMenuExpandedChange(true) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Functions,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = "${stringResource(R.string.function_navigator)} (${uiState.astSymbols.size})",
+                                    maxLines = 1
+                                )
+                            }
+                        )
+                    } else {
+                        TextButton(
+                            onClick = { onFunctionMenuExpandedChange(true) },
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Functions,
-                                contentDescription = null,
+                                contentDescription = stringResource(R.string.function_navigator),
                                 modifier = Modifier.size(16.dp)
                             )
-                        },
-                        trailingIcon = {
-                            Icon(
-                                imageVector = Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        },
-                        label = {
+                            Spacer(modifier = Modifier.width(3.dp))
                             Text(
-                                text = "${stringResource(R.string.function_navigator)} (${uiState.astSymbols.size})",
-                                maxLines = 1
+                                text = "(${uiState.astSymbols.size})",
+                                maxLines = 1,
+                                style = MaterialTheme.typography.labelMedium
                             )
                         }
-                    )
+                    }
                     FunctionNavigatorDropdownMenu(
                         expanded = functionMenuExpanded,
                         symbols = uiState.astSymbols,
@@ -1855,14 +1898,16 @@ private fun DesktopTopActionBar(
             IconButton(onClick = viewModel::requestSaveActiveDocument) {
                 Icon(Icons.Default.Save, contentDescription = stringResource(R.string.action_save))
             }
-            IconButton(onClick = viewModel::requestSaveAsActiveDocument) {
-                Icon(Icons.Default.SaveAs, contentDescription = stringResource(R.string.action_save_as))
+            if (isWideDesktopToolbar) {
+                IconButton(onClick = viewModel::requestSaveAsActiveDocument) {
+                    Icon(Icons.Default.SaveAs, contentDescription = stringResource(R.string.action_save_as))
+                }
             }
 
             VerticalDivider(
                 modifier = Modifier
                     .height(24.dp)
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = 2.dp)
             )
 
             IconButton(
@@ -1881,7 +1926,7 @@ private fun DesktopTopActionBar(
             VerticalDivider(
                 modifier = Modifier
                     .height(24.dp)
-                    .padding(horizontal = 4.dp)
+                    .padding(horizontal = 2.dp)
             )
 
             IconButton(onClick = { viewModel.openInlineFindBar(withReplace = false) }) {
@@ -1901,11 +1946,13 @@ private fun DesktopTopActionBar(
                     color = if (uiState.showInvisibles) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = { viewModel.setTextFactoryModalVisible(true) }) {
-                Icon(Icons.Default.AutoFixHigh, contentDescription = stringResource(R.string.nav_text_factory))
-            }
-            IconButton(onClick = { viewModel.setDiffModalVisible(true) }) {
-                Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = stringResource(R.string.nav_diff_tool))
+            if (isWideDesktopToolbar) {
+                IconButton(onClick = { viewModel.setTextFactoryModalVisible(true) }) {
+                    Icon(Icons.Default.AutoFixHigh, contentDescription = stringResource(R.string.nav_text_factory))
+                }
+                IconButton(onClick = { viewModel.setDiffModalVisible(true) }) {
+                    Icon(Icons.AutoMirrored.Filled.CompareArrows, contentDescription = stringResource(R.string.nav_diff_tool))
+                }
             }
             if (uiState.focusedDocument?.language == SyntaxLanguage.POWERSHELL || uiState.isScriptRunning) {
                 FilledTonalIconButton(onClick = viewModel::runActiveScript) {
@@ -1913,27 +1960,29 @@ private fun DesktopTopActionBar(
                 }
             }
 
-            Spacer(modifier = Modifier.width(6.dp))
+            if (isWideDesktopToolbar) {
+                Spacer(modifier = Modifier.width(6.dp))
 
-            // Native Material 3 SingleChoiceSegmentedButtonRow for Split-View Mode
-            val splitModes = listOf(
-                Triple(SplitViewMode.NONE, Icons.Default.Splitscreen, R.string.split_none),
-                Triple(SplitViewMode.VERTICAL, Icons.Default.ViewColumn, R.string.split_vertical),
-                Triple(SplitViewMode.HORIZONTAL, Icons.Default.ViewStream, R.string.split_horizontal)
-            )
-            SingleChoiceSegmentedButtonRow {
-                splitModes.forEachIndexed { index, (mode, icon, contentDescRes) ->
-                    SegmentedButton(
-                        selected = uiState.splitViewMode == mode,
-                        onClick = { viewModel.setSplitViewMode(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = splitModes.size),
-                        icon = {}
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = stringResource(contentDescRes),
-                            modifier = Modifier.size(18.dp)
-                        )
+                // Native Material 3 SingleChoiceSegmentedButtonRow for Split-View Mode
+                val splitModes = listOf(
+                    Triple(SplitViewMode.NONE, Icons.Default.Splitscreen, R.string.split_none),
+                    Triple(SplitViewMode.VERTICAL, Icons.Default.ViewColumn, R.string.split_vertical),
+                    Triple(SplitViewMode.HORIZONTAL, Icons.Default.ViewStream, R.string.split_horizontal)
+                )
+                SingleChoiceSegmentedButtonRow {
+                    splitModes.forEachIndexed { index, (mode, icon, contentDescRes) ->
+                        SegmentedButton(
+                            selected = uiState.splitViewMode == mode,
+                            onClick = { viewModel.setSplitViewMode(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = splitModes.size),
+                            icon = {}
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = stringResource(contentDescRes),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -2386,6 +2435,33 @@ private fun WorkspaceOverflowDropdownMenu(
         HorizontalDivider()
 
         DropdownMenuItem(
+            leadingIcon = { Icon(Icons.Default.Splitscreen, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            text = { Text(stringResource(R.string.split_none)) },
+            onClick = {
+                onDismiss()
+                viewModel.setSplitViewMode(SplitViewMode.NONE)
+            }
+        )
+        DropdownMenuItem(
+            leadingIcon = { Icon(Icons.Default.ViewColumn, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            text = { Text(stringResource(R.string.split_vertical)) },
+            onClick = {
+                onDismiss()
+                viewModel.setSplitViewMode(SplitViewMode.VERTICAL)
+            }
+        )
+        DropdownMenuItem(
+            leadingIcon = { Icon(Icons.Default.ViewStream, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            text = { Text(stringResource(R.string.split_horizontal)) },
+            onClick = {
+                onDismiss()
+                viewModel.setSplitViewMode(SplitViewMode.HORIZONTAL)
+            }
+        )
+
+        HorizontalDivider()
+
+        DropdownMenuItem(
             leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp)) },
             text = { Text(stringResource(R.string.nav_settings)) },
             onClick = {
@@ -2531,9 +2607,7 @@ private fun MultiDocumentTabBar(
                                         editingTabDocId = doc.id
                                     } else {
                                         editingTabDocId = null
-                                        if (!isSelected) {
-                                            onSelectTab(doc.id)
-                                        }
+                                        onSelectTab(doc.id)
                                     }
                                 },
                                 modifier = Modifier.combinedClickable(
@@ -2547,9 +2621,7 @@ private fun MultiDocumentTabBar(
                                             editingTabDocId = doc.id
                                         } else {
                                             editingTabDocId = null
-                                            if (!isSelected) {
-                                                onSelectTab(doc.id)
-                                            }
+                                            onSelectTab(doc.id)
                                         }
                                     },
                                     onLongClick = { contextMenuExpanded = true }
@@ -2993,6 +3065,7 @@ private fun AdaptiveEditorSplitWorkspace(
                         showPageGuide120 = uiState.showPageGuide120,
                         enableCodeFolding = uiState.enableCodeFolding,
                         isFocusedPane = true,
+                        focusRequestNonce = uiState.editorFocusRequestNonce,
                         scrollTargetLine = primaryScroll?.lineIndex,
                         scrollRequestId = primaryScroll?.requestId ?: 0L,
                         onFocusPane = { onFocusPane(0) },
@@ -3041,6 +3114,7 @@ private fun AdaptiveEditorSplitWorkspace(
                         showPageGuide120 = uiState.showPageGuide120,
                         enableCodeFolding = uiState.enableCodeFolding,
                         isFocusedPane = true,
+                        focusRequestNonce = uiState.editorFocusRequestNonce,
                         scrollTargetLine = primaryScroll?.lineIndex,
                         scrollRequestId = primaryScroll?.requestId ?: 0L,
                         onFocusPane = { onFocusPane(0) },
@@ -3092,6 +3166,7 @@ private fun AdaptiveEditorSplitWorkspace(
                     showPageGuide120 = uiState.showPageGuide120,
                     enableCodeFolding = uiState.enableCodeFolding,
                     isFocusedPane = uiState.focusedPane == 0,
+                    focusRequestNonce = if (uiState.focusedPane == 0) uiState.editorFocusRequestNonce else 0L,
                     scrollTargetLine = primaryScroll?.lineIndex,
                     scrollRequestId = primaryScroll?.requestId ?: 0L,
                     onFocusPane = { onFocusPane(0) },
@@ -3124,6 +3199,7 @@ private fun AdaptiveEditorSplitWorkspace(
                     showPageGuide120 = uiState.showPageGuide120,
                     enableCodeFolding = uiState.enableCodeFolding,
                     isFocusedPane = uiState.focusedPane == 1,
+                    focusRequestNonce = if (uiState.focusedPane == 1) uiState.editorFocusRequestNonce else 0L,
                     scrollTargetLine = secondaryScroll?.lineIndex,
                     scrollRequestId = secondaryScroll?.requestId ?: 0L,
                     onFocusPane = { onFocusPane(1) },
@@ -3160,6 +3236,7 @@ private fun AdaptiveEditorSplitWorkspace(
                     showPageGuide120 = uiState.showPageGuide120,
                     enableCodeFolding = uiState.enableCodeFolding,
                     isFocusedPane = uiState.focusedPane == 0,
+                    focusRequestNonce = if (uiState.focusedPane == 0) uiState.editorFocusRequestNonce else 0L,
                     scrollTargetLine = primaryScroll?.lineIndex,
                     scrollRequestId = primaryScroll?.requestId ?: 0L,
                     onFocusPane = { onFocusPane(0) },
@@ -3192,6 +3269,7 @@ private fun AdaptiveEditorSplitWorkspace(
                     showPageGuide120 = uiState.showPageGuide120,
                     enableCodeFolding = uiState.enableCodeFolding,
                     isFocusedPane = uiState.focusedPane == 1,
+                    focusRequestNonce = if (uiState.focusedPane == 1) uiState.editorFocusRequestNonce else 0L,
                     scrollTargetLine = secondaryScroll?.lineIndex,
                     scrollRequestId = secondaryScroll?.requestId ?: 0L,
                     onFocusPane = { onFocusPane(1) },
